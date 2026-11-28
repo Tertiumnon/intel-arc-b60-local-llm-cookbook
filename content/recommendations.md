@@ -1,5 +1,12 @@
 # Recommendations
 
+For a Harry Potter book or cartoon image, try **Qwen-Image 2.1 Turbo** for a
+restrained storybook portrait, **Fantasy Classes XL** for a bright cartoon, or
+the **Dungeons & Dragons Painting alternative** for a dynamic painted scene.
+These are subjective picks from one sample per configuration; see the
+[image comparison](./image_generation/TEST.md#harry-potter-bookcartoon-comparison-november-28-2026)
+and choose with `bun run switch:image`.
+
 Use `bun run switch:coding` to choose the model, approach, and context. **Keep Strata Flash-Next Coder IQ1_M as the default for Kyra and Pi**, as previously chosen. The November 27–28 version 3 sweep now provides comparable complex-task results for 12 configurations at 57,344 allocated context and roughly 41K actual input tokens. It is unfinished, with one sample per task: these results guide candidates, not a definitive model ranking. See the [partial sweep](./results.md#partial-57k-complex-sweep-november-2728-2026) for settings, input lengths, and failures.
 
 | Use | Model and approach | Evidence and tradeoff |

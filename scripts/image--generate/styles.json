@@ -1,0 +1,86 @@
+{
+  "FLUX.1-dev FP8 (base)": {
+    "file": "",
+    "checkpoint": "flux1-dev-fp8.safetensors",
+    "trigger": "",
+    "flux": true
+  },
+  "SDXL 1.0 (base)": {
+    "file": "",
+    "checkpoint": "sd_xl_base_1.0.safetensors",
+    "trigger": "",
+    "flux": false
+  },
+  "Vintage Fantasy Illustration": {
+    "file": "vintage-fantasy-illustration.safetensors",
+    "checkpoint": "flux1-dev-fp8.safetensors",
+    "trigger": "Vintage Fantasy illustration",
+    "flux": true
+  },
+  "Dark Fantasy Digital Art Style": {
+    "file": "dark-fantasy-digital-art-style.safetensors",
+    "checkpoint": "flux1-dev-fp8.safetensors",
+    "trigger": "df_style",
+    "flux": true
+  },
+  "Dungeons & Dragons Art Style Capture": {
+    "file": "dungeons-dragons-art-style-capture-fantasy-lora-xl.safetensors",
+    "checkpoint": "sd_xl_base_1.0.safetensors",
+    "trigger": "dungeons and dragons",
+    "flux": false
+  },
+  "Dungeons & Dragons Painting (alternative)": {
+    "file": "dungeon-dragons.safetensors",
+    "checkpoint": "flux1-dev-fp8.safetensors",
+    "trigger": "a painting of, in the style of jeff-easley",
+    "flux": true
+  },
+  "Frank Frazetta Oil Painting (alternative)": {
+    "file": "flux-frank-frazetta-style-oil-painting.safetensors",
+    "checkpoint": "flux1-dev-fp8.safetensors",
+    "trigger": "Frank Frazetta fantasy oil painting",
+    "flux": true
+  },
+  "Boris Vallejo Fantasy Art": {
+    "file": "boris-vallejo-fantasy-art-style-gmr.safetensors",
+    "checkpoint": "flux1-dev-fp8.safetensors",
+    "trigger": "Boris Vallejo",
+    "flux": true
+  },
+  "Mythic Fantasy Sharp Lines": {
+    "file": "FluxMythSharpL1nes.safetensors",
+    "checkpoint": "flux1-dev-fp8.safetensors",
+    "trigger": "SharpL1nes",
+    "flux": true
+  },
+  "Digital Painting DnD": {
+    "file": "digital-painting-dnd.safetensors",
+    "checkpoint": "flux1-dev-fp8.safetensors",
+    "trigger": "wc1dnd_style, digital painting",
+    "flux": true
+  },
+  "DnD Darkest Fantasy": {
+    "file": "dnd-darkest-fantasy.safetensors",
+    "checkpoint": "sd_xl_base_1.0.safetensors",
+    "trigger": "dnddarkestfantasy",
+    "flux": false
+  },
+  "Fantasy Classes XL": {
+    "file": "fantasy-classes-xl.safetensors",
+    "checkpoint": "sd_xl_base_1.0.safetensors",
+    "trigger": "fantasy character",
+    "flux": false
+  },
+  "Fantasy Concept Flux": {
+    "file": "fantasyconcept-flux.safetensors",
+    "checkpoint": "flux1-dev-fp8.safetensors",
+    "trigger": "fantasy concept art",
+    "flux": true
+  },
+  "Cosmic Dark Fantasy": {
+    "file": "dark-fantasy_cosmic-flux.safetensors",
+    "checkpoint": "flux1-dev-fp8.safetensors",
+    "trigger": "cc_dark fantasy",
+    "flux": true
+  }
+}

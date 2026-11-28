@@ -16,9 +16,12 @@ bun run image "a goblin merchant haggling in a lantern-lit cave market, oil pain
 bun run image "an elf archer on a moonlit cliff" --size=768x1344
 ```
 
-Images are saved in `images/` (git-ignored). `--size` is `WIDTHxHEIGHT`, both multiples of 32; the model
-supports up to 2048x2048. `bun run image` uses Qwen-Image 2.1 Turbo; Z-Image has no script yet, so open
-the ComfyUI template `image_z_image_turbo` in the web UI.
+Images are saved in `images/` (git-ignored). `--size` is `WIDTHxHEIGHT`, both multiples of 32.
+Run `bun run switch:image` to choose Qwen, an installed base checkpoint, or a fantasy style for `bun run image` and
+`bun run image:test`; `bun run switch:image --list` lists choices without changing them.
+The selection is local to this computer, persists in `data/image-style.json`, and defaults
+to Qwen-Image 2.1 Turbo until changed. Start ComfyUI separately with `bun run image:start`.
+Z-Image has no script yet; open the ComfyUI template `image_z_image_turbo` in the web UI.
 
 ## Fantasy style LoRAs in ComfyUI
 
@@ -26,8 +29,8 @@ Start ComfyUI with `bun run image:start`. In a text-to-image workflow, choose
 the matching checkpoint in **Load Checkpoint** and connect its MODEL and CLIP
 outputs through **Load LoRA**. Choose one LoRA and connect its MODEL and CLIP
 outputs to the sampler and text encoders; start with strength 1.0. Change the
-LoRA in that node to switch styles. The `bun run image` command uses its own
-Qwen workflow and does not select these LoRAs.
+LoRA in that node to switch styles. `bun run switch:image` selects the same
+styles for the command-line image and image-test workflows.
 
 | Style | LoRA file | Checkpoint | Prompt cue |
 |---|---|---|---|
@@ -37,14 +40,21 @@ Qwen workflow and does not select these LoRAs.
 | Dungeons & Dragons painting alternative | `dungeon-dragons.safetensors` | FLUX.1-dev FP8 | `a painting of, in the style of jeff-easley` |
 | Frank Frazetta oil painting alternative | `flux-frank-frazetta-style-oil-painting.safetensors` | FLUX.1-dev FP8 | `Frank Frazetta fantasy oil painting` |
 | Boris Vallejo Fantasy Art Style-GMR | `boris-vallejo-fantasy-art-style-gmr.safetensors` | FLUX.1-dev FP8 | `Boris Vallejo` |
+| Mythic Fantasy Sharp Lines | `FluxMythSharpL1nes.safetensors` | FLUX.1-dev FP8 | `SharpL1nes` |
+| Digital Painting DnD | `digital-painting-dnd.safetensors` | FLUX.1-dev FP8 | `wc1dnd_style, digital painting` |
+| DnD Darkest Fantasy | `dnd-darkest-fantasy.safetensors` | SDXL 1.0 base | `dnddarkestfantasy` |
+| Fantasy Classes XL | `fantasy-classes-xl.safetensors` | SDXL 1.0 base | Choose a class, e.g. `wizard` |
+| Fantasy Concept Flux | `fantasyconcept-flux.safetensors` | FLUX.1-dev FP8 | No required trigger |
+| Cosmic Dark Fantasy | `dark-fantasy_cosmic-flux.safetensors` | FLUX.1-dev FP8 | `cc_dark fantasy` |
 
 The painting and Frazetta entries are accessible alternatives; they have not
-been identified as the exact named models requested. LoRA downloads and the
-SDXL and FLUX checkpoint downloads may still be in progress: inspect
-`/models/strata-update-logs/fantasy-loras.log`, `sdxl-download.log`, and
-`flux1-dev-download.log` on the server before use. These workflows and their
-memory use on the B60 are untested. FLUX.1-dev is non-commercial; SDXL and
-the listed LoRA repositories declare OpenRAIL++.
+been identified as the exact named models requested. All twelve LoRAs and both
+checkpoints were present when tested on the B60; see [TEST.md](./TEST.md) for
+the single-image results. FLUX.1-dev is non-commercial; SDXL and
+the listed LoRA repositories declare OpenRAIL++, except Mythic Fantasy Sharp
+Lines, whose uploader links the FLUX.1-dev license. Their Hugging Face
+upload dates were August 22, 2026 (Mythic) and June 8–23, 2026 (the others);
+upload dates do not establish when the LoRAs were originally trained.
 
 ## Prompt tips
 

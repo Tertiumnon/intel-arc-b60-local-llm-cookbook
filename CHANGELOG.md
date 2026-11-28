@@ -12,9 +12,13 @@
 
 ### Added
 
-- Started installing fantasy style LoRAs and SDXL alongside FLUX, with ComfyUI switching instructions and base-model compatibility notes; generation is untested.
+- Added `bun run switch:image` to select Qwen, FLUX or SDXL checkpoints, or any installed fantasy LoRA for the command-line image and image-test workflows.
 
-- Installed Vintage Fantasy Illustration FLUX LoRA and started downloading its FLUX.1-dev FP8 base checkpoint; B60 image generation remains untested.
+- Added six recent fantasy and D&D LoRAs compatible with the installed FLUX.1-dev and SDXL checkpoints, and tested generation on the B60.
+
+- Installed fantasy style LoRAs and SDXL alongside FLUX, with ComfyUI switching instructions and base-model compatibility notes.
+
+- Installed Vintage Fantasy Illustration FLUX LoRA and its FLUX.1-dev FP8 base checkpoint.
 
 - Inkling-2-Mini SQ-20 in the coding model selector, with a 57,344-token default for the 24 GB B60 and an installation prerequisite check.
 
@@ -32,6 +36,8 @@
 - `bun run pi` writes the Pi coding agent provider for the served model.
 
 ### Changed
+
+- Tested all six fantasy style LoRAs on the B60 using the Kyra ComfyUI workflows and recorded timings and visual observations.
 
 - Updated the B60 server's Strata checkout to 0.2.23 and built SYCL engine 0.1.70 for `bmg-g21`; documented the runtime path migration and distinguished the old Coder shard's baseline results.
 - Installed Inkling SQ-20 and verified a short coding response at 57K context; downloaded and prepared the updated Coder shard.

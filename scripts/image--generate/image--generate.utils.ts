@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import workflow from "./workflow.json";
+import { imageStyleNames, imageWorkflow } from "./image--generate.styles";
 
 type HistoryEntry = { status?: { status_str: string; messages: unknown }; outputs?: Record<string, { images: Array<Record<string, string>> }> };
 
-export type GeneratedImage = { file: string; seconds: number };
+export type GeneratedImage = { file: string; seconds: number; style: string };
 
 export const requireEnv = (name: string): string => {
   const value = Bun.env[name];
@@ -34,10 +34,10 @@ export const generateImage = async ({ prompt, size, directory }: { prompt: strin
   const [width, height] = size.split("x").map(Number);
   if (!/^\d+x\d+$/.test(size) || width % 32 || height % 32) throw new Error("size must be WIDTHxHEIGHT in multiples of 32, e.g. 1024x1024");
   const base = `http://${requireEnv("AI_SERVER_HOST")}:8080`;
-  const request = structuredClone(workflow);
-  request["4"].inputs.prompt = prompt;
-  request["9"].inputs.noise_seed = Math.floor(Math.random() * 2 ** 48);
-  Object.assign(request["10"].inputs, { width, height });
+  const selection = Bun.file(path.join(import.meta.dir, "../../data/image-style.json"));
+  const style = await selection.exists() ? (await selection.json() as { style?: unknown }).style : imageStyleNames[0];
+  if (typeof style !== "string") throw new Error("Invalid image style selection - run bun run switch:image");
+  const request = imageWorkflow({ style, prompt, width, height, seed: Math.floor(Math.random() * 2 ** 48) });
 
   const started = performance.now();
   const { prompt_id } = await getJson<{ prompt_id: string }>(`${base}/prompt`, {
@@ -51,5 +51,5 @@ export const generateImage = async ({ prompt, size, directory }: { prompt: strin
   const file = path.join(directory, `${new Date().toISOString().replace(/[:.]/g, "-")}.png`);
   await mkdir(directory, { recursive: true });
   await writeFile(file, await (await fetch(`${base}/view?${new URLSearchParams(image)}`)).bytes());
-  return { file, seconds };
+  return { file, seconds, style };
 };
