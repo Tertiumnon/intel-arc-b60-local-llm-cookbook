@@ -60,12 +60,11 @@ Vintage Fantasy Illustration is a FLUX.1-dev LoRA, installed on the server at
 `/models/comfyui/models/loras/vintage-fantasy-illustration.safetensors` from
 [Muapi's model repository](https://huggingface.co/Muapi/vintage-fantasy-illustration)
 (OpenRAIL++). Its trigger is `Vintage Fantasy illustration`. It needs a
-compatible FLUX.1-dev base: the server download of ComfyUI's
-`flux1-dev-fp8.safetensors` checkpoint is recorded in
-`/models/strata-update-logs/flux1-dev-download.log`. That checkpoint includes
+compatible FLUX.1-dev base: the server has ComfyUI's
+`flux1-dev-fp8.safetensors` checkpoint. That checkpoint includes
 its text encoders and uses the [FLUX.1-dev non-commercial license](https://huggingface.co/Comfy-Org/Flux-1-Dev).
 Load the checkpoint and LoRA in ComfyUI; the existing Qwen and Z-Image scripts
-do not apply this FLUX LoRA. FLUX generation on this B60 is untested.
+do not apply this FLUX LoRA. See [TEST.md](./TEST.md) for the B60 style samples.
 
 ## 5. Options after install
 

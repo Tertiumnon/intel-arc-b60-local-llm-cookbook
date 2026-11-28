@@ -8,6 +8,7 @@
     "switch": "bun scripts/model--switch/model--switch.ts",
     "switch:list": "bun scripts/model--switch/model--switch.ts --list-presets",
     "switch:coding": "bun scripts/model--switch/model--switch.coding.ts",
+    "switch:image": "bun scripts/model--switch/model--switch.image.ts",
     "switch:tts": "bun run switch --preset=tts-qwen3",
     "image": "bun scripts/image--generate/image--generate.ts",
     "image:test": "bun scripts/image--test/image--test.ts",

@@ -27,8 +27,8 @@ const run = new Date().toISOString().replace(/[:.]/g, "-");
 await mkdir(root, { recursive: true });
 
 for (const name of names) {
-  const { file, seconds } = await generateImage({ prompt: prompts[name as keyof typeof prompts], size, directory: path.join(root, "images", run) });
-  const row = { run, name, size, seconds: Number(seconds.toFixed(1)), file: path.relative(root, file), server: requireEnv("AI_SERVER_HOST") };
+  const { file, seconds, style } = await generateImage({ prompt: prompts[name as keyof typeof prompts], size, directory: path.join(root, "images", run) });
+  const row = { run, name, style, size, seconds: Number(seconds.toFixed(1)), file: path.relative(root, file), server: requireEnv("AI_SERVER_HOST") };
   await appendFile(path.join(root, "image-runs.jsonl"), `${JSON.stringify(row)}\n`);
   console.log(`${name.padEnd(8)} ${size}  ${seconds.toFixed(1).padStart(6)} s  ${row.file}`);
 }

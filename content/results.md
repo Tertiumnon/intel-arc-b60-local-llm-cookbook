@@ -1,5 +1,9 @@
 # Intel Arc B60 Speed Test and Benchmark Results
 
+On November 28, all 15 available image configurations generated a Harry Potter
+book/cartoon illustration on the B60. See the [image comparison](./image_generation/TEST.md#harry-potter-bookcartoon-comparison-november-28-2026)
+for settings, individual timings, visual observations and the local gallery.
+
 One Intel Arc Pro B60, 24 GB VRAM. Local rows are October–November 2026 measurements;
 published model and community rows use other machines or test methods. Values
 from different prompts, caches, and runtimes are not head-to-head rankings.
