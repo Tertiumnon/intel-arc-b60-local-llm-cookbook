@@ -40,7 +40,7 @@ Reload the VS Code model picker if it still shows the old one.
 
 1. Read its Hugging Face card, license and file list; do not guess file names.
 2. Try it: `MODEL_CONTEXT_TOKENS=49152 bun run switch --service=llama --model=OWNER/REPO/FILE.gguf`.
-3. Run `bun run test` and `bun run quality`.
+3. Run `bun run test:model:speed` and `bun run test:model:quality`.
 4. Add a preset to [presets.json](../../scripts/model--switch/presets.json), mark `"tested": true`
    only for the exact context you ran, and record the decision at the top of [recommendations.md](../recommendations.md).
 

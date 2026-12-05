@@ -38,7 +38,7 @@ the current catalog expects `bfa3644db4adfff072fc946c20994f2909d2cf89879d83f80a4
 The shared second shard matches the current catalog. Earlier Coder results
 therefore do not evaluate the replacement shard.
 
-At 57,344 allocated context, `bun run test qwen3.8-flash-next-coder-iq1_m
+At 57,344 allocated context, `bun run test:model:speed qwen3.8-flash-next-coder-iq1_m
 --no-reasoning` measured 34.40 tok/s mean generation and 180 ms mean TTFT
 (three short coding replies, 24–51 output tokens, after warm-up; temperature
 0.7, output cap 256). Downloads were running concurrently. The saved result
@@ -189,7 +189,7 @@ The long tasks contained 54,458–54,538 actual input tokens and completed in 28
 
 ## arc-llm-lab Qwen3.8 DFlash2: November 26, 2026
 
-The experimental `switch --service=arc-lab` service ran Qwen3.8-27B UD-Q4_K_M with a DFlash2 Q4_K_M draft, patched Vulkan llama.cpp, f16 KV cache, one slot, and 65,536 allocated context. Short speed measurements use `bun run test --no-reasoning`, three runs after warm-up, 256 output cap and temperature 0.7. The 15 basic and complex answers used the existing quality task prompts, low reasoning and an 8,192-token cap. They were **reviewed manually against the supplied examples; generated code was not executed**, so the review counts are not automated pass rates.
+The experimental `switch --service=arc-lab` service ran Qwen3.8-27B UD-Q4_K_M with a DFlash2 Q4_K_M draft, patched Vulkan llama.cpp, f16 KV cache, one slot, and 65,536 allocated context. Short speed measurements use `bun run test:model:speed --no-reasoning`, three runs after warm-up, 256 output cap and temperature 0.7. The 15 basic and complex answers used the existing quality task prompts, low reasoning and an 8,192-token cap. They were **reviewed manually against the supplied examples; generated code was not executed**, so the review counts are not automated pass rates.
 
 | Check | Result |
 |---|---|

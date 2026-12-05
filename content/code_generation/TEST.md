@@ -1,6 +1,6 @@
 # Code generation: test
 
-Signal Terse Coder at 57K was tested on November 27: low and medium completed the quality tasks, while its chat template rejected `high`. For this model use `bun run quality --efforts=low,medium`; `xhigh` is supported by the template but remains untested. See [results.md](../results.md#signal-terse-coder-at-57k-november-27-2026).
+Signal Terse Coder at 57K was tested on November 27: low and medium completed the quality tasks, while its chat template rejected `high`. For this model use `bun run test:model:quality --efforts=low,medium`; `xhigh` is supported by the template but remains untested. See [results.md](../results.md#signal-terse-coder-at-57k-november-27-2026).
 
 On November 26, 2026, the 49,152-token switches for arc-lab Qwen3.8, Strata Flash-Next Coder IQ1_M, and llama Signal Terse Coder started on the B60 and passed their response checks. This is a startup check, not a quality benchmark. Other newly added context variants are untested unless listed in the presets or results.
 
@@ -22,7 +22,7 @@ bun run list                    # expect qwen3.8-flash-next-coder-iq1_m, n_ctx 1
 ## 2. Speed
 
 ```bash
-bun run test                    # first-token time, tokens/s, RAM
+bun run test:model:speed                # first-token time, tokens/s, RAM
 ```
 
 Reference: Strata handled a 110K-token prompt in about 2 minutes ([results.md](../results.md)).
@@ -30,10 +30,10 @@ Reference: Strata handled a 110K-token prompt in about 2 minutes ([results.md](.
 ## 3. Quality
 
 ```bash
-bun run quality                 # JavaScript and commit-message tasks, low/medium reasoning
+bun run test:model:quality             # JavaScript and commit-message tasks, low/medium reasoning
 ```
 
-Tasks and isolated execution setup are described in the [script README](../../scripts/README.md#quality).
+Tasks and isolated execution setup are described in the [script README](../../scripts/README.md#testmodelquality).
 The revised checks use an 8,192-token output cap and report incomplete answers and
 server errors separately from quality failures. Historical scores used older,
 weaker checks; compare only runs with the same suite version and settings. A
@@ -58,5 +58,5 @@ If VS Code says "Sorry, no response was returned", reduce `maxInputTokens`, then
 
 ## Pass criteria
 
-- Run `bun run quality` and inspect failures, incomplete answers, and errors; earlier suite scores are not directly comparable.
+- Run `bun run test:model:quality` and inspect failures, incomplete answers, and errors; earlier suite scores are not directly comparable.
 - A 30K-token prompt returns in under 2 minutes.

@@ -9,8 +9,8 @@ the root `.env` (copy `.env.example`).
 | `switch:coding` | Choose a coding model, approach, and context |
 | `switch --service=strata --model=coder:IQ1_M` | Switch to Strata |
 | `switch --service=strata --model=inkling-2-mini:SQ-20` | Switch to installed Inkling SQ-20 on Strata (57K default) |
-| `test` | Speed test on the served model |
-| `quality` | Quality tasks at low and medium reasoning |
+| `test:model:speed` | Speed test on the served model |
+| `test:model:quality` | Quality tasks at low and medium reasoning |
 | `image:download:qwen`, `image:download:z-image` | Download image models to the server |
 | `image:start` | Start ComfyUI for image generation (stops the language model) |
 | `3d:download`, `3d:start` | Download Hunyuan3D 2.1 and start its ComfyUI |
@@ -83,12 +83,12 @@ from `/models`, and keeps the previous file as `models.json.previous`.
 The switch also writes one VS Code provider per service (`Arc B60 (llama)`,
 `Arc B60 (strata)`, `Arc B60 (openvino)`), so entries do not build up.
 
-## test
+## test:model:speed
 
 ```bash
-bun run test                             # uses SPEED_TEST_* from .env
-SPEED_TEST_ITERATIONS=5 SPEED_TEST_MAX_TOKENS=2048 bun run test
-bun run test -- --no-reasoning
+bun run test:model:speed                 # uses SPEED_TEST_* from .env
+SPEED_TEST_ITERATIONS=5 SPEED_TEST_MAX_TOKENS=2048 bun run test:model:speed
+bun run test:model:speed -- --no-reasoning
 ```
 
 | Variable | Default | Meaning |
@@ -102,7 +102,7 @@ bun run test -- --no-reasoning
 Output: `test-results/<model>/<timestamp>.json`, a row in `test-results/test-results.md`,
 and a line in `runs.jsonl`. If every run hits the output cap, the reply was cut off.
 
-## quality
+## test:model:quality
 
 The [quality tasks](./model--quality/tasks.json) check JavaScript and commit messages.
 Code answers run on the AI server in a network-disabled, resource-limited Docker
@@ -110,9 +110,9 @@ container with no host mounts. Install the pinned image on the server before run
 
 ```bash
 ssh YOUR_SSH_ALIAS 'docker pull node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a'
-bun run quality                         # low and medium; 8192 output tokens
-bun run quality --group=complex --efforts=low
-bun run quality --group=long --context=30000 --max-tokens=8192
+bun run test:model:quality             # low and medium; 8192 output tokens
+bun run test:model:quality --group=complex --efforts=low
+bun run test:model:quality --group=long --context=30000 --max-tokens=8192
 ```
 
 Use a coding model with at least 49,152 allocated context tokens. `--context` is

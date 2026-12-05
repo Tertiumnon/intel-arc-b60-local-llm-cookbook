@@ -43,6 +43,8 @@
 
 ### Changed
 
+- Renamed npm scripts: `quality` is now `test:model:quality` and `test` is now `test:model:speed`; docs and script usage notes updated to match.
+
 - Tested all six fantasy style LoRAs on the B60 using the Kyra ComfyUI workflows and recorded timings and visual observations.
 
 - Updated the B60 server's Strata checkout to 0.2.23 and built SYCL engine 0.1.70 for `bmg-g21`; documented the runtime path migration and distinguished the old Coder shard's baseline results.

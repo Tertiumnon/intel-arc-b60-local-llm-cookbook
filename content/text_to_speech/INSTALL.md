@@ -31,7 +31,7 @@ ssh ai-b60 'docker run --rm ghcr.io/ggml-org/llama.cpp:server-intel --help | gre
 ```
 
 The help must list `--tts-lang` and `--tts-voice`. Restart the service afterwards; a running container keeps
-the old image. The new image can change other behaviour, so run `bun run test` on your main model after pulling.
+the old image. The new image can change other behaviour, so run `bun run test:model:speed` on your main model after pulling.
 
 ## 3. Download and start
 
