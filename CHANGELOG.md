@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Pi setup now caps model output at 32768 tokens instead of 8192 and sends llama.cpp's per-request `thinking_budget_tokens` (16384 at high by default), so Qwen4 replies with high thinking enabled are no longer truncated mid-answer when reasoning tokens share the output budget.
+
 - `switch:coding` now offers 128k context where the model has a `:ctx128k` preset, and only offers context sizes that actually exist for the chosen model (Qwen4-35B has 32k/64k/128k but no 49k/57k, which previously produced an unknown-preset error); `--context=131072` is also accepted for direct llama switches.
 
 - Restore root config and runner links when a new Strata model is installed with the updated terminal layout; new installs are untested on the server.

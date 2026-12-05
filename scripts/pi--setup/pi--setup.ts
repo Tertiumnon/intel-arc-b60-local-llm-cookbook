@@ -52,6 +52,12 @@ const pickThinkingLevel = async (baseUrl: string, apiKey: string, modelId: strin
   return "off";
 };
 
+// Reasoning tokens count against the output budget: with thinking enabled (Qwen4 only
+// accepts low/high/xhigh, so users run high) a low cap truncates the visible reply.
+// The compat field below makes Pi send llama.cpp's per-request thinking_budget_tokens, so
+// reasoning is capped (16384 at high by Pi's default budgets) and the answer keeps its room.
+const MAX_OUTPUT_TOKENS = 32768;
+
 const baseUrl = required("AI_API_URL");
 const apiKey = required("AI_API_KEY");
 const model = await fetchModel(baseUrl, apiKey);
@@ -80,7 +86,8 @@ const config = {
           reasoning: true,
           input: ["text"],
           contextWindow,
-          maxTokens: Math.min(8192, Math.floor(contextWindow / 4)),
+          maxTokens: Math.min(MAX_OUTPUT_TOKENS, Math.floor(contextWindow / 4)),
+          compat: { thinkingTokenBudgetField: "thinking_budget_tokens" },
         },
       ],
     },

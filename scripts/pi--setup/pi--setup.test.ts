@@ -20,7 +20,7 @@ test("setup selects the served model and preserves existing Pi settings", async 
     const settings = JSON.parse(await readFile(path.join(agent, "settings.json"), "utf8"));
     const config = JSON.parse(await readFile(path.join(agent, "models.json"), "utf8"));
     expect(settings).toMatchObject({ defaultModel: "current-model", defaultProvider: "arc-b60", defaultThinkingLevel: "medium" });
-    expect(config.providers["arc-b60"].models[0]).toMatchObject({ id: "current-model", contextWindow: 131072 });
+    expect(config.providers["arc-b60"].models[0]).toMatchObject({ id: "current-model", contextWindow: 131072, maxTokens: 32768, compat: { thinkingTokenBudgetField: "thinking_budget_tokens" } });
     expect(JSON.parse(await readFile(path.join(agent, "settings.json.previous"), "utf8")).defaultModel).toBe("old");
   } finally {
     await rm(home, { recursive: true, force: true });
