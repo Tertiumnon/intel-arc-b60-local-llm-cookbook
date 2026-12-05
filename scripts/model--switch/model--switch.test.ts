@@ -6,11 +6,14 @@ test("coding choices preserve approaches, model variants, and context", async ()
   const presets = await Bun.file("scripts/model--switch/presets.json").json() as Parameters<typeof codingChoices>[0];
   const choices = codingChoices(presets);
   for (const choice of choices) {
-    for (const context of [32768, 49152, 57344, 65536]) {
-      const preset = codingArgs(choice, context)[0];
-      if (preset.startsWith("--preset=")) {
-        const setting = presets[preset.slice(9)];
+    expect(choice.contexts).toContain(choice.defaultContext);
+    for (const context of choice.contexts) {
+      const [arg] = codingArgs(choice, context);
+      if (arg.startsWith("--preset=")) {
+        const setting = presets[arg.slice(9)];
         expect(typeof setting === "object" ? setting.context : undefined).toBe(context);
+      } else if (arg.startsWith("--context=")) {
+        expect(Number(arg.slice(10))).toBe(context);
       }
     }
   }
@@ -25,6 +28,11 @@ test("coding choices preserve approaches, model variants, and context", async ()
   expect(codingArgs(llama, 49152)).toEqual(["--preset=terse:no-mtp:ctx49k"]);
   expect(codingArgs(llama, 131072)).toEqual(["--preset=terse:no-mtp"]);
   expect(() => codingArgs(llama, 12345)).toThrow();
+  const qwen4 = choices.find((choice) => choice.args.includes("--preset=qwen4-35b"));
+  if (!qwen4) throw new Error("Missing Qwen4-35B choice");
+  expect(qwen4.contexts).toEqual([32768, 65536, 131072]);
+  expect(codingArgs(qwen4, 131072)).toEqual(["--preset=qwen4-35b:ctx128k"]);
+  expect(() => codingArgs(qwen4, 49152)).toThrow();
   const strata = choices[0];
   expect(codingArgs(strata, 57344)).toEqual(["--service=strata", "--model=coder:IQ1_M", "--context=57344"]);
   expect(codingArgs(strata, 131072)).toEqual(["--service=strata", "--model=coder:IQ1_M"]);

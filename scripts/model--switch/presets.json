@@ -35,6 +35,27 @@
     "mtp": false,
     "tested": false
   },
+  "qwen4-35b:ctx32k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 32768,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen4-35b:ctx64k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 65536,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen4-35b:ctx128k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false
+  },
   "qwen36-27b-mtp": {
     "service": "llama",
     "model": "unsloth/Qwen3.6-27B-MTP-GGUF/Qwen3.6-27B-IQ4_XS.gguf",
@@ -586,27 +607,6 @@
   "terse:no-mtp:ctx128k": {
     "service": "llama",
     "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
-    "context": 131072,
-    "mtp": false,
-    "tested": false
-  },
-  "qwen4-35b:ctx32k": {
-    "service": "llama",
-    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
-    "context": 32768,
-    "mtp": false,
-    "tested": false
-  },
-  "qwen4-35b:ctx64k": {
-    "service": "llama",
-    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
-    "context": 65536,
-    "mtp": false,
-    "tested": false
-  },
-  "qwen4-35b:ctx128k": {
-    "service": "llama",
-    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 131072,
     "mtp": false,
     "tested": false

@@ -233,8 +233,10 @@ async function main() {
   const service = preset?.service ?? options.find((arg) => arg.startsWith("--service="))?.slice(10) ?? "llama";
   const modelArg = preset?.model ?? options.find((arg) => arg.startsWith("--model="))?.slice(8);
   const allowed = (arg: string) => arg === "--benchmark" || arg.startsWith("--service=") || arg.startsWith("--model=") || arg.startsWith("--preset=") || arg.startsWith("--context=");
-  if (options.some((arg) => !allowed(arg)) || !["llama", "arc-lab", "strata", "openvino"].includes(service) || (modelArg !== undefined && !modelArg) || (service === "arc-lab" && modelArg !== undefined) || (contextArg !== undefined && (!["32768", "49152", "57344", "65536"].includes(contextArg) || service === "openvino"))) {
-    throw new Error("Usage: --preset=NAME | --service=llama|arc-lab|strata|openvino [--model=MODEL] [--context=32768|49152|57344|65536] | --list-presets");
+  // llama.cpp takes any preset context including 131072; Strata and arc-lab helpers only accept the four fixed sizes.
+  const contextSizes = service === "llama" ? ["32768", "49152", "57344", "65536", "131072"] : ["32768", "49152", "57344", "65536"];
+  if (options.some((arg) => !allowed(arg)) || !["llama", "arc-lab", "strata", "openvino"].includes(service) || (modelArg !== undefined && !modelArg) || (service === "arc-lab" && modelArg !== undefined) || (contextArg !== undefined && (!contextSizes.includes(contextArg) || service === "openvino"))) {
+    throw new Error("Usage: --preset=NAME | --service=llama|arc-lab|strata|openvino [--model=MODEL] [--context=32768|49152|57344|65536|131072 (llama only)] | --list-presets");
   }
   if (contextArg && service === "llama") Bun.env.MODEL_CONTEXT_TOKENS = contextArg;
   const sshHost = required("AI_SSH_HOST");
