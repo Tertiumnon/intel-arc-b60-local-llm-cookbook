@@ -20,7 +20,37 @@ REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 TAG = re.compile(r"(?:(?:swift-|coder-)?(?:q2_0|iq2_xs|iq3_xxs|iq3_s|iq1_m)|inkling-2-mini-sq-20)(?:-ctx(?:32768|49152|57344|65536))?\Z")
 
 
-def replace_unit(unit: str, model: str, context: int, mtp: bool, projector: str | None) -> str:
+SAMPLING = {
+    "temperature": ("--temp", 0.0, 2.0),
+    "top_p": ("--top-p", 0.0, 1.0),
+    "top_k": ("--top-k", 1, 1000),
+    "min_p": ("--min-p", 0.0, 1.0),
+    "presence_penalty": ("--presence-penalty", -100.0, 100.0),
+    "repeat_penalty": ("--repeat-penalty", 0.0, 100.0),
+}
+
+
+def parse_sampling(arg: str) -> str:
+    if arg == "-":
+        return ""
+    flags: list[str] = []
+    for pair in arg.split():
+        key, sep, raw = pair.partition("=")
+        spec = SAMPLING.get(key)
+        if not sep or not spec:
+            raise ValueError(f"sampling must be key=value pairs from {', '.join(SAMPLING)}")
+        flag, low, high = spec
+        try:
+            value = float(raw)
+        except ValueError:
+            raise ValueError(f"sampling {key} must be a number")
+        if not low <= value <= high:
+            raise ValueError(f"sampling {key} must be {low}..{high}")
+        flags.extend((flag, str(int(value)) if value == int(value) else str(value)))
+    return " ".join(flags)
+
+
+def replace_unit(unit: str, model: str, context: int, mtp: bool, projector: str | None, sampling: str) -> str:
     match = re.search(r"(?m)^ExecStart=(?:[^\n]*\\\n)*[^\n]*", unit)
     if not match:
         raise ValueError("llama-cpp.service has no ExecStart")
@@ -33,7 +63,7 @@ def replace_unit(unit: str, model: str, context: int, mtp: bool, projector: str 
     command, count = re.subn(r"(?<!\S)-p[ \t]+\d+:8000", "-p 8080:8000", command)
     if count != 1:
         raise ValueError("expected one Docker port mapping in llama-cpp.service")
-    for flag in ("--spec-type", "--spec-draft-n-max", "--mmproj"):
+    for flag in ("--spec-type", "--spec-draft-n-max", "--mmproj", *(spec[0] for spec in SAMPLING.values())):
         command = re.sub(rf"[ \t]+{flag}[ \t]+[^\s\\]+", "", command)
     if command.count("--jinja") != 1:
         raise ValueError("expected one --jinja in ExecStart")
@@ -42,6 +72,8 @@ def replace_unit(unit: str, model: str, context: int, mtp: bool, projector: str 
         extras.extend(("--spec-type draft-mtp", "--spec-draft-n-max 1"))
     if projector:
         extras.append(f"--mmproj /models/{projector}")
+    if sampling:
+        extras.append(sampling)
     command = command.replace("--jinja", " ".join((*extras, "--jinja")), 1)
     return unit[: match.start()] + command + unit[match.end() :]
 
@@ -68,15 +100,16 @@ def wait_ready(model: str, seconds: int = 360) -> None:
 
 
 def main(args: list[str]) -> None:
-    if len(args) != 4:
-        raise ValueError("usage: llama-model-switch MODEL.gguf CONTEXT_TOKENS MTP(0|1) PROJECTOR.gguf|-")
-    model, context_arg, mtp_arg, projector_arg = args
+    if len(args) != 5:
+        raise ValueError("usage: llama-model-switch MODEL.gguf CONTEXT_TOKENS MTP(0|1) PROJECTOR.gguf|- SAMPLING|-")
+    model, context_arg, mtp_arg, projector_arg, sampling_arg = args
     if not NAME.fullmatch(model) or (projector_arg != "-" and not NAME.fullmatch(projector_arg)):
         raise ValueError("model and projector must be GGUF basenames")
     context = int(context_arg)
     if not 512 <= context <= 262144 or mtp_arg not in ("0", "1"):
         raise ValueError("invalid context or MTP setting")
     projector = None if projector_arg == "-" else projector_arg
+    sampling = parse_sampling(sampling_arg)
     for name in (model, projector):
         if name and not (MODELS / name).is_file():
             raise FileNotFoundError(MODELS / name)
@@ -85,7 +118,7 @@ def main(args: list[str]) -> None:
     previous = re.search(r"(?<!\S)-m[ \t]+/models/([^\s\\]+)", before)
     if not previous:
         raise ValueError("previous model path not found")
-    updated = replace_unit(before, model, context, mtp_arg == "1", projector)
+    updated = replace_unit(before, model, context, mtp_arg == "1", projector, sampling)
     if updated == before:
         try:
             wait_ready(model, 5)
@@ -182,9 +215,10 @@ def select(kind: str, args: list[str]) -> None:
     model_id = ""
     context = 0
     if kind == "llama":
-        if len(args) != 4:
-            raise ValueError("llama requires MODEL.gguf CONTEXT MTP PROJECTOR")
-        model, context_arg, mtp_arg, projector_arg = args
+        if len(args) != 5:
+            raise ValueError("llama requires MODEL.gguf CONTEXT MTP PROJECTOR SAMPLING")
+        model, context_arg, mtp_arg, projector_arg, sampling_arg = args
+        parse_sampling(sampling_arg)
         if not NAME.fullmatch(model) or (projector_arg != "-" and not NAME.fullmatch(projector_arg)):
             raise ValueError("invalid GGUF basename")
         if not 512 <= int(context_arg) <= 262144 or mtp_arg not in ("0", "1"):

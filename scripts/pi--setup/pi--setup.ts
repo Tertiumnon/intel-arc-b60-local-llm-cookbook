@@ -22,6 +22,8 @@ const required = (name: string): string => {
 
 type ServerModel = { id: string; meta?: { n_ctx?: number } };
 
+type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+
 const fetchModel = async (baseUrl: string, apiKey: string): Promise<ServerModel> => {
   const response = await fetch(`${baseUrl}/models`, { headers: { Authorization: `Bearer ${apiKey}` } });
   if (!response.ok) throw new Error(`GET ${baseUrl}/models returned ${response.status} - check the server and AI_API_URL`);
@@ -30,11 +32,32 @@ const fetchModel = async (baseUrl: string, apiKey: string): Promise<ServerModel>
   return data[0];
 };
 
+// Some chat templates reject certain reasoning_effort values with HTTP 400 (Qwen4 accepts only low/high/xhigh).
+const probeThinkingLevel = async (baseUrl: string, apiKey: string, modelId: string, level: string): Promise<boolean> => {
+  const response = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: modelId, messages: [{ role: "user", content: "hi" }], max_tokens: 1, reasoning_effort: level, stream: false }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (response.status === 400) return false;
+  if (!response.ok) throw new Error(`reasoning_effort probe failed (HTTP ${response.status}) - check the server`);
+  await response.body?.cancel();
+  return true;
+};
+
+const pickThinkingLevel = async (baseUrl: string, apiKey: string, modelId: string): Promise<ThinkingLevel> => {
+  for (const level of ["medium", "high", "low"] as const) {
+    if (await probeThinkingLevel(baseUrl, apiKey, modelId, level)) return level;
+  }
+  return "off";
+};
+
 const baseUrl = required("AI_API_URL");
 const apiKey = required("AI_API_KEY");
 const model = await fetchModel(baseUrl, apiKey);
 const contextWindow = model.meta?.n_ctx;
 if (!contextWindow) throw new Error(`Server did not report a context size for ${model.id} - Pi needs it for compaction`);
+const thinkingLevel = await pickThinkingLevel(baseUrl, apiKey, model.id);
 
 const file = path.join(homedir(), ".pi", "agent", "models.json");
 const settingsFile = path.join(homedir(), ".pi", "agent", "settings.json");
@@ -42,6 +65,7 @@ const settings: unknown = existsSync(settingsFile) ? JSON.parse(await readFile(s
 if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
   throw new Error(`Invalid Pi settings in ${settingsFile} - fix the JSON object before running setup`);
 }
+const modelThinkingLevels = { ...(settings as { modelThinkingLevels?: Record<string, ThinkingLevel> }).modelThinkingLevels, [`arc-b60/${model.id}`]: thinkingLevel };
 const config = {
   $schema: "https://pi.dev/schemas/models.schema.json",
   providers: {
@@ -67,5 +91,5 @@ await mkdir(path.dirname(file), { recursive: true });
 if (existsSync(file)) await copyFile(file, `${file}.previous`);
 if (existsSync(settingsFile)) await copyFile(settingsFile, `${settingsFile}.previous`);
 await writeFile(file, `${JSON.stringify(config, null, 2)}\n`);
-await writeFile(settingsFile, `${JSON.stringify({ ...settings, defaultProvider: "arc-b60", defaultModel: model.id }, null, 2)}\n`);
-console.log(`Pi: ${file}\nDefault model: ${model.id}`);
+await writeFile(settingsFile, `${JSON.stringify({ ...settings, defaultProvider: "arc-b60", defaultModel: model.id, modelThinkingLevels }, null, 2)}\n`);
+console.log(`Pi: ${file}\nDefault model: ${model.id}\nThinking level: ${thinkingLevel}`);

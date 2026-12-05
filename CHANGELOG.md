@@ -12,6 +12,12 @@
 
 ### Added
 
+- Pulled the 2026-12-05 `ghcr.io/ggml-org/llama.cpp:server-intel` image, which recognizes the Qwen4 `qwen4` pre-tokenizer (the 2026-10-06 image failed to load Qwen4-35B-A3B). Verified in a one-off container; the full model load on the B60 is untested until the GPU is free of the active model.
+
+- Added per-model llama.cpp sampling defaults in `scripts/model--switch/sampling.json` (keyed by GGUF basename, e.g. `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `repeat_penalty`). The switch now passes them to the helper, which rewrites the `--temp`/`--top-p`/`--top-k`/`--min-p`/`--presence-penalty`/`--repeat-penalty` flags in `llama-cpp.service`; clients can still override per request. Seeded with the Qwen4-35B-A3B manual values; the helper was reinstalled on the server.
+
+- Added `:ctx128k` (131072) presets for every llama model, so all language models now have 32k, 64k and 128k context variants; the Qwen4-35B-A3B preset gained `:ctx32k`/`:ctx64k`/`:ctx128k` as well. All new presets are untested; 128k contexts on 27B/35B models are memory-tight on the 24 GB B60 and may not load.
+
 - Added `bun run switch:image` to select Qwen, FLUX or SDXL checkpoints, or any installed fantasy LoRA for the command-line image and image-test workflows.
 
 - Added six recent fantasy and D&D LoRAs compatible with the installed FLUX.1-dev and SDXL checkpoints, and tested generation on the B60.

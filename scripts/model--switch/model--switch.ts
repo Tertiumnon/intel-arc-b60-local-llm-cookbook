@@ -183,6 +183,22 @@ async function checkModel(url: string, modelId: string, service: string) {
 
 type Preset = { service: string; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; tts?: boolean };
 const presetsFile = path.join(import.meta.dir, "presets.json");
+const samplingFile = path.join(import.meta.dir, "sampling.json");
+const samplingKeys = { temperature: [0, 2], top_p: [0, 1], top_k: [1, 1000], min_p: [0, 1], presence_penalty: [-100, 100], repeat_penalty: [0, 100] } as const;
+type SamplingKey = keyof typeof samplingKeys;
+
+async function samplingFor(file: string): Promise<string> {
+  const data = JSON.parse(await readFile(samplingFile, "utf8")) as Record<string, Partial<Record<SamplingKey, number>> | string>;
+  const entry = data[file];
+  if (typeof entry === "string" || entry === undefined) return "-";
+  const parts = Object.entries(samplingKeys).map(([key, range]): string | null => {
+    const value = entry[key as SamplingKey];
+    if (value === undefined) return null;
+    if (!Number.isFinite(value) || value < range[0] || value > range[1]) throw new Error(`sampling.json ${file}.${key} must be a number in ${range[0]}..${range[1]}`);
+    return `${key}=${value}`;
+  });
+  return parts.filter((part): part is string => part !== null).join(" ") || "-";
+}
 
 async function loadPresets(): Promise<Record<string, Preset>> {
   const data = JSON.parse(await readFile(presetsFile, "utf8")) as Record<string, Preset | string>;
@@ -255,7 +271,10 @@ async function main() {
     console.log(`Target: ${model.repo}/${model.file}`);
     await checked("ssh", ["-o", "BatchMode=yes", sshHost, "bash", "-s", "--", model.repo, model.file, model.repo.split("/")[0]], downloadScript);
     if (projector) await checked("ssh", ["-o", "BatchMode=yes", sshHost, "bash", "-s", "--", projector.repo, projector.file, projector.repo.split("/")[0]], downloadScript);
-    await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "llama", model.local, String(context), mtp, projector?.local ?? "-"]);
+    const sampling = await samplingFor(model.file);
+    // ssh joins argv into one shell line, so the space-separated sampling list must be quoted.
+    const samplingArg = sampling === "-" ? "-" : `'${sampling}'`;
+    await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "llama", model.local, String(context), mtp, projector?.local ?? "-", samplingArg]);
     id = `/models/${model.local}`;
     description = `${model.repo}/${model.file}`;
     vision = Boolean(projector);

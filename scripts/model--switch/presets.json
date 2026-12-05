@@ -28,6 +28,13 @@
     "mtp": false,
     "tested": false
   },
+  "qwen4-35b": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 32768,
+    "mtp": false,
+    "tested": false
+  },
   "qwen36-27b-mtp": {
     "service": "llama",
     "model": "unsloth/Qwen3.6-27B-MTP-GGUF/Qwen3.6-27B-IQ4_XS.gguf",
@@ -567,6 +574,139 @@
     "model": "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_XL.gguf",
     "context": 57344,
     "mtp": false,
+    "tested": false
+  },
+  "terse:ctx128k": {
+    "service": "llama",
+    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
+    "context": 131072,
+    "mtp": true,
+    "tested": false
+  },
+  "terse:no-mtp:ctx128k": {
+    "service": "llama",
+    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen4-35b:ctx32k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 32768,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen4-35b:ctx64k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 65536,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen4-35b:ctx128k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen36-27b-mtp:ctx128k": {
+    "service": "llama",
+    "model": "unsloth/Qwen3.6-27B-MTP-GGUF/Qwen3.6-27B-IQ4_XS.gguf",
+    "context": 131072,
+    "mtp": true,
+    "tested": false
+  },
+  "qwen36-27b-mtp:no-mtp:ctx128k": {
+    "service": "llama",
+    "model": "unsloth/Qwen3.6-27B-MTP-GGUF/Qwen3.6-27B-IQ4_XS.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen38-27b-iq3m:ctx128k": {
+    "service": "llama",
+    "model": "pearsonkyle/Qwen3.8-27B-imatrix-MTP-GGUF/Qwen3.8-27B-IQ3_M.gguf",
+    "context": 131072,
+    "mtp": true,
+    "tested": false
+  },
+  "qwen38-27b-iq3m:no-mtp:ctx128k": {
+    "service": "llama",
+    "model": "pearsonkyle/Qwen3.8-27B-imatrix-MTP-GGUF/Qwen3.8-27B-IQ3_M.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen38-27b-unsloth:ctx128k": {
+    "service": "llama",
+    "model": "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen38-27b-q4xl:ctx128k": {
+    "service": "llama",
+    "model": "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_XL.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen38-27b-unsloth-q4-xl:ctx128k": {
+    "service": "llama",
+    "model": "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_XL.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false
+  },
+  "swift-1.5:ctx128k": {
+    "service": "llama",
+    "model": "ukisai/Swift-1.5-Qwen3.8-27B-GGUF/Swift-1.5-Qwen3.8-27B-Q4_K_M.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false
+  },
+  "dirk:ctx128k": {
+    "service": "llama",
+    "model": "peculiar-ragdoll/Dirk-Qwen3.8-27B-GGUF/Dirk-Qwen3.8-27B-UD-Q4_K_XL.gguf",
+    "context": 131072,
+    "mtp": true,
+    "tested": false
+  },
+  "qwen38-pi:ctx128k": {
+    "service": "llama",
+    "model": "bytkim/Qwen3.8-27B-pi-GGUF/Qwen3.8-27B-pi-Q4_K_M.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen38-pi-arc-tuned:ctx128k": {
+    "service": "llama",
+    "model": "Greatjedi/Qwen3.8-27B-Intel-Arc-Tuned-GGUF/Qwen3.8-27B-pi-Intel-Arc-Tuned-MTP-Q4_K.gguf",
+    "context": 131072,
+    "mtp": true,
+    "tested": false
+  },
+  "qwen38-pi-arc-tuned:no-mtp:ctx128k": {
+    "service": "llama",
+    "model": "Greatjedi/Qwen3.8-27B-Intel-Arc-Tuned-GGUF/Qwen3.8-27B-pi-Intel-Arc-Tuned-MTP-Q4_K.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false
+  },
+  "thinkingcap:ctx128k": {
+    "service": "llama",
+    "model": "bottlecapai/ThinkingCap-Qwen3.8-27B-GGUF/ThinkingCap-Qwen3.8-27B-IQ4_XS.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false
+  },
+  "tiel-coder-35b:ctx128k": {
+    "service": "llama",
+    "model": "peculiar-ragdoll/Tiel-Coder-35B-A3B-GGUF-MTP/Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf",
+    "context": 131072,
+    "mtp": true,
     "tested": false
   }
 }
