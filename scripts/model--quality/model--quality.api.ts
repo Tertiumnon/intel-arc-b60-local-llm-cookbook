@@ -25,7 +25,14 @@ export const ask = async (options: {
     body: JSON.stringify({ ...sampling, temperature: options.temperature === undefined ? sampling.temperature : options.temperature, seed: options.seed === undefined ? sampling.seed : options.seed, model: api.model, messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, reasoning_effort: effort, stream: true, stream_options: { include_usage: true } }),
     signal: AbortSignal.timeout(3600000),
   });
-  if (!response.ok) throw new Error(`Model request failed (HTTP ${response.status})`);
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const data = (await response.json()) as { error?: { message?: string } | string };
+      detail = typeof data.error === "string" ? data.error : data.error?.message ?? "";
+    } catch { detail = ""; }
+    throw new Error(`Model request failed (HTTP ${response.status})${detail ? `: ${detail}` : ""}`);
+  }
   if (!response.body) throw new Error("Model response has no stream");
   let text = "", reasoning = "", finish = "", buffer = "";
   let completionTokens: number | null = null, promptTokens: number | null = null;
