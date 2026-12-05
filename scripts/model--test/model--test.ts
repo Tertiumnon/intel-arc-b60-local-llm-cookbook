@@ -19,7 +19,7 @@ import path from "node:path";
  * to parse the SSE response.
  *
  * Usage (from the repository root):
- *   bun run test [model]
+ *   bun run test:model:speed [model]
  *   bun run list
  *
  * API settings come from the repo-root .env (see .env.example):

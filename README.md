@@ -22,7 +22,7 @@ The menu includes llama.cpp, Strata and arc-lab; llama settings are in
 command downloads a missing model, switches services, checks health and one
 short reply, then updates the VS Code provider for that service.
 
-For timing tests and saved results, run `bun run test`. Results go under
+For timing tests and saved results, run `bun run test:model:speed`. Results go under
 `test-results/`, with a summary in `test-results/test-results.md`. Run
 `bun run list` to see the model served by the API.
 
@@ -41,7 +41,7 @@ bun run image:test                  # timed run of eight fantasy prompts
 Image generation is not yet tested end to end on the server.
 
 Other scripts:
-- `bun run quality` runs JS/TS and commit-message tasks with automatic checks.
+- `bun run test:model:quality` runs JS/TS and commit-message tasks with automatic checks.
 - `bun run pi` points the Pi coding agent at the served model.
 - `bun run delete` lists or removes model files on the server (dry run by default).
 
