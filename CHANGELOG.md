@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- `switch:coding` now offers 128k context where the model has a `:ctx128k` preset, and only offers context sizes that actually exist for the chosen model (Qwen4-35B has 32k/64k/128k but no 49k/57k, which previously produced an unknown-preset error); `--context=131072` is also accepted for direct llama switches.
+
 - Restore root config and runner links when a new Strata model is installed with the updated terminal layout; new installs are untested on the server.
 
 - Corrected and strengthened local-model quality tasks, isolated generated code on the AI server, supplied long-context fixtures, and distinguished truncated responses and server errors from failed answers.
