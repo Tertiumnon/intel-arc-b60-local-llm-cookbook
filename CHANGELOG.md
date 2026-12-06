@@ -4,9 +4,13 @@
 
 ### Fixed
 
+- Linked the installed Strata Qwen4-35B-A3B config and runner under the tag the switch helper accepts (`qwen4-ud-q4_k_xl`) instead of the generated `qwen4-35b-a3b-ud-q4_k_xl`, and documented the names in `content/setup.md`; the generated names made `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL` report the model as not installed.
+
+- Gave the Strata Qwen4-35B-A3B run config the `"host": "0.0.0.0"` binding that `setup.sh` writes for every other model. Its config came from `strata launch`, which keeps the `127.0.0.1` default, so the engine loaded and reported ready on the server while `bun run switch` failed with `ECONNREFUSED` from the client; `content/setup.md` now says to pass `--access lan`.
+
 - Pi setup now caps model output at 32768 tokens instead of 8192 and sends llama.cpp's per-request `thinking_budget_tokens` (16384 at high by default), so Qwen4 replies with high thinking enabled are no longer truncated mid-answer when reasoning tokens share the output budget.
 
-- `switch:coding` now offers 128k context where the model has a `:ctx128k` preset, and only offers context sizes that actually exist for the chosen model (Qwen4-35B has 32k/64k/128k but no 49k/57k, which previously produced an unknown-preset error); `--context=131072` is also accepted for direct llama switches.
+- `switch:coding` now offers 128k context where the model has a `:ctx128k` preset, and only offers context sizes that actually exist for the chosen model (Qwen4-35B has 32k/64k/128k but no 49k/57k, which previously produced an unknown-preset error); `--context=131072` is now accepted for direct Strata and arc-lab switches as well; every service shares one context ladder in `scripts/model--switch/model--switch.constants.ts`.
 
 - Restore root config and runner links when a new Strata model is installed with the updated terminal layout; new installs are untested on the server.
 
@@ -15,6 +19,8 @@
 - Stop remote memory-monitor loops after a speed test disconnects.
 
 ### Added
+
+- Added `bun run test:quality:ctx128k:complex:all-models`, the 114,688-token input target for the 131,072 allocation, to the all-model complex-quality comparisons. Untested on the B60 until recorded in `content/results.md`.
 
 - Strata Qwen4-35B-A3B: updated the server's Strata checkout to 0.2.28 and installed Qwen4-35B-A3B (Unsloth UD-Q4_K_XL, 36.2 GB) through the prebuilt `strata-q4-lite` 0.1.74 SYCL engine; `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL` and the `qwen4-strata` presets select it. First start is untested on the B60 until recorded in `content/results.md`.
 

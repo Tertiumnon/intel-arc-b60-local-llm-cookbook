@@ -179,16 +179,30 @@ Intel route (36.2 GB, two shards).
    /models/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --compat-bf16`.
 3. `cd /models/Strata && ./terminal/bin/strata launch --family qwen4-35b-a3b
    --model UD-Q4_K_XL --model-path /models/Strata-data/models/qwen4-35b-a3b
-   --context 65536 --vision off --data-dir /models/Strata-data --port 8090 --no-tui --yes`
-   (use a free port while another service holds 8080; stop it afterwards with
-   `strata launch --stop`).
-4. Link the generated `terminal/strata-qwen4-35b-a3b-ud-q4_k_xl.json` and the
-   matching `run-qwen4-35b-a3b-ud-q4_k_xl.sh` into `/models/Strata` for the
-   helper, then switch with `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL`.
+   --context 65536 --vision off --data-dir /models/Strata-data --port 8090
+   --access lan --no-tui --yes` (use a free port while another service holds
+   8080; stop it afterwards with `strata launch --stop`). `--access lan` writes
+   `"host": "0.0.0.0"` into the run config the way `setup.sh` does; without it
+   the config keeps `serve/server.py`'s `127.0.0.1` default and only the server
+   itself can reach the API.
+4. Link the generated files into `/models/Strata` under the tag the helper
+   accepts (`qwen4-ud-q4_k_xl`, which differs from the generated
+   `qwen4-35b-a3b-ud-q4_k_xl`):
+   `ln -s terminal/run-qwen4-35b-a3b-ud-q4_k_xl.sh run-qwen4-ud-q4_k_xl.sh`, and
+   the same for `strata-*.json`. The helper rejects any other name, so linking
+   the generated ones leaves the switch reporting the model as not installed.
+   Check the config has `"host": "0.0.0.0"` and that
+   `./terminal/bin/strata models inspect qwen4-35b-a3b-ud-q4_k_xl` reports
+   present with 0 issues, then switch with
+   `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL`. A config without
+   the host key makes the switch fail with `ECONNREFUSED` after the model is
+   loaded: the helper waits on `127.0.0.1`, the switch checks from the client.
 
 The service runs the prebuilt engine directly (no Docker wrapper); the unit's
-`ExecStopPost` container cleanup is a no-op for it. First start is untested on
-the B60 until recorded in [results](./results.md).
+`ExecStopPost` container cleanup is a no-op for it. On December 6 the engine
+loaded and reached ready on the B60 in 55 s at 65,536 context, with a 19.8 GiB
+expert cache and 452 MiB of VRAM free; answers are untested until recorded in
+[results](./results.md).
 
 ## 7. OpenVINO (archived)
 
