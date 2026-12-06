@@ -56,6 +56,34 @@
     "mtp": false,
     "tested": false
   },
+  "qwen4-strata": {
+    "service": "strata",
+    "model": "qwen4:UD-Q4_K_XL",
+    "context": 65536,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen4-strata:ctx32k": {
+    "service": "strata",
+    "model": "qwen4:UD-Q4_K_XL",
+    "context": 32768,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen4-strata:ctx49k": {
+    "service": "strata",
+    "model": "qwen4:UD-Q4_K_XL",
+    "context": 49152,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen4-strata:ctx57k": {
+    "service": "strata",
+    "model": "qwen4:UD-Q4_K_XL",
+    "context": 57344,
+    "mtp": false,
+    "tested": false
+  },
   "qwen36-27b-mtp": {
     "service": "llama",
     "model": "unsloth/Qwen3.6-27B-MTP-GGUF/Qwen3.6-27B-IQ4_XS.gguf",

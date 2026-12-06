@@ -16,6 +16,8 @@
 
 ### Added
 
+- Strata Qwen4-35B-A3B: updated the server's Strata checkout to 0.2.28 and installed Qwen4-35B-A3B (Unsloth UD-Q4_K_XL, 36.2 GB) through the prebuilt `strata-q4-lite` 0.1.74 SYCL engine; `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL` and the `qwen4-strata` presets select it. First start is untested on the B60 until recorded in `content/results.md`.
+
 - Pulled the 2026-12-05 `ghcr.io/ggml-org/llama.cpp:server-intel` image, which recognizes the Qwen4 `qwen4` pre-tokenizer (the 2026-10-06 image failed to load Qwen4-35B-A3B). Verified in a one-off container; the full model load on the B60 is untested until the GPU is free of the active model.
 
 - Added per-model llama.cpp sampling defaults in `scripts/model--switch/sampling.json` (keyed by GGUF basename, e.g. `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `repeat_penalty`). The switch now passes them to the helper, which rewrites the `--temp`/`--top-p`/`--top-k`/`--min-p`/`--presence-penalty`/`--repeat-penalty` flags in `llama-cpp.service`; clients can still override per request. Seeded with the Qwen4-35B-A3B manual values; the helper was reinstalled on the server.

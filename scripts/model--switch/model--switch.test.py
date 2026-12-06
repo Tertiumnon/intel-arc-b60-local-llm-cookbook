@@ -33,6 +33,8 @@ class ModelSwitchTest(unittest.TestCase):
     def test_strata_accepts_context_variant_tag(self):
         self.assertIsNotNone(switch.TAG.fullmatch("coder-iq1_m-ctx57344"))
         self.assertIsNotNone(switch.TAG.fullmatch("inkling-2-mini-sq-20"))
+        self.assertIsNotNone(switch.TAG.fullmatch("qwen4-ud-q4_k_xl"))
+        self.assertIsNotNone(switch.TAG.fullmatch("qwen4-ud-q4_k_xl-ctx49152"))
         self.assertIsNone(switch.TAG.fullmatch("coder-iq1_m-ctx12345"))
 
 

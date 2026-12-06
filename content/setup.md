@@ -112,8 +112,10 @@ Large models can return HTTP 503 while loading. Wait for `/health` to return 200
 ## 6. Strata (experimental)
 
 [Strata](https://github.com/Niko1221/Strata) runs Qwen3.8-Flash-Next Coder
-IQ1_M with an OpenAI-compatible API. Source is in `/models/Strata`, model data in
-`/models/Strata-data`. It uses 128K context and no images.
+IQ1_M, Qwen3.8-Flash-Next IQ2_XS, Inkling-2-Mini SQ-20 and Qwen4-35B-A3B
+(UD-Q4_K_XL) with an OpenAI-compatible API. Source is in `/models/Strata`, model
+data in `/models/Strata-data`. The Coder uses 128K context; the others default
+to 64K (Inkling 57K). No images.
 
 - Config: `/models/Strata/strata-coder-iq1_m.json`. Backups are named `*.before-*`.
 - Defaults: sampling `temperature` 1.0, `top_p` 0.95, `top_k` 20, `repeat_penalty` 1.05;
@@ -155,6 +157,38 @@ After installation, link `terminal/strata-inkling-2-mini-sq-20.json` and
 Choose it through `bun run switch:coding`, or
 `bun run switch --service=strata --model=inkling-2-mini:SQ-20`.
 Other context sizes remain untested until recorded in [results](./results.md).
+
+### December 5 Strata update and Qwen4-35B-A3B
+
+The server checkout is now Strata 0.2.28. Qwen4-35B-A3B (Apache-2.0, the first
+`qwen4exp` model) runs on the B60 through the prebuilt `strata-q4-lite` 0.1.74
+SYCL engine, which `strata launch` downloads from the signed feed into
+`~/.local/share/strata/components`. The Strata `.strata` tiers (Compact,
+Balanced, Ultra) are not on Intel yet; the Unsloth UD-Q4_K_XL GGUF build is the
+Intel route (36.2 GB, two shards).
+
+`setup.sh` refuses Qwen4 on Intel, so install through the Terminal:
+
+1. Download the shards into `/models/Strata-data/models/qwen4-35b-a3b`:
+   `hf download unsloth/Qwen4-35B-A3B-GGUF UD-Q4_K_XL/<shard> --cache-dir /models/.hf-cache/hub`
+   and link them there (the Intel route never downloads models itself).
+2. Prepare the trunk view and the pack (the Terminal's adopt route never runs
+   these for Qwen4):
+   `python3 terminal/tools/qwen4_split_gguf.py --gguf <shard 1> --out trunk40.gguf`
+   and `python3 terminal/tools/iq_pack.py --gguf trunk40.gguf --out
+   /models/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --compat-bf16`.
+3. `cd /models/Strata && ./terminal/bin/strata launch --family qwen4-35b-a3b
+   --model UD-Q4_K_XL --model-path /models/Strata-data/models/qwen4-35b-a3b
+   --context 65536 --vision off --data-dir /models/Strata-data --port 8090 --no-tui --yes`
+   (use a free port while another service holds 8080; stop it afterwards with
+   `strata launch --stop`).
+4. Link the generated `terminal/strata-qwen4-35b-a3b-ud-q4_k_xl.json` and the
+   matching `run-qwen4-35b-a3b-ud-q4_k_xl.sh` into `/models/Strata` for the
+   helper, then switch with `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL`.
+
+The service runs the prebuilt engine directly (no Docker wrapper); the unit's
+`ExecStopPost` container cleanup is a no-op for it. First start is untested on
+the B60 until recorded in [results](./results.md).
 
 ## 7. OpenVINO (archived)
 
