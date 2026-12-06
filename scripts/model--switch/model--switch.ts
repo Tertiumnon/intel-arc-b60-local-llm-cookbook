@@ -293,6 +293,13 @@ async function main() {
     if (!match) throw new Error("strata --model must be family:quant, e.g. coder:IQ1_M");
     if ((match[1] === "inkling-2-mini") !== (match[2] === "SQ-20")) throw new Error("Inkling requires --model=inkling-2-mini:SQ-20; use a Qwen quant for the other families");
     if ((match[1] === "qwen4") !== (match[2] === "UD-Q4_K_XL")) throw new Error("Qwen4 requires --model=qwen4:UD-Q4_K_XL; use a Qwen quant for the other families");
+    // The 131K KV cache does not fit beside Inkling's 14.62 GiB of experts on the 24 GB B60, so the
+    // engine exits before it is ready (Dec 6, 11:03). Refuse instead of leaving the server without a model.
+    const strataMaxContext: Record<string, number> = { "inkling-2-mini": 57344 };
+    if (contextArg) {
+      const max = strataMaxContext[match[1]];
+      if (max && Number(contextArg) > max) throw new Error(`Strata ${match[1]} cannot run context ${contextArg} on this hardware; the maximum is ${max}. Use: bun run switch --service=strata --model=${selected} --context=${max}`);
+    }
     const tag = `${match[1] === "qwen" ? "" : `${match[1]}-`}${match[2].toLowerCase()}`;
     const setup = `set -euo pipefail
 cd /models/Strata
@@ -334,7 +341,7 @@ if variant.exists() != variant_runner.exists():
 if not variant.exists():
     settings = json.loads(source.read_text())
     args = settings['args']
-    args[args.index('--max-context') + 1] = context
+    args[args.index('--max-context') + 1] = int(context)
     command = runner.read_text()
     old = str(source.resolve())
     if command.count(old) != 1:
@@ -345,7 +352,7 @@ if not variant.exists():
 else:
     settings = json.loads(variant.read_text())
     args = settings['args']
-    if args[args.index('--max-context') + 1] != context:
+    if int(args[args.index('--max-context') + 1]) != int(context):
         raise ValueError(f'Wrong context in {variant}; correct the file before retrying')
 PY
 fi

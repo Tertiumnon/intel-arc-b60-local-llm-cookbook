@@ -31,7 +31,7 @@ and Tiel-Coder; and 49,152 for Swift 1.5. `bun run switch:list` shows which exac
 settings were tested. Dirk and ThinkingCap are untested at 64K. IQ2_XS has
 started at 131K and passed two ~27K-input checks. Context includes input and output;
 the VS Code input limit reserves room for output and headroom. Signal was slow on long prompts.
-The menu offers 32,768, 49,152, 57,344, and 65,536 tokens, plus the existing default where different. Strata context variants use separate config and runner files. Except for previously recorded settings and the 49K service checks, context variants are untested on the B60 and may not fit in VRAM. For coding evaluation, use at least 49K allocated context.
+The menu offers 32,768, 49,152, 57,344, and 65,536 tokens, plus the existing default where different. Strata context variants use separate config and runner files. Inkling tops out at 57,344: its 14.62 GiB of experts leave no room for the 131K KV cache on the 24 GB B60, and the engine exits before it is ready, so the menu does not offer more. Except for previously recorded settings and the 49K service checks, context variants are untested on the B60 and may not fit in VRAM. For coding evaluation, use at least 49K allocated context.
 
 After a switch the VS Code provider and `data/pi.json` match the served model. Run `bun run pi` to
 update Pi's model and default selection while preserving its thinking level and other settings.
