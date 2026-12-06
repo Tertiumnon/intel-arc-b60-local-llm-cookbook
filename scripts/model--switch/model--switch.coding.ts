@@ -2,46 +2,122 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
-type Preset = { service: string; model: string; context: number; mtp: boolean; tts?: boolean };
-type Choice = { label: string; args: string[]; defaultContext: number; contexts: number[] };
-
 import { contextSizes } from "./model--switch.constants";
+import { detectHardware, describeHardware } from "./model--switch.hardware";
+
+type Preset = { service: string; model: string; context: number; mtp: boolean; tts?: boolean };
+
+type CodingModel = {
+  label: string;
+  args: string[];
+  contexts: number[];
+  recommended: number;
+  max: number;
+};
+
+type CodingEngine = {
+  label: string;
+  models: CodingModel[];
+};
 
 const sortedContexts = (contexts: Iterable<number>): number[] => [...new Set(contexts)].sort((a, b) => a - b);
+const contextText = (size: number): string => `${size.toLocaleString("en-US")} tokens`;
+const fullLadder = sortedContexts(contextSizes);
+const maxOf = (contexts: number[]): number => Math.max(...contexts);
 
-export const codingChoices = (presets: Record<string, Preset | string>): Choice[] => {
-  const choices: Choice[] = [
-    { label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF (Strata, IQ1_M)", args: ["--service=strata", "--model=coder:IQ1_M"], defaultContext: 131072, contexts: sortedContexts(contextSizes) },
-    { label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (Strata, IQ2_XS)", args: ["--service=strata", "--model=qwen:IQ2_XS"], defaultContext: 131072, contexts: sortedContexts(contextSizes) },
-    { label: "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf (arc-lab, DFlash2)", args: ["--service=arc-lab"], defaultContext: 65536, contexts: sortedContexts(contextSizes) },
-    { label: "strata-engine/Inkling-2-Mini-Strata (Strata, SQ-20)", args: ["--service=strata", "--model=inkling-2-mini:SQ-20"], defaultContext: 57344, contexts: sortedContexts(contextSizes) },
-    { label: "unsloth/Qwen4-35B-A3B-GGUF (Strata, UD-Q4_K_XL)", args: ["--service=strata", "--model=qwen4:UD-Q4_K_XL"], defaultContext: 65536, contexts: sortedContexts(contextSizes) },
+export const codingEngines = (presets: Record<string, Preset | string>): CodingEngine[] => {
+  const strata: CodingModel[] = [
+    {
+      label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF (IQ1_M)",
+      args: ["--service=strata", "--model=coder:IQ1_M"],
+      contexts: fullLadder,
+      recommended: 131072,
+      max: maxOf(fullLadder),
+    },
+    {
+      label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (IQ2_XS)",
+      args: ["--service=strata", "--model=qwen:IQ2_XS"],
+      contexts: fullLadder,
+      recommended: 131072,
+      max: maxOf(fullLadder),
+    },
+    {
+      label: "strata-engine/Inkling-2-Mini-Strata (SQ-20)",
+      args: ["--service=strata", "--model=inkling-2-mini:SQ-20"],
+      contexts: fullLadder,
+      recommended: 57344,
+      max: maxOf(fullLadder),
+    },
+    {
+      label: "unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL)",
+      args: ["--service=strata", "--model=qwen4:UD-Q4_K_XL"],
+      contexts: fullLadder,
+      recommended: 65536,
+      max: maxOf(fullLadder),
+    },
   ];
+  const arcLab: CodingModel = {
+    label: "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf (DFlash2, experimental)",
+    args: ["--service=arc-lab"],
+    contexts: fullLadder,
+    recommended: 65536,
+    max: maxOf(fullLadder),
+  };
+  // llama.cpp models come from the presets: one entry per model + MTP setting, offering only the
+  // contexts that exist as presets, e.g. Qwen4-35B has 32k/64k/128k but no 49k/57k.
+  const llama: CodingModel[] = [];
   const seen = new Set<string>();
   for (const [name, preset] of Object.entries(presets)) {
     if (typeof preset === "string" || preset.service !== "llama" || preset.tts || name.includes(":ctx")) continue;
-    const key = `${preset.service}/${preset.model}/${preset.mtp}`;
+    const key = `${preset.model}/${preset.mtp}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    // Offer only the contexts that actually exist as presets for this model, e.g. Qwen4-35B has 32k/64k/128k but no 49k/57k.
-    const contexts = sortedContexts(Object.entries(presets)
-      .flatMap(([variant, value]) => (typeof value !== "string" && (variant === name || variant.startsWith(`${name}:ctx`)) ? [value.context] : [])));
-    choices.push({ label: `${preset.model} (llama.cpp, MTP ${preset.mtp ? "on" : "off"})`, args: [`--preset=${name}`], defaultContext: preset.context, contexts });
+    const contexts = sortedContexts(
+      Object.entries(presets).flatMap(([variant, value]) =>
+        typeof value !== "string" && (variant === name || variant.startsWith(`${name}:ctx`)) ? [value.context] : []),
+    );
+    llama.push({
+      label: `${preset.model} (MTP ${preset.mtp ? "on" : "off"})`,
+      args: [`--preset=${name}`],
+      contexts,
+      recommended: preset.context,
+      max: maxOf(contexts),
+    });
   }
-  return choices;
+  return [
+    { label: "llama.cpp", models: llama },
+    { label: "Strata", models: strata },
+    { label: "arc-lab (DFlash2, Vulkan)", models: [arcLab] },
+  ];
 };
 
-export const codingArgs = (choice: Choice, context: number): string[] => {
-  if (!choice.contexts.includes(context)) throw new Error("Choose a listed context size");
-  if (context === choice.defaultContext) return choice.args;
+export const codingModels = (presets: Record<string, Preset | string>): CodingModel[] =>
+  codingEngines(presets).flatMap((engine) => engine.models);
+
+export const codingArgs = (model: CodingModel, context: number): string[] => {
+  if (!model.contexts.includes(context)) throw new Error("Choose a listed context size");
+  if (context === model.recommended) return model.args;
   const suffix: Record<number, string> = { 32768: "32k", 49152: "49k", 57344: "57k", 65536: "64k", 131072: "128k" };
-  if (choice.args[0].startsWith("--preset=")) return [`${choice.args[0]}:ctx${suffix[context]}`];
-  return [...choice.args, `--context=${context}`];
+  if (model.args[0].startsWith("--preset=")) return [`${model.args[0]}:ctx${suffix[context]}`];
+  return [...model.args, `--context=${context}`];
 };
+
+const contextLabels = (model: CodingModel, hardware: string): string[] =>
+  model.contexts.map((size) => {
+    const marks = [size === model.recommended ? "recommended" : null, size === model.max ? `max for ${hardware}` : null]
+      .filter((mark): mark is string => mark !== null)
+      .join(", ");
+    return `${contextText(size)}${marks ? ` (${marks})` : ""}`;
+  });
 
 const main = async (): Promise<void> => {
   if (process.argv.length !== 2) throw new Error("Run bun run switch:coding without arguments");
-  const choices = codingChoices(await Bun.file(new URL("./presets.json", import.meta.url)).json() as Record<string, Preset | string>);
+  const sshHost = Bun.env.AI_SSH_HOST?.trim();
+  if (!sshHost) throw new Error("Set AI_SSH_HOST in the root .env");
+  const detected = await detectHardware(sshHost);
+  const hardware = describeHardware(detected);
+  const presets = await Bun.file(new URL("./presets.json", import.meta.url)).json() as Record<string, Preset | string>;
+  const engines = codingEngines(presets);
   const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
   const lines = input[Symbol.asyncIterator]();
   const select = async (title: string, labels: string[]): Promise<number> => {
@@ -53,10 +129,13 @@ const main = async (): Promise<void> => {
     return index;
   };
   try {
-    const choice = choices[await select("Choose a model and approach:", choices.map((item) => item.label))];
-    const context = choice.contexts[await select("Choose a context size:", choice.contexts.map((size) => `${size.toLocaleString("en-US")} tokens${size === choice.defaultContext ? " (existing default)" : ""}`))];
+    const engine = engines[await select("Choose an engine:", engines.map((item) => `${item.label} (${item.models.length} model${item.models.length === 1 ? "" : "s"})`))];
+    const model = engine.models[await select(`Choose a model for ${engine.label}:`, engine.models.map((item) => item.label))];
+    const context = model.contexts[
+      await select(`Choose a context size (recommended and max are for: ${hardware}):`, contextLabels(model, hardware))
+    ];
     input.close();
-    const child = spawn(process.execPath, ["scripts/model--switch/model--switch.ts", ...codingArgs(choice, context)], { stdio: "inherit" });
+    const child = spawn(process.execPath, ["scripts/model--switch/model--switch.ts", ...codingArgs(model, context)], { stdio: "inherit" });
     const code = await new Promise<number>((resolve, reject) => {
       child.on("error", reject);
       child.on("close", (status) => resolve(status === null ? 1 : status));
