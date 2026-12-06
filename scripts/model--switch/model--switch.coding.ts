@@ -42,11 +42,13 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       max: maxOf(fullLadder),
     },
     {
+      // 131,072 does not fit: the engine loads 14.62 GiB of experts and the 131K KV cache pushes the
+      // allocation past the 22.7 GiB B60, so the engine exits before it is ready (Dec 6, 11:03).
       label: "strata-engine/Inkling-2-Mini-Strata (SQ-20)",
       args: ["--service=strata", "--model=inkling-2-mini:SQ-20"],
-      contexts: fullLadder,
+      contexts: [32768, 49152, 57344],
       recommended: 57344,
-      max: maxOf(fullLadder),
+      max: 57344,
     },
     {
       label: "unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL)",

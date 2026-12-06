@@ -56,8 +56,10 @@ test("coding engines group models by engine with recommended and max contexts", 
   const inkling = strata.find((model) => model.args.includes("--model=inkling-2-mini:SQ-20"));
   if (!inkling) throw new Error("Missing Inkling SQ-20 model");
   expect(inkling.recommended).toBe(57344);
+  expect(inkling.max).toBe(57344);
+  expect(inkling.contexts).toEqual([32768, 49152, 57344]);
   expect(codingArgs(inkling, 57344)).toEqual(["--service=strata", "--model=inkling-2-mini:SQ-20"]);
-  expect(codingArgs(inkling, 65536)).toEqual(["--service=strata", "--model=inkling-2-mini:SQ-20", "--context=65536"]);
+  expect(() => codingArgs(inkling, 65536)).toThrow();
 });
 
 test("hardware description lists every GPU and the system RAM", () => {
