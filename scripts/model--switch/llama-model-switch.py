@@ -17,7 +17,7 @@ MODELS = Path("/models/gguf")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.gguf\Z")
 SERVICES = {"llama": "llama-cpp.service", "arc-lab": "arc-llm-lab.service", "strata": "strata.service", "openvino": "openvino-model-server.service", "comfyui": "comfyui.service", "comfyui3d": "comfyui-3d.service"}
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\Z")
-TAG = re.compile(r"(?:(?:swift-|coder-)?(?:q2_0|iq2_xs|iq3_xxs|iq3_s|iq1_m)|inkling-2-mini-sq-20|qwen4-ud-q4_k_xl)(?:-ctx(?:32768|49152|57344|65536))?\Z")
+TAG = re.compile(r"(?:(?:swift-|coder-)?(?:q2_0|iq2_xs|iq3_xxs|iq3_s|iq1_m)|inkling-2-mini-sq-20|qwen4-ud-q4_k_xl)(?:-ctx(?:32768|49152|57344|65536|131072))?\Z")
 
 
 SAMPLING = {
@@ -242,8 +242,8 @@ def select(kind: str, args: list[str]) -> None:
         if count != 1:
             raise ValueError("strata.service has no runner ExecStart")
     elif kind == "arc-lab":
-        if len(args) > 1 or (args and args[0] not in ("32768", "49152", "57344", "65536")):
-            raise ValueError("arc-lab context must be 32768, 49152, 57344, or 65536")
+        if len(args) > 1 or (args and args[0] not in ("32768", "49152", "57344", "65536", "131072")):
+            raise ValueError("arc-lab context must be 32768, 49152, 57344, 65536, or 131072")
         for name in ("unsloth__Qwen3.8-27B-UD-Q4_K_M.gguf", "incoai__Qwen3.8-27B-DFlash2-Q4_K_M.gguf"):
             if not (MODELS / name).is_file():
                 raise FileNotFoundError(MODELS / name)
