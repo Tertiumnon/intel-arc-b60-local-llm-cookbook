@@ -5,18 +5,17 @@ import { createInterface } from "node:readline";
 type Preset = { service: string; model: string; context: number; mtp: boolean; tts?: boolean };
 type Choice = { label: string; args: string[]; defaultContext: number; contexts: number[] };
 
-// Strata and arc-lab accept only the four fixed server contexts; 131072 is the Strata install default.
-const SERVICE_CONTEXTS = [32768, 49152, 57344, 65536];
+import { contextSizes } from "./model--switch.constants";
 
 const sortedContexts = (contexts: Iterable<number>): number[] => [...new Set(contexts)].sort((a, b) => a - b);
 
 export const codingChoices = (presets: Record<string, Preset | string>): Choice[] => {
   const choices: Choice[] = [
-    { label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF (Strata, IQ1_M)", args: ["--service=strata", "--model=coder:IQ1_M"], defaultContext: 131072, contexts: sortedContexts([...SERVICE_CONTEXTS, 131072]) },
-    { label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (Strata, IQ2_XS)", args: ["--service=strata", "--model=qwen:IQ2_XS"], defaultContext: 131072, contexts: sortedContexts([...SERVICE_CONTEXTS, 131072]) },
-    { label: "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf (arc-lab, DFlash2)", args: ["--service=arc-lab"], defaultContext: 65536, contexts: SERVICE_CONTEXTS },
-    { label: "strata-engine/Inkling-2-Mini-Strata (Strata, SQ-20)", args: ["--service=strata", "--model=inkling-2-mini:SQ-20"], defaultContext: 57344, contexts: SERVICE_CONTEXTS },
-    { label: "unsloth/Qwen4-35B-A3B-GGUF (Strata, UD-Q4_K_XL)", args: ["--service=strata", "--model=qwen4:UD-Q4_K_XL"], defaultContext: 65536, contexts: SERVICE_CONTEXTS },
+    { label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF (Strata, IQ1_M)", args: ["--service=strata", "--model=coder:IQ1_M"], defaultContext: 131072, contexts: sortedContexts(contextSizes) },
+    { label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (Strata, IQ2_XS)", args: ["--service=strata", "--model=qwen:IQ2_XS"], defaultContext: 131072, contexts: sortedContexts(contextSizes) },
+    { label: "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf (arc-lab, DFlash2)", args: ["--service=arc-lab"], defaultContext: 65536, contexts: sortedContexts(contextSizes) },
+    { label: "strata-engine/Inkling-2-Mini-Strata (Strata, SQ-20)", args: ["--service=strata", "--model=inkling-2-mini:SQ-20"], defaultContext: 57344, contexts: sortedContexts(contextSizes) },
+    { label: "unsloth/Qwen4-35B-A3B-GGUF (Strata, UD-Q4_K_XL)", args: ["--service=strata", "--model=qwen4:UD-Q4_K_XL"], defaultContext: 65536, contexts: sortedContexts(contextSizes) },
   ];
   const seen = new Set<string>();
   for (const [name, preset] of Object.entries(presets)) {

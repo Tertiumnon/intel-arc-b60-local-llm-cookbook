@@ -10,6 +10,9 @@ import { codingArgs, codingChoices } from "../model--switch/model--switch.coding
 
 type Choice = ReturnType<typeof codingChoices>[number];
 
+// Prompt target per allocation: the ladder leaves 16384 tokens for the output cap and template.
+const inputs: Record<number, number> = { 49152: 32768, 57344: 40960, 65536: 49152, 131072: 114688 };
+
 const run = async (args: string[]): Promise<{ code: number; output: string }> => {
   const child = Bun.spawn([process.execPath, ...args], { stdout: "pipe", stderr: "pipe" });
   const stream = async (source: ReadableStream<Uint8Array>, target: NodeJS.WriteStream): Promise<string> => {
@@ -40,12 +43,11 @@ const main = async (): Promise<void> => {
   const options = new Map<string, string>();
   for (const arg of process.argv.slice(2)) {
     const match = /^--(allocation|effort|limit|temperature|models|seed|max-tokens)=(.+)$/.exec(arg);
-    if (!match || options.has(match[1])) throw new Error("Use --allocation=49152|57344|65536 [--effort=low|medium|high|xhigh] [--limit=1..5] [--temperature=0..2] [--seed=positive-integer] [--max-tokens=N] [--models=text]");
+    if (!match || options.has(match[1])) throw new Error(`Use --allocation=${Object.keys(inputs).join("|")} [--effort=low|medium|high|xhigh] [--limit=1..5] [--temperature=0..2] [--seed=positive-integer] [--max-tokens=N] [--models=text]`);
     options.set(match[1], match[2]);
   }
   const allocation = Number(options.get("allocation"));
-  const inputs: Record<number, number> = { 49152: 32768, 57344: 40960, 65536: 49152 };
-  if (!Object.hasOwn(inputs, allocation)) throw new Error("Choose --allocation=49152, 57344 or 65536");
+  if (!Object.hasOwn(inputs, allocation)) throw new Error(`Choose --allocation=${Object.keys(inputs).join(", ")}`);
   const effort = options.has("effort") ? options.get("effort")! : "low";
   const limit = options.has("limit") ? Number(options.get("limit")) : 5;
   const temperature = options.has("temperature") ? Number(options.get("temperature")) : sampling.temperature;

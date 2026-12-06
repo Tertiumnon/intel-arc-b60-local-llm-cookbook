@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { contextSizes } from "./model--switch.constants";
 
 const root = path.resolve(import.meta.dir, "../..");
 const envFile = path.join(root, ".env");
@@ -233,10 +234,9 @@ async function main() {
   const service = preset?.service ?? options.find((arg) => arg.startsWith("--service="))?.slice(10) ?? "llama";
   const modelArg = preset?.model ?? options.find((arg) => arg.startsWith("--model="))?.slice(8);
   const allowed = (arg: string) => arg === "--benchmark" || arg.startsWith("--service=") || arg.startsWith("--model=") || arg.startsWith("--preset=") || arg.startsWith("--context=");
-  // llama.cpp takes any preset context including 131072; Strata and arc-lab helpers only accept the four fixed sizes.
-  const contextSizes = service === "llama" ? ["32768", "49152", "57344", "65536", "131072"] : ["32768", "49152", "57344", "65536"];
-  if (options.some((arg) => !allowed(arg)) || !["llama", "arc-lab", "strata", "openvino"].includes(service) || (modelArg !== undefined && !modelArg) || (service === "arc-lab" && modelArg !== undefined) || (contextArg !== undefined && (!contextSizes.includes(contextArg) || service === "openvino"))) {
-    throw new Error("Usage: --preset=NAME | --service=llama|arc-lab|strata|openvino [--model=MODEL] [--context=32768|49152|57344|65536|131072 (llama only)] | --list-presets");
+  const knownContext = contextSizes.some((size) => String(size) === contextArg);
+  if (options.some((arg) => !allowed(arg)) || !["llama", "arc-lab", "strata", "openvino"].includes(service) || (modelArg !== undefined && !modelArg) || (service === "arc-lab" && modelArg !== undefined) || (contextArg !== undefined && (service === "openvino" || !knownContext))) {
+    throw new Error(`Usage: --preset=NAME | --service=llama|arc-lab|strata|openvino [--model=MODEL] [--context=${contextSizes.join("|")} (not for openvino)] | --list-presets`);
   }
   if (contextArg && service === "llama") Bun.env.MODEL_CONTEXT_TOKENS = contextArg;
   const sshHost = required("AI_SSH_HOST");
