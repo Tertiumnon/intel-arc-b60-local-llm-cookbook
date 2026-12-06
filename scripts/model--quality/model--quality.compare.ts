@@ -6,9 +6,9 @@ import path from "node:path";
 import { contextHeadroom, defaultMaxTokens, sampling } from "./model--quality.constants";
 import { updateComparisonPage } from "./model--quality.report";
 import type { Comparison, ComparisonRow, Task } from "./model--quality.types";
-import { codingArgs, codingChoices } from "../model--switch/model--switch.coding";
+import { codingArgs, codingModels } from "../model--switch/model--switch.coding";
 
-type Choice = ReturnType<typeof codingChoices>[number];
+type Choice = ReturnType<typeof codingModels>[number];
 
 // Prompt target per allocation: the ladder leaves 16384 tokens for the output cap and template.
 const inputs: Record<number, number> = { 49152: 32768, 57344: 40960, 65536: 49152, 131072: 114688 };
@@ -57,7 +57,7 @@ const main = async (): Promise<void> => {
   if (!Number.isSafeInteger(seed) || seed < 1) throw new Error("Invalid --seed - choose a positive integer");
   if (!["low", "medium", "high", "xhigh"].includes(effort) || !Number.isInteger(limit) || limit < 1 || limit > 5 || !Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error("Invalid effort, limit or temperature - see benchmark usage");
   const presets = JSON.parse(await readFile(path.join(import.meta.dir, "../model--switch/presets.json"), "utf8"));
-  const choices: Choice[] = codingChoices(presets).filter((choice) => !options.has("models") || choice.label.toLowerCase().includes(options.get("models")!.toLowerCase()));
+  const choices: Choice[] = codingModels(presets).filter((choice) => !options.has("models") || choice.label.toLowerCase().includes(options.get("models")!.toLowerCase()));
   if (!choices.length) throw new Error("No model choices match --models - check switch:coding");
   const directory = path.resolve("test-results/quality");
   await mkdir(directory, { recursive: true });

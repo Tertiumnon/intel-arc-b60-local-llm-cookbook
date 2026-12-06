@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `bun run switch:coding` now asks in three steps: first the engine (llama.cpp, Strata, arc-lab), then the model for that engine, then the context size. The context menu marks the recommended size and the maximum size, and the hardware line is detected on the server over SSH (GPU model and VRAM from `lspci`, system RAM from `/proc/meminfo`) instead of hardcoding the B60, so the menu also works on machines with more RAM or several Intel GPUs. The reported GPU memory is the BAR size from `lspci` (32 GB on the B60, whose VRAM is 24 GB).
+
 ### Fixed
 
 - Linked the installed Strata Qwen4-35B-A3B config and runner under the tag the switch helper accepts (`qwen4-ud-q4_k_xl`) instead of the generated `qwen4-35b-a3b-ud-q4_k_xl`, and documented the names in `content/setup.md`; the generated names made `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL` report the model as not installed.

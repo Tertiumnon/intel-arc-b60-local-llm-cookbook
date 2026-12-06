@@ -21,7 +21,7 @@ The existing Qwen3.8 UD-Q4_K_M SYCL configuration was about twice as slow on sho
 ## Switch
 
 ```bash
-bun run switch:coding           # choose model and approach, then context
+bun run switch:coding           # choose engine, model, then context (recommended and max are marked for the detected hardware)
 bun run switch:list             # all llama presets and their test status
 ```
 
