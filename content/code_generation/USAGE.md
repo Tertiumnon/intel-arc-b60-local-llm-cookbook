@@ -11,6 +11,7 @@ Run `bun run switch:coding` and select Qwen3.8-27B with the arc-lab approach to 
 | Kyra and interactive Pi coding (default) | Strata Flash-Next Coder IQ1_M, 131K | `bun run switch --service=strata --model=coder:IQ1_M` |
 | Faster long-repository work | Strata Coder IQ1_M, 131K | `bun run switch --service=strata --model=coder:IQ1_M` |
 | Full-expert Flash-Next | Strata Qwen IQ2_XS, 131K | `bun run switch --service=strata --model=qwen:IQ2_XS` |
+| Qwen4 (new architecture) | Strata Qwen4-35B-A3B UD-Q4_K_XL, 64K | `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL` |
 | Hard algorithmic task | Qwen3.8-27B UD-Q4_K_M, 131K | `bun run switch --preset=qwen38-27b-unsloth` |
 | Backup | Signal + Terse-Coder Q4_K_M, 131K | `bun run switch --preset=terse` |
 | Pi coding agent tuned | Qwen3.8-27B-pi, 64K | `bun run switch --preset=qwen38-pi` |
@@ -24,8 +25,8 @@ bun run switch:coding           # choose model and approach, then context
 bun run switch:list             # all llama presets and their test status
 ```
 
-The default contexts are 131,072 tokens for both Strata models, Signal and Qwen3.8 UD-Q4_K_M;
-65,536 for Qwen3.8 IQ3_M, Q4_K_XL, Dirk, Pi and ThinkingCap; 57,344 for Qwen3.6 27B
+The default contexts are 131,072 tokens for both Flash-Next Strata models, Signal and Qwen3.8 UD-Q4_K_M;
+65,536 for Qwen4 (llama and Strata), Qwen3.8 IQ3_M, Q4_K_XL, Dirk, Pi and ThinkingCap; 57,344 for Qwen3.6 27B
 and Tiel-Coder; and 49,152 for Swift 1.5. `bun run switch:list` shows which exact llama
 settings were tested. Dirk and ThinkingCap are untested at 64K. IQ2_XS has
 started at 131K and passed two ~27K-input checks. Context includes input and output;

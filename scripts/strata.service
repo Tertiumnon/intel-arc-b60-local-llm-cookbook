@@ -1,15 +1,15 @@
 [Unit]
 Description=Strata SYCL server (Arc B60)
-After=docker.service network-online.target
-Requires=docker.service
+After=network-online.target
 Conflicts=llama-cpp.service
 
 [Service]
 User=ai
 Group=ai
-SupplementaryGroups=docker render
+SupplementaryGroups=render
 WorkingDirectory=/models/Strata
 ExecStart=/models/Strata/run-coder-iq1_m.sh
+# Docker cleanup for the source-built engine's container; a no-op for the prebuilt engines.
 ExecStopPost=-/usr/bin/docker rm -f strata-sycl-serve
 Restart=on-failure
 RestartSec=10

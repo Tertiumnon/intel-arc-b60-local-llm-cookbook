@@ -37,6 +37,10 @@ test("coding choices preserve approaches, model variants, and context", async ()
   expect(codingArgs(strata, 57344)).toEqual(["--service=strata", "--model=coder:IQ1_M", "--context=57344"]);
   expect(codingArgs(strata, 131072)).toEqual(["--service=strata", "--model=coder:IQ1_M"]);
   expect(codingArgs(choices[2], 49152)).toEqual(["--service=arc-lab", "--context=49152"]);
+  const qwen4Strata = choices.find((choice) => choice.args.includes("--model=qwen4:UD-Q4_K_XL"));
+  if (!qwen4Strata) throw new Error("Missing Qwen4 Strata choice");
+  expect(codingArgs(qwen4Strata, 65536)).toEqual(["--service=strata", "--model=qwen4:UD-Q4_K_XL"]);
+  expect(codingArgs(qwen4Strata, 49152)).toEqual(["--service=strata", "--model=qwen4:UD-Q4_K_XL", "--context=49152"]);
   const inkling = choices.find((choice) => choice.args.includes("--model=inkling-2-mini:SQ-20"));
   if (!inkling) throw new Error("Missing Inkling SQ-20 choice");
   expect(codingArgs(inkling, 57344)).toEqual(["--service=strata", "--model=inkling-2-mini:SQ-20"]);
