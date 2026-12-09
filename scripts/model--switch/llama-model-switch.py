@@ -15,9 +15,10 @@ from urllib.request import urlopen
 UNIT = Path("/etc/systemd/system/llama-cpp.service")
 MODELS = Path("/models/gguf")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.gguf\Z")
-SERVICES = {"llama": "llama-cpp.service", "arc-lab": "arc-llm-lab.service", "strata": "strata.service", "openvino": "openvino-model-server.service", "comfyui": "comfyui.service", "comfyui3d": "comfyui-3d.service"}
+SERVICES = {"llama": "llama-cpp.service", "arc-lab": "arc-llm-lab.service", "strata": "strata.service", "xenithium": "xenithium.service", "openvino": "openvino-model-server.service", "comfyui": "comfyui.service", "comfyui3d": "comfyui-3d.service"}
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 TAG = re.compile(r"(?:(?:swift-|coder-)?(?:q2_0|iq2_xs|iq3_xxs|iq3_s|iq1_m)|inkling-2-mini-sq-20|qwen4-ud-q4_k_xl)(?:-ctx(?:32768|49152|57344|65536|131072))?\Z")
+XEN_TAG = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 
 
 SAMPLING = {
@@ -149,6 +150,14 @@ def main(args: list[str]) -> None:
         raise
 
 
+def runner_setting(runner: Path, name: str) -> str:
+    """Read one XEN_ setting from a Xenithium runner script, whether it is exported or passed with -e."""
+    match = re.search(rf"\b{name}=([^\s#'\"]+)", runner.read_text())
+    if not match:
+        raise ValueError(f"{runner} must set {name}")
+    return match.group(1)
+
+
 def units() -> list[str]:
     return [name for name in SERVICES.values() if (Path("/etc/systemd/system") / name).exists()]
 
@@ -198,7 +207,8 @@ def wait_service(kind: str, model_id: str, seconds: int) -> str:
                     return model_id
                 with urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
                     health = json.load(response)
-                if health.get("status") == "ok" and (kind == "arc-lab" or health.get("loaded")):
+                # Xenithium reports no `loaded` flag, like the patched llama.cpp build in arc-lab.
+                if health.get("status") == "ok" and (kind in ("arc-lab", "xenithium") or health.get("loaded")):
                     return model_id
         except (OSError, ValueError):
             pass
@@ -208,7 +218,7 @@ def wait_service(kind: str, model_id: str, seconds: int) -> str:
 
 def select(kind: str, args: list[str]) -> None:
     if kind not in SERVICES:
-        raise ValueError("service must be llama, arc-lab, strata, openvino, comfyui, or comfyui3d")
+        raise ValueError("service must be llama, arc-lab, strata, xenithium, openvino, comfyui, or comfyui3d")
     unit = Path("/etc/systemd/system") / SERVICES[kind]
     before = unit.read_text()
     updated = before
@@ -241,6 +251,22 @@ def select(kind: str, args: list[str]) -> None:
         updated, count = re.subn(r"(?m)^ExecStart=/models/Strata/run-[a-z0-9_-]+\.sh$", f"ExecStart={runner}", before)
         if count != 1:
             raise ValueError("strata.service has no runner ExecStart")
+    elif kind == "xenithium":
+        if len(args) not in (1, 2) or not XEN_TAG.fullmatch(args[0]):
+            raise ValueError("xenithium takes one installed runner tag, e.g. qwen38-27b-w4a16, and optionally its context")
+        runner = Path("/models/Xenithium") / f"run-{args[0]}.sh"
+        if not runner.is_file() or not os.access(runner, os.X_OK):
+            raise FileNotFoundError(f"{runner} is missing; install it as described in content/setup.md")
+        checkpoint = Path(runner_setting(runner, "XEN_MODEL"))
+        if not checkpoint.is_dir():
+            raise FileNotFoundError(checkpoint)
+        model_id = runner_setting(runner, "XEN_SERVED_NAME")
+        context = int(runner_setting(runner, "XEN_CONTEXT"))
+        if len(args) == 2 and int(args[1]) != context:
+            raise ValueError(f"the {args[0]} runner serves context {context}; install a runner for {args[1]} and retry")
+        updated, count = re.subn(r"(?m)^ExecStart=/models/Xenithium/run-[a-z0-9._-]+\.sh$", lambda match: f"ExecStart={runner}", before)
+        if count != 1:
+            raise ValueError("xenithium.service has no runner ExecStart")
     elif kind == "arc-lab":
         if len(args) > 1 or (args and args[0] not in ("32768", "49152", "57344", "65536", "131072")):
             raise ValueError("arc-lab context must be 32768, 49152, 57344, 65536, or 131072")

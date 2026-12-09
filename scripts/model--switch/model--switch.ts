@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { contextSizes } from "./model--switch.constants";
+import { contextSizes, xenithiumContexts } from "./model--switch.constants";
 
 const root = path.resolve(import.meta.dir, "../..");
 const envFile = path.join(root, ".env");
@@ -235,8 +235,8 @@ async function main() {
   const modelArg = preset?.model ?? options.find((arg) => arg.startsWith("--model="))?.slice(8);
   const allowed = (arg: string) => arg === "--benchmark" || arg.startsWith("--service=") || arg.startsWith("--model=") || arg.startsWith("--preset=") || arg.startsWith("--context=");
   const knownContext = contextSizes.some((size) => String(size) === contextArg);
-  if (options.some((arg) => !allowed(arg)) || !["llama", "arc-lab", "strata", "openvino"].includes(service) || (modelArg !== undefined && !modelArg) || (service === "arc-lab" && modelArg !== undefined) || (contextArg !== undefined && (service === "openvino" || !knownContext))) {
-    throw new Error(`Usage: --preset=NAME | --service=llama|arc-lab|strata|openvino [--model=MODEL] [--context=${contextSizes.join("|")} (not for openvino)] | --list-presets`);
+  if (options.some((arg) => !allowed(arg)) || !["llama", "arc-lab", "strata", "xenithium", "openvino"].includes(service) || (modelArg !== undefined && !modelArg) || (service === "arc-lab" && modelArg !== undefined) || (contextArg !== undefined && (service === "openvino" || !knownContext))) {
+    throw new Error(`Usage: --preset=NAME | --service=llama|arc-lab|strata|xenithium|openvino [--model=MODEL] [--context=${contextSizes.join("|")} (not for openvino)] | --list-presets`);
   }
   if (contextArg && service === "llama") Bun.env.MODEL_CONTEXT_TOKENS = contextArg;
   const sshHost = required("AI_SSH_HOST");
@@ -287,6 +287,16 @@ async function main() {
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("arc-lab helper did not report model ID and context");
     description = "Qwen3.8-27B DFlash2 (experimental)";
+  } else if (service === "xenithium") {
+    // No default: the runner tags installed on the server are unknown until a model is downloaded.
+    if (!modelArg) throw new Error("xenithium requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/Xenithium/run-*.sh");
+    if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`xenithium --model must be an installed runner tag such as qwen38-27b-w4a16, got ${modelArg}`);
+    if (contextArg && !xenithiumContexts.some((size) => String(size) === contextArg)) throw new Error(`Xenithium has no measured run at context ${contextArg} on this B60 yet; use one of ${xenithiumContexts.join(", ")} and record the result in content/results.md`);
+    const result = await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "xenithium", modelArg, ...(contextArg ? [contextArg] : [])]);
+    id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
+    context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
+    if (!id || !context) throw new Error("xenithium helper did not report model ID and context; install the runner as described in content/setup.md");
+    description = `${modelArg} (untested)`;
   } else if (service === "strata") {
     const selected = modelArg ?? "coder:IQ1_M";
     const match = /^(qwen|swift|coder|inkling-2-mini|qwen4):(Q2_0|IQ2_XS|IQ3_XXS|IQ3_S|IQ1_M|SQ-20|UD-Q4_K_XL)$/.exec(selected);

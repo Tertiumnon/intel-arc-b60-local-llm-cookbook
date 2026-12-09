@@ -28,6 +28,13 @@
 
 ### Added
 
+- Added Xenithium (Apache-2.0 native SYCL engine, v0.1.0) as a fourth experimental language service:
+  `bun run switch --service=xenithium --model=RUNNER_TAG`, a `Xenithium` group in `bun run switch:coding`,
+  `scripts/xenithium.service`, and a `xenithium` branch in the switch helper that reads the model ID and context
+  from the installed runner script. Nothing is installed or measured on the B60 yet, so the only offered context
+  is 49,152 and the install steps in `content/setup.md` are untested; the plan and its open questions are in
+  `plans/add-xenitium.md`.
+
 - Added `bun run test:quality:ctx128k:complex:all-models`, the 114,688-token input target for the 131,072 allocation, to the all-model complex-quality comparisons. Untested on the B60 until recorded in `content/results.md`.
 
 - Strata Qwen4-35B-A3B: updated the server's Strata checkout to 0.2.28 and installed Qwen4-35B-A3B (Unsloth UD-Q4_K_XL, 36.2 GB) through the prebuilt `strata-q4-lite` 0.1.74 SYCL engine; `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL` and the `qwen4-strata` presets select it. First start is untested on the B60 until recorded in `content/results.md`.

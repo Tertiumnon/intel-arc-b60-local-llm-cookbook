@@ -14,15 +14,17 @@ drive the server over SSH and call its API on port `8080`.
 - `scripts/model--switch/llama-model-switch.py` — the only root helper on the server. It is
   installed once to `/usr/local/sbin/llama-model-switch` and allowed through sudoers. Any new
   service must be added to its `SERVICES` map, and the file must be re-copied to the server.
-- `scripts/*.service` — systemd units that are installed by hand once (`strata.service`,
+- `scripts/*.service` — systemd units that are installed by hand once (`strata.service`, `xenithium.service`,
   `comfyui.service`). The llama and OpenVINO units are rewritten by the helper.
 - `data/`, `images/`, `test-results/`, `.env` — generated or private, git-ignored. Never commit them.
 
 ## Server model
 
-One service owns port `8080` at a time: `llama-cpp` (`/v1`), `strata` (`/v1`),
-`openvino-model-server` (`/v3`, archived), `comfyui` (images), `comfyui3d` (Hunyuan3D). Speech (Qwen3-TTS) is a llama preset. Starting one
+One service owns port `8080` at a time: `llama-cpp` (`/v1`), `strata` (`/v1`), `xenithium` (`/v1`, experimental,
+not measured here), `openvino-model-server` (`/v3`, archived), `comfyui` (images), `comfyui3d` (Hunyuan3D).
+Speech (Qwen3-TTS) is a llama preset. Starting one
 disables the others, so image generation and the language models are mutually exclusive.
+Never run a switch while another agent session is using the GPU; the user switches by hand.
 Run a `switch:*` command to get a language model back after `image:start`.
 Models live in `/models` on the server (`/models/gguf`, `/models/comfyui/models`).
 

@@ -44,6 +44,12 @@ A request's own values override these defaults. Avoid `high` on long prompts.
 
 Next: [TEST.md](./TEST.md), [USAGE.md](./USAGE.md).
 
+## Xenithium (experimental, not installed)
+
+The switch and the `switch:coding` menu already offer Xenithium Qwen3.8-27B W4A16, but no engine, checkpoint or
+measurement exists on this server yet, and its context is capped at 49,152 tokens. Install steps and caveats are in
+[setup.md](../setup.md#8-xenithium-experimental).
+
 ## Experimental arc-llm-lab setup
 
 The current server has the experimental engine and service installed. To rebuild it on another server, copy `scripts/arc-llm-lab.Dockerfile` to the server and run the following there as the `ai` user. This uses the pinned [arc-llm-lab](https://github.com/edagher92-coder/arc-llm-lab) patches and llama.cpp b11524; the container includes the Vulkan build and runtime dependencies.
