@@ -49,12 +49,13 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(arcLab.recommended).toBe(65536);
   expect(arcLab.max).toBe(131072);
   expect(codingArgs(arcLab, 49152)).toEqual(["--service=arc-lab", "--context=49152"]);
-  // Xenithium has no measured run on this card yet, so it offers only the allocation the quality tasks need.
   const xenithium = engines[3].models;
   expect(xenithium).toHaveLength(1);
-  expect(xenithium[0]?.contexts).toEqual([49152]);
+  expect(xenithium[0]?.contexts).toEqual([32768, 49152, 57344, 65536, 131072]);
+  expect(xenithium[0]?.recommended).toBe(32768);
+  expect(xenithium[0]?.max).toBe(131072);
   expect(xenithium[0]?.args).toEqual(["--service=xenithium", "--model=qwen38-27b-w4a16"]);
-  expect(() => codingArgs(xenithium[0]!, 65536)).toThrow();
+  expect(codingArgs(xenithium[0]!, 49152)).toEqual(["--service=xenithium", "--model=qwen38-27b-w4a16", "--context=49152"]);
   const qwen4Strata = strata.find((model) => model.args.includes("--model=qwen4:UD-Q4_K_XL"));
   if (!qwen4Strata) throw new Error("Missing Qwen4 Strata model");
   expect(codingArgs(qwen4Strata, 65536)).toEqual(["--service=strata", "--model=qwen4:UD-Q4_K_XL"]);
