@@ -264,10 +264,16 @@ def select(kind: str, args: list[str]) -> None:
         if not checkpoint.is_dir():
             raise FileNotFoundError(checkpoint)
         model_id = runner_setting(runner, "XEN_SERVED_NAME")
-        context = int(runner_setting(runner, "XEN_CONTEXT"))
-        if len(args) == 2 and int(args[1]) != context:
-            raise ValueError(f"the {args[0]} runner serves context {context}; install a runner for {args[1]} and retry")
-        updated, count = re.subn(r"(?m)^ExecStart=/models/Xenithium/run-[a-z0-9._-]+\.sh$", lambda match: f"ExecStart={runner}", before)
+        default = int(runner_setting(runner, "XEN_CONTEXT"))
+        if len(args) == 2 and not args[1].isdigit():
+            raise ValueError("xenithium context must be a number of tokens")
+        context = int(args[1]) if len(args) == 2 else default
+        # The runner declares the largest allocation it will serve; without XEN_MAX_CONTEXT it serves one size.
+        ceiling = re.search(r"\bXEN_MAX_CONTEXT=(\d+)", runner.read_text())
+        maximum = int(ceiling.group(1)) if ceiling else default
+        if not 512 <= context <= maximum:
+            raise ValueError(f"the {args[0]} runner serves up to {maximum} tokens of context (XEN_MAX_CONTEXT); asked for {context}")
+        updated, count = re.subn(r"(?m)^ExecStart=/models/Xenithium/run-[a-z0-9._-]+\.sh( \d+)?$", lambda match: f"ExecStart={runner} {context}", before)
         if count != 1:
             raise ValueError("xenithium.service has no runner ExecStart")
     elif kind == "arc-lab":
