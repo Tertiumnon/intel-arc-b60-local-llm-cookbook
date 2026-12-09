@@ -6,7 +6,7 @@ import { describeHardware } from "./model--switch.hardware";
 test("coding engines group models by engine with recommended and max contexts", async () => {
   const presets = await Bun.file("scripts/model--switch/presets.json").json() as Parameters<typeof codingEngines>[0];
   const engines = codingEngines(presets);
-  expect(engines.map((engine) => engine.label)).toEqual(["llama.cpp", "Strata", "arc-lab (DFlash2, Vulkan)"]);
+  expect(engines.map((engine) => engine.label)).toEqual(["llama.cpp", "Strata", "arc-lab (DFlash2, Vulkan)", "Xenithium (SYCL, experimental)"]);
   for (const engine of engines) {
     expect(engine.models.length).toBeGreaterThan(0);
     for (const model of engine.models) {
@@ -49,6 +49,12 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(arcLab.recommended).toBe(65536);
   expect(arcLab.max).toBe(131072);
   expect(codingArgs(arcLab, 49152)).toEqual(["--service=arc-lab", "--context=49152"]);
+  // Xenithium has no measured run on this card yet, so it offers only the allocation the quality tasks need.
+  const xenithium = engines[3].models;
+  expect(xenithium).toHaveLength(1);
+  expect(xenithium[0]?.contexts).toEqual([49152]);
+  expect(xenithium[0]?.args).toEqual(["--service=xenithium", "--model=qwen38-27b-w4a16"]);
+  expect(() => codingArgs(xenithium[0]!, 65536)).toThrow();
   const qwen4Strata = strata.find((model) => model.args.includes("--model=qwen4:UD-Q4_K_XL"));
   if (!qwen4Strata) throw new Error("Missing Qwen4 Strata model");
   expect(codingArgs(qwen4Strata, 65536)).toEqual(["--service=strata", "--model=qwen4:UD-Q4_K_XL"]);

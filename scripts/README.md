@@ -9,6 +9,7 @@ the root `.env` (copy `.env.example`).
 | `switch:coding` | Choose a coding model, approach, and context |
 | `switch --service=strata --model=coder:IQ1_M` | Switch to Strata |
 | `switch --service=strata --model=inkling-2-mini:SQ-20` | Switch to installed Inkling SQ-20 on Strata (57K default) |
+| `switch --service=xenithium --model=RUNNER_TAG` | Switch to an installed Xenithium runner (experimental, unmeasured) |
 | `test:model:speed` | Speed test on the served model |
 | `test:model:quality` | Quality tasks at low and medium reasoning |
 | `image:download:qwen`, `image:download:z-image` | Download image models to the server |
@@ -61,8 +62,13 @@ context, MTP on or off, and whether the exact setting was tested.
 ```bash
 bun run switch --preset=NAME             # run a llama preset by name
 bun run switch --service=strata --model=coder:IQ1_M
+bun run switch --service=xenithium --model=qwen38-27b-w4a16
 bun run switch --service=openvino --model=OpenVINO/Qwen3-Coder-30B-A3B-Instruct-int4-ov
 ```
+
+A switch stops the service that currently holds port 8080. Never run it while another session is using the
+GPU; install and set up Xenithium by hand first, see
+[content/setup.md](../content/setup.md#8-xenithium-experimental).
 
 A preset sets only context, MTP, and the model. KV cache type and sampling stay
 as the server's unit file has them. For a new model, add an entry to `presets.json`.

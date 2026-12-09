@@ -1,0 +1,15 @@
+[Unit]
+Description=Xenithium SYCL server (Arc B60)
+After=network-online.target
+Conflicts=llama-cpp.service
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=0
+# The runner is rewritten by /usr/local/sbin/llama-model-switch --service xenithium RUNNER_TAG. Install it
+# disabled and create the first runner by hand; see content/setup.md#xenithium-experimental.
+ExecStart=/models/Xenithium/run-xenithium.sh
+
+[Install]
+WantedBy=multi-user.target

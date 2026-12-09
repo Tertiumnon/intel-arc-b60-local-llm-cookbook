@@ -10,31 +10,99 @@ spec = importlib.util.spec_from_file_location("model_switch", Path(__file__).wit
 switch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(switch)
 
+RUNNER = """#!/usr/bin/env bash
+set -euo pipefail
+export XEN_MODEL=/models/xenithium/qwen38-27b-w4a16
+export XEN_SERVED_NAME=qwen38-27b-w4a16
+export XEN_TP=1
+export XEN_SLOTS=1
+export XEN_CONTEXT=49152
+exec /models/Xenithium/scripts/start-server.sh
+"""
 
-class ModelSwitchTest(unittest.TestCase):
-    def test_arc_lab_accepts_llama_health_response(self):
+
+class ServerPathsTest(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.patch(switch, "Path", side_effect=self.local)
+
+    def patch(self, target: object, name: str, **kwargs) -> None:
+        patcher = patch.object(target, name, **kwargs)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def local(self, value: str) -> Path:
+        if str(value).startswith("/models"):
+            return self.root / "models" / str(value)[len("/models/") :]
+        if str(value).startswith("/etc/systemd/system"):
+            return self.root / str(value)[len("/etc/systemd/system/") :]
+        return Path(value)
+
+    def install_runner(self, tag: str = "qwen38-27b-w4a16") -> Path:
+        runner = self.root / "models" / "Xenithium" / f"run-{tag}.sh"
+        runner.parent.mkdir(parents=True, exist_ok=True)
+        runner.write_text(RUNNER)
+        runner.chmod(0o755)
+        (self.root / "models" / "xenithium" / "qwen38-27b-w4a16").mkdir(parents=True, exist_ok=True)
+        unit = self.root / "xenithium.service"
+        unit.write_text("ExecStart=/models/Xenithium/run-xenithium.sh\n")
+        return unit
+
+    def run_select(self, args: list[str]) -> None:
+        self.patch(switch, "units", return_value=["xenithium.service"])
+        self.patch(switch, "unit_state", return_value=True)
+        self.patch(switch, "service")
+        self.patch(switch, "wait_service")
+        self.patch(switch, "install_unit", side_effect=lambda path, content: path.write_text(content))
+        switch.select("xenithium", args)
+
+
+class XenithiumSwitchTest(ServerPathsTest):
+    def test_switch_points_the_unit_at_the_installed_runner(self):
+        unit = self.install_runner()
+        self.run_select(["qwen38-27b-w4a16"])
+        self.assertIn(f"ExecStart={self.root / 'models/Xenithium/run-qwen38-27b-w4a16.sh'}", unit.read_text())
+
+    def test_runner_context_may_be_confirmed_but_not_changed(self):
+        self.install_runner()
+        self.run_select(["qwen38-27b-w4a16", "49152"])
+
+    def test_a_context_the_runner_does_not_serve_is_refused(self):
+        self.install_runner()
+        with self.assertRaises(ValueError) as raised:
+            self.run_select(["qwen38-27b-w4a16", "65536"])
+        self.assertIn("serves context 49152", str(raised.exception))
+
+    def test_a_missing_runner_names_the_file_to_install(self):
+        self.install_runner()
+        with self.assertRaises(FileNotFoundError) as raised:
+            self.run_select(["flint-int4"])
+        self.assertIn("run-flint-int4.sh", str(raised.exception))
+
+    def test_a_runner_tag_cannot_escape_the_models_folder(self):
+        self.install_runner()
+        with self.assertRaises(ValueError):
+            self.run_select(["../../etc/passwd"])
+
+
+class ReadinessTest(unittest.TestCase):
+    def test_arc_lab_accepts_a_health_response_without_a_loaded_flag(self):
         responses = [BytesIO(b'{"data":[{"id":"arc-lab-qwen38"}]}'), BytesIO(b'{"status":"ok"}')]
         with patch.object(switch, "unit_state", return_value=True), patch.object(switch, "urlopen", side_effect=responses):
             self.assertEqual(switch.wait_service("arc-lab", "arc-lab-qwen38", 5), "arc-lab-qwen38")
 
-    def test_arc_lab_switch_updates_server_context(self):
-        with TemporaryDirectory() as directory:
-            root = Path(directory)
-            unit = root / "arc-llm-lab.service"
-            unit.write_text("ExecStart=llama-server -c 65536 --port 8080\n")
-            for name in ("unsloth__Qwen3.8-27B-UD-Q4_K_M.gguf", "incoai__Qwen3.8-27B-DFlash2-Q4_K_M.gguf"):
-                (root / name).touch()
-            with patch.object(switch, "Path", return_value=root), patch.object(switch, "MODELS", root), patch.object(switch, "units", return_value=[unit.name]), patch.object(switch, "unit_state", return_value=True), patch.object(switch, "service"), patch.object(switch, "wait_service"), patch.object(switch, "install_unit", side_effect=lambda path, content: path.write_text(content)):
-                switch.select("arc-lab", ["49152"])
-                self.assertIn("-c 49152", unit.read_text())
-                switch.select("arc-lab", [])
-                self.assertIn("-c 65536", unit.read_text())
+    def test_xenithium_accepts_a_health_response_without_a_loaded_flag(self):
+        responses = [BytesIO(b'{"data":[{"id":"qwen38-27b-w4a16"}]}'), BytesIO(b'{"status":"ok"}')]
+        with patch.object(switch, "unit_state", return_value=True), patch.object(switch, "urlopen", side_effect=responses):
+            self.assertEqual(switch.wait_service("xenithium", "qwen38-27b-w4a16", 5), "qwen38-27b-w4a16")
 
-    def test_strata_accepts_context_variant_tag(self):
-        self.assertIsNotNone(switch.TAG.fullmatch("coder-iq1_m-ctx57344"))
-        self.assertIsNotNone(switch.TAG.fullmatch("inkling-2-mini-sq-20"))
-        self.assertIsNotNone(switch.TAG.fullmatch("qwen4-ud-q4_k_xl"))
-        self.assertIsNotNone(switch.TAG.fullmatch("qwen4-ud-q4_k_xl-ctx49152"))
+
+class StrataTagTest(unittest.TestCase):
+    def test_strata_accepts_installed_and_context_variant_tags(self):
+        for tag in ("coder-iq1_m-ctx57344", "inkling-2-mini-sq-20", "qwen4-ud-q4_k_xl", "qwen4-ud-q4_k_xl-ctx49152"):
+            self.assertIsNotNone(switch.TAG.fullmatch(tag))
         self.assertIsNone(switch.TAG.fullmatch("coder-iq1_m-ctx12345"))
 
 

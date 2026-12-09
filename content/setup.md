@@ -6,6 +6,7 @@ The Ubuntu 26.04 host runs one model service at a time on port `8080`:
 |---|---|---|
 | llama.cpp (Intel SYCL) | `/v1` | Main service |
 | Strata | `/v1` | Experimental |
+| Xenithium | `/v1` | Experimental, not installed yet |
 | OpenVINO (OVMS) | `/v3` | Archived, disabled |
 | ComfyUI (Intel XPU) | ComfyUI API | Image generation, see [image_generation](./image_generation/INSTALL.md) |
 
@@ -215,6 +216,96 @@ systemctl is-active openvino-model-server.service    # inactive
 ```
 
 Switch to it only for comparison: `bun run switch --service=openvino --model=OpenVINO/Qwen3-Coder-30B-A3B-Instruct-int4-ov`.
+
+## 8. Xenithium (experimental)
+
+[Xenithium](https://github.com/Niluthon/Xenithium) is a native C++20/SYCL engine for Arc Pro Battlemage with an
+OpenAI-compatible `/v1` API. The switch supports it (`--service=xenithium`), but **no model has been measured on
+this B60**, so it stays out of [results](./results.md) and its presets stay `untested`. Do not switch to it while
+another session is using the GPU: switching stops whichever service holds port 8080.
+
+Context is capped at **49,152** tokens in
+[scripts/model--switch/model--switch.constants.ts](../scripts/model--switch/model--switch.constants.ts) until real
+runs are recorded. Widen that list only from measurements on this server.
+
+### Install (once, on an idle server)
+
+Upstream v0.1.0 is days old; pin the tag and note it here.
+
+```bash
+ssh your-ssh-alias 'sudo mkdir -p /models/Xenithium /models/xenithium && sudo chown $USER /models/Xenithium'
+ssh your-ssh-alias 'git clone https://github.com/Niluthon/Xenithium.git /models/Xenithium/source'
+ssh your-ssh-alias 'git -C /models/Xenithium/source checkout v0.1.0'
+```
+
+Build either on the host (`scripts/install-deps.sh` + `scripts/build-host.sh`; note that `install-deps.sh` pins apt
+packages and writes `/etc/apt/preferences.d/xenithium-deps.pref`, which also affects the llama.cpp container) or in
+Docker (`docker compose build`). Confirm the toolchain and image against the upstream README before building.
+
+Measured Hugging Face sizes (2026-12-09), because upstream's stated VRAM footprints are per card at TP2 and do not
+match these folders on a single B60:
+
+| Checkpoint | Folder size | Licence |
+|---|---:|---|
+| [dbirks/Qwen3.8-27B-W4A16-AutoRound](https://huggingface.co/dbirks/Qwen3.8-27B-W4A16-AutoRound) | 18.1 GiB | Apache-2.0 |
+| [incoai/Qwen3.8-27B-DFlash2](https://huggingface.co/incoai/Qwen3.8-27B-DFlash2) (drafter) | 3.6 GiB | Apache-2.0 |
+| [RecursiveSI/flint-int4](https://huggingface.co/RecursiveSI/flint-int4) | 21.0 GiB | Apache-2.0 |
+| [Nanbeige/Nanbeige4.3-33B-INT4](https://huggingface.co/Nanbeige/Nanbeige4.3-33B-INT4) | 21.0 GiB | Apache-2.0 |
+| [Intel/Qwen3.8-Flash-Next-W4A16-AutoRound](https://huggingface.co/Intel/Qwen3.8-Flash-Next-W4A16-AutoRound) | 168.8 GiB | other |
+
+Only the 27B has a chance on one 24 GB card, and even it leaves about 4 GiB for the KV cache: **start with the
+drafter off** (`XEN_DRAFTER=off`) and add `incoai/Qwen3.8-27B-DFlash2` only if the load leaves room. Download with
+upstream `scripts/download-model.sh <repo> <local-name>` and `MODELS_DIR=/models/xenithium`:
+
+```bash
+ssh your-ssh-alias 'cd /models/Xenithium/source && MODELS_DIR=/models/xenithium scripts/download-model.sh dbirks/Qwen3.8-27B-W4A16-AutoRound qwen38-27b-w4a16'
+```
+
+### Runner per model
+
+The unit runs one runner script per model; the switch rewrites its `ExecStart`. Create it by hand for the first
+model (host build shown; in Docker pass the same variables into the container and publish port 8080):
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+cd /models/Xenithium/source
+export XEN_MODEL=/models/xenithium/qwen38-27b-w4a16
+export XEN_SERVED_NAME=qwen38-27b-w4a16
+export XEN_DRAFTER=off     # 18.1 GiB of weights plus a 3.6 GiB drafter leaves no KV pool on one B60
+export XEN_HOST=0.0.0.0
+export XEN_PORT=8080
+export XEN_TP=1        # one 24 GB B60
+export XEN_SLOTS=1     # keep llama.cpp's --parallel 1 rule until concurrency is measured
+export XEN_CONTEXT=49152
+export XEN_KV=int8
+exec ./scripts/start-server.sh
+```
+
+Save it as `/models/Xenithium/run-qwen38-27b-w4a16.sh`, then `chmod 755`. The setting names are from upstream
+`docs/server-env.md`; check them again after an update.
+
+### Unit and helper
+
+```bash
+scp scripts/xenithium.service your-ssh-alias:/tmp/
+ssh -t your-ssh-alias 'sudo install -m 644 /tmp/xenithium.service /etc/systemd/system/xenithium.service && sudo systemctl daemon-reload'
+scp scripts/model--switch/llama-model-switch.py your-ssh-alias:/tmp/llama-model-switch.py
+ssh -t your-ssh-alias 'sudo install -o root -g root -m 755 /tmp/llama-model-switch.py /usr/local/sbin/llama-model-switch'
+ssh your-ssh-alias 'systemctl is-enabled xenithium.service || true'   # disabled until you switch to it
+```
+
+Do not `systemctl enable --now` it while another service is serving.
+
+### Switch
+
+```bash
+bun run switch --service=xenithium --model=qwen38-27b-w4a16
+ssh your-ssh-alias 'ls /models/Xenithium/run-*.sh'    # installed runner tags
+```
+
+The switch refuses a context the installed runner does not serve, so change `XEN_CONTEXT` in the runner and give
+it a matching tag rather than passing a larger `--context`. Return to the main service with `bun run switch --preset=terse`.
 
 ## Troubleshooting
 

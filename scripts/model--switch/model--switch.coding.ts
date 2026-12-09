@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
-import { contextSizes } from "./model--switch.constants";
+import { contextSizes, xenithiumContexts } from "./model--switch.constants";
 import { detectHardware, describeHardware } from "./model--switch.hardware";
 
 type Preset = { service: string; model: string; context: number; mtp: boolean; tts?: boolean };
@@ -23,7 +23,7 @@ type CodingEngine = {
 const sortedContexts = (contexts: Iterable<number>): number[] => [...new Set(contexts)].sort((a, b) => a - b);
 const contextText = (size: number): string => `${size.toLocaleString("en-US")} tokens`;
 const fullLadder = sortedContexts(contextSizes);
-const maxOf = (contexts: number[]): number => Math.max(...contexts);
+const maxOf = (contexts: readonly number[]): number => Math.max(...contexts);
 
 export const codingEngines = (presets: Record<string, Preset | string>): CodingEngine[] => {
   const strata: CodingModel[] = [
@@ -65,6 +65,17 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     recommended: 65536,
     max: maxOf(fullLadder),
   };
+  // Not measured on this B60 yet: the runner must be installed by hand first (content/setup.md) and only the
+  // allocation the quality tasks need is offered until content/results.md records real runs.
+  const xenithium: CodingModel[] = [
+    {
+      label: "dbirks/Qwen3.8-27B-W4A16-AutoRound (W4A16 + DFlash2 drafter)",
+      args: ["--service=xenithium", "--model=qwen38-27b-w4a16"],
+      contexts: [...xenithiumContexts],
+      recommended: maxOf(xenithiumContexts),
+      max: maxOf(xenithiumContexts),
+    },
+  ];
   // llama.cpp models come from the presets: one entry per model + MTP setting, offering only the
   // contexts that exist as presets, e.g. Qwen4-35B has 32k/64k/128k but no 49k/57k.
   const llama: CodingModel[] = [];
@@ -90,6 +101,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     { label: "llama.cpp", models: llama },
     { label: "Strata", models: strata },
     { label: "arc-lab (DFlash2, Vulkan)", models: [arcLab] },
+    { label: "Xenithium (SYCL, experimental)", models: xenithium },
   ];
 };
 
