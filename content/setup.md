@@ -224,10 +224,10 @@ OpenAI-compatible `/v1` API. The switch supports it (`--service=xenithium`), but
 this B60**, so it stays out of [results](./results.md) and its presets stay `untested`. Do not switch to it while
 another session is using the GPU: switching stops whichever service holds port 8080.
 
-`bun run switch:coding` asks no context size for Xenithium, because the allocation lives in the runner's
-`XEN_CONTEXT` and not in the command. A direct switch still takes `--context`, and the helper refuses any size that
-runner does not serve ï¿½ copy the runner to a second tag with a different `XEN_CONTEXT` before asking for another
-size. 131,072 tokens plan to 22.02 of 23.85 GiB (table below) but has never been loaded here.
+`bun run switch:coding` offers Xenithium the usual ladder (32k, 49k, 57k, 64k, 128k) and passes the choice to the
+runner as an argument. The runner serves up to its `XEN_MAX_CONTEXT` — 131,072 here, whose plan fits with 1.8 GiB
+spare (table below) — and refuses anything above it. **49,152 is recommended** because it is the only size measured
+to load and serve on this B60; the larger ones are planned, not run.
 
 ### Install (once, on an idle server)
 
@@ -295,20 +295,21 @@ where port 8080 needs no mapping:
 
 ```bash
 #!/usr/bin/env bash
+# The switch rewrites this file's unit ExecStart to "run-<tag>.sh CONTEXT"; the helper reads the exports below.
 set -euo pipefail
 export XEN_MODEL=/models/xenithium/qwen38-27b-w4a16
 export XEN_SERVED_NAME=qwen38-27b-w4a16
-export XEN_DRAFTER=0       # 0 or 1
+export XEN_DRAFTER=0            # 0 or 1
 export XEN_HOST=0.0.0.0
 export XEN_PORT=8080
-export XEN_TP=1        # one 24 GB B60
-export XEN_SLOTS=1     # keep llama.cpp's --parallel 1 rule until concurrency is measured
-export XEN_CONTEXT=49152
+export XEN_TP=1                 # one 24 GB B60
+export XEN_SLOTS=1              # keep llama.cpp's --parallel 1 rule until concurrency is measured
 export XEN_KV=int8
-exec docker run --rm --name "xenithium-${XEN_SERVED_NAME}" --network host --device /dev/dri \
-  -v /models:/models:ro \
-  -e XEN_MODEL -e XEN_SERVED_NAME -e XEN_DRAFTER -e XEN_HOST -e XEN_PORT -e XEN_TP -e XEN_SLOTS -e XEN_CONTEXT -e XEN_KV \
-  xenithium:beta scripts/start-server.sh
+export XEN_MAX_CONTEXT=131072   # largest allocation this card was planned for
+context="${1:-49152}"
+[[ "$context" =~ ^[1-9][0-9]*$ ]] || { echo "usage: ${0##*/} [CONTEXT]" >&2; exit 2; }
+export XEN_CONTEXT="$context"
+exec docker run --rm --name "xenithium-${XEN_SERVED_NAME}" --network host --device /dev/dri   -v /models:/models:ro   -e XEN_MODEL -e XEN_SERVED_NAME -e XEN_DRAFTER -e XEN_HOST -e XEN_PORT -e XEN_TP -e XEN_SLOTS -e XEN_CONTEXT -e XEN_KV   xenithium:beta scripts/start-server.sh
 ```
 
 Save it as `/models/Xenithium/run-qwen38-27b-w4a16.sh`, owned by `ai`, then `chmod 755`. The setting names are from

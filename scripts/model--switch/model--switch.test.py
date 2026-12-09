@@ -17,7 +17,8 @@ export XEN_SERVED_NAME=qwen38-27b-w4a16
 export XEN_TP=1
 export XEN_SLOTS=1
 export XEN_CONTEXT=49152
-exec /models/Xenithium/scripts/start-server.sh
+export XEN_MAX_CONTEXT=131072
+exec /models/Xenithium/scripts/start-server.sh "$@""
 """
 
 
@@ -40,10 +41,10 @@ class ServerPathsTest(unittest.TestCase):
             return self.root / str(value)[len("/etc/systemd/system/") :]
         return Path(value)
 
-    def install_runner(self, tag: str = "qwen38-27b-w4a16") -> Path:
+    def install_runner(self, tag: str = "qwen38-27b-w4a16", text: str = RUNNER) -> Path:
         runner = self.root / "models" / "Xenithium" / f"run-{tag}.sh"
         runner.parent.mkdir(parents=True, exist_ok=True)
-        runner.write_text(RUNNER)
+        runner.write_text(text)
         runner.chmod(0o755)
         (self.root / "models" / "xenithium" / "qwen38-27b-w4a16").mkdir(parents=True, exist_ok=True)
         unit = self.root / "xenithium.service"
@@ -63,17 +64,25 @@ class XenithiumSwitchTest(ServerPathsTest):
     def test_switch_points_the_unit_at_the_installed_runner(self):
         unit = self.install_runner()
         self.run_select(["qwen38-27b-w4a16"])
-        self.assertIn(f"ExecStart={self.root / 'models/Xenithium/run-qwen38-27b-w4a16.sh'}", unit.read_text())
+        self.assertIn(f"ExecStart={self.root / 'models/Xenithium/run-qwen38-27b-w4a16.sh'} 49152", unit.read_text())
 
-    def test_runner_context_may_be_confirmed_but_not_changed(self):
-        self.install_runner()
-        self.run_select(["qwen38-27b-w4a16", "49152"])
+    def test_another_listed_context_reaches_the_unit_as_a_runner_argument(self):
+        unit = self.install_runner()
+        self.run_select(["qwen38-27b-w4a16", "131072"])
+        self.assertIn(f"run-qwen38-27b-w4a16.sh 131072", unit.read_text())
+        self.assertNotIn("131072 131072", unit.read_text())
 
-    def test_a_context_the_runner_does_not_serve_is_refused(self):
+    def test_a_context_above_the_runner_ceiling_is_refused(self):
         self.install_runner()
         with self.assertRaises(ValueError) as raised:
+            self.run_select(["qwen38-27b-w4a16", "262144"])
+        self.assertIn("serves up to 131072 tokens", str(raised.exception))
+
+    def test_a_runner_without_a_ceiling_serves_only_its_own_context(self):
+        self.install_runner(text=RUNNER.replace("export XEN_MAX_CONTEXT=131072\n", ""))
+        with self.assertRaises(ValueError) as raised:
             self.run_select(["qwen38-27b-w4a16", "65536"])
-        self.assertIn("serves context 49152", str(raised.exception))
+        self.assertIn("serves up to 49152 tokens", str(raised.exception))
 
     def test_a_missing_runner_names_the_file_to_install(self):
         self.install_runner()

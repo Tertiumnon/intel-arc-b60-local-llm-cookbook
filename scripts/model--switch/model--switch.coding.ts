@@ -10,11 +10,9 @@ type Preset = { service: string; model: string; context: number; mtp: boolean; t
 type CodingModel = {
   label: string;
   args: string[];
-  // Empty when the service decides the allocation itself, so the menu asks nothing (Xenithium runners carry it).
   contexts: number[];
-  // Absent when there is nothing to choose, as with a runner that carries its own context.
-  recommended?: number;
-  max?: number;
+  recommended: number;
+  max: number;
 };
 
 type CodingEngine = {
@@ -73,9 +71,11 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     {
       label: "dbirks/Qwen3.8-27B-W4A16-AutoRound (18.1 GiB)",
       args: ["--service=xenithium", "--model=qwen38-27b-w4a16"],
-      // No context choice: /models/Xenithium/run-<tag>.sh carries XEN_CONTEXT, and the helper refuses a
-      // request it does not serve. A different size means another runner (content/setup.md, section 8).
-      contexts: [],
+      // The switch passes the choice to the runner as an argument; it refuses sizes above XEN_MAX_CONTEXT.
+      // 49,152 is the runner's own default and the only size measured to load and serve on this B60.
+      contexts: fullLadder,
+      recommended: 49152,
+      max: maxOf(fullLadder),
     },
   ];
   // llama.cpp models come from the presets: one entry per model + MTP setting, offering only the
@@ -110,8 +110,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
 export const codingModels = (presets: Record<string, Preset | string>): CodingModel[] =>
   codingEngines(presets).flatMap((engine) => engine.models);
 
-export const codingArgs = (model: CodingModel, context: number | null): string[] => {
-  if (context === null) return model.args;
+export const codingArgs = (model: CodingModel, context: number): string[] => {
   if (!model.contexts.includes(context)) throw new Error("Choose a listed context size");
   if (context === model.recommended) return model.args;
   const suffix: Record<number, string> = { 32768: "32k", 49152: "49k", 57344: "57k", 65536: "64k", 131072: "128k" };
@@ -148,7 +147,7 @@ const main = async (): Promise<void> => {
   try {
     const engine = engines[await select("Choose an engine:", engines.map((item) => `${item.label} (${item.models.length} model${item.models.length === 1 ? "" : "s"})`))];
     const model = engine.models[await select(`Choose a model for ${engine.label}:`, engine.models.map((item) => item.label))];
-    const context = model.contexts.length === 0 ? null : model.contexts[
+    const context = model.contexts[
       await select(`Choose a context size (recommended and max are for: ${hardware}):`, contextLabels(model, hardware))
     ];
     input.close();
