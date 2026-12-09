@@ -38,6 +38,11 @@
   and its memory plan fits at 49,152, 65,536 and 131,072 tokens; throughput is still unmeasured. See
   `content/setup.md`, section 8.
 
+- Xenithium now works with the rest of the tooling: `bun run pi` reads its context from `max_model_len`
+  (as do the quality runs and their comparison check), and the post-switch verification accepts its
+  body-less `/health`. Its padded long-context quality tasks still need a token-counting endpoint, which
+  the engine does not expose; the error says so.
+
 - Added `bun run test:quality:ctx128k:complex:all-models`, the 114,688-token input target for the 131,072 allocation, to the all-model complex-quality comparisons. Untested on the B60 until recorded in `content/results.md`.
 
 - Strata Qwen4-35B-A3B: updated the server's Strata checkout to 0.2.28 and installed Qwen4-35B-A3B (Unsloth UD-Q4_K_XL, 36.2 GB) through the prebuilt `strata-q4-lite` 0.1.74 SYCL engine; `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL` and the `qwen4-strata` presets select it. First start is untested on the B60 until recorded in `content/results.md`.
@@ -124,4 +129,4 @@
 - Document Unsloth Qwen3.8 B60 setup
 - Organize Intel Arc B60 setup and model guides
 - Add Intel Arc B60 local LLM cookbook
-
+              
