@@ -247,8 +247,17 @@ Build in Docker (`XEN_BUILD_REV=$(git -C /models/Xenithium/source describe --alw
 The host route (`scripts/install-deps.sh` + `build-host.sh`) also exists, but `install-deps.sh` pins apt packages and
 writes `/etc/apt/preferences.d/xenithium-deps.pref`, which changes the driver stack the llama.cpp container rides.
 
-**Build only on an idle box.** The image compiles with `cmake --build build -j "$(nproc)"` — 32 jobs on this server,
-which left under a gigabyte of available RAM next to a running Strata. Watch `free -g` while it runs.
+**Throttle the build.** The image compiles with `cmake --build build -j "$(nproc)"` — 32 jobs here, next to a
+running Strata that leaves about 6 GB of available RAM. Apply [scripts/xenithium.build-jobs.patch](../scripts/xenithium.build-jobs.patch)
+to the checkout and pass the job count; `XEN_BUILD_JOBS=6` took about nine minutes for the whole image (505 objects
+plus the host ctest gates) without disturbing anything:
+
+```bash
+ssh your-ssh-alias 'git -C /models/Xenithium/source apply /tmp/xenithium.build-jobs.patch'
+ssh your-ssh-alias 'cd /models/Xenithium/source && docker build -f docker/Dockerfile \
+  --build-arg XEN_BUILD_REV=$(git -C /models/Xenithium/source describe --always) --build-arg XEN_BUILD_JOBS=6 \
+  -t xenithium:beta .'    # 4.13 GB image; re-apply the patch after pulling a new tag
+```
 
 Measured Hugging Face sizes (2026-12-09), because upstream's stated VRAM footprints are per card at TP2 and do not
 match these folders on a single B60:
@@ -261,8 +270,10 @@ match these folders on a single B60:
 | [Nanbeige/Nanbeige4.3-33B-INT4](https://huggingface.co/Nanbeige/Nanbeige4.3-33B-INT4) | 21.0 GiB | Apache-2.0 |
 | [Intel/Qwen3.8-Flash-Next-W4A16-AutoRound](https://huggingface.co/Intel/Qwen3.8-Flash-Next-W4A16-AutoRound) | 168.8 GiB | other |
 
-Only the 27B has a chance on one 24 GB card, and even it leaves about 4 GiB for the KV cache: **start with the
-drafter off** (`XEN_DRAFTER=off`) and add `incoai/Qwen3.8-27B-DFlash2` only if the load leaves room. Download with
+The 18 GiB folder is not what lands on the card: the engine's own plan puts the weights at **12.9 GiB**, so the 27B
+fits with room to spare (table below). Start with the drafter off (`XEN_DRAFTER=0`, which takes `0`/`1`, not
+`on`/`off` as `docs/server-env.md` words it) and add `incoai/Qwen3.8-27B-DFlash2` only if a load leaves room.
+Download with
 upstream `scripts/download-model.sh <repo> <local-name>` and `MODELS_DIR=/models/xenithium`:
 
 ```bash
@@ -276,39 +287,55 @@ objects are still in `.git`. The download took about 45 minutes at ~9 MiB/s.
 
 ### Runner per model
 
-The unit runs one runner script per model; the switch rewrites its `ExecStart`. `scripts/start-server.sh` needs a
-host build (`build/xenithium-server`) and refuses to start while another Xenithium server runs or the port is
-taken, so this is the host-build form; in Docker run the image with the same variables and publish port 8080:
+The unit runs one runner script per model; the switch rewrites its `ExecStart` and reads the settings from the
+`export` lines below. `start-server.sh` needs `build/xenithium-server` next to it, which the image build does not
+produce, so the runner hands the same variables to the image (`-e NAME` forwards each export) on the host network,
+where port 8080 needs no mapping:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
 export XEN_MODEL=/models/xenithium/qwen38-27b-w4a16
 export XEN_SERVED_NAME=qwen38-27b-w4a16
-export XEN_DRAFTER=off     # 18.1 GiB of weights plus a 3.6 GiB drafter leaves no KV pool on one B60
+export XEN_DRAFTER=0       # 0 or 1
 export XEN_HOST=0.0.0.0
 export XEN_PORT=8080
 export XEN_TP=1        # one 24 GB B60
 export XEN_SLOTS=1     # keep llama.cpp's --parallel 1 rule until concurrency is measured
 export XEN_CONTEXT=49152
 export XEN_KV=int8
-exec /models/Xenithium/source/scripts/start-server.sh
+exec docker run --rm --name "xenithium-${XEN_SERVED_NAME}" --network host --device /dev/dri \
+  -v /models:/models:ro \
+  -e XEN_MODEL -e XEN_SERVED_NAME -e XEN_DRAFTER -e XEN_HOST -e XEN_PORT -e XEN_TP -e XEN_SLOTS -e XEN_CONTEXT -e XEN_KV \
+  xenithium:beta scripts/start-server.sh
 ```
 
 Save it as `/models/Xenithium/run-qwen38-27b-w4a16.sh`, owned by `ai`, then `chmod 755`. The setting names are from
 upstream `docs/server-env.md`; check them again after an update.
 
-### Ask for the memory plan first (no model load)
+### The memory plan (measured, no model load)
 
-`start-server.sh` prints its plan instead of loading anything, and that works beside a live server:
+`SERVE_PLAN=idle` makes `start-server.sh` print its plan instead of loading anything, so it runs beside a live
+server; it exits 2 when the load does not fit:
 
 ```bash
-ssh your-ssh-alias 'sudo -u ai SERVE_PLAN=idle /models/Xenithium/run-qwen38-27b-w4a16.sh'
+ssh your-ssh-alias 'docker run --rm --network host --device /dev/dri -v /models:/models:ro \
+  -e SERVE_PLAN=idle -e XEN_MODEL=/models/xenithium/qwen38-27b-w4a16 -e XEN_DRAFTER=0 \
+  -e XEN_TP=1 -e XEN_SLOTS=1 -e XEN_CONTEXT=49152 -e XEN_KV=int8 xenithium:beta scripts/start-server.sh'
 ```
 
-It reports VRAM per card, pinned host RAM, KV tokens and what will not work, and exits 2 when the load does not
-fit. Run this before switching: on a 24 GB B60 an 18.1 GiB checkpoint at 49,152 context is the question worth
-asking before anything else.
+Planned for Qwen3.8-27B W4A16, int8 KV, one slot, drafter off, on this B60 (weights 12.92 GiB, scratch 2.24,
+embeddings 2.37, state 0.18, reserve 0.25 — all fixed, so only KV grows):
+
+| `XEN_CONTEXT` | KV cache | Planned card total | Of 23.85 GiB free |
+|---:|---:|---:|---|
+| 49,152 | 1.52 GiB | 19.48 GiB | fits with 4.4 GiB spare |
+| 65,536 | 2.03 GiB | 19.99 GiB | fits with 3.9 GiB spare |
+| 131,072 | 4.06 GiB | 22.02 GiB | fits with 1.8 GiB spare |
+
+The only finding at every size is `memory.prefix-cut`: the plan wants an 8 GiB host prefix cache and cuts it to
+whatever host RAM is left after pinning 9.2 GiB of weights — on a busy box that drops to ~6.8 GiB. This is a plan,
+not a load: nothing has been served yet, so these are not throughput numbers.
 
 ### Unit and helper
 

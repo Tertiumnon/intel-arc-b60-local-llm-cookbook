@@ -1,0 +1,16 @@
+--- a/docker/Dockerfile
++++ b/docker/Dockerfile
+@@ -50,10 +50,12 @@
+ ENV XEN_ONEAPI=/opt/intel/oneapi/2026.2
+ # Same configure as scripts/build-host.sh (Release, icpx, AOT for bmg), then the host gates (ctest label host; the gpu
+ # gates need the cards: run scripts/test.sh on the host or in the container).
++ARG XEN_BUILD_JOBS=0
+ RUN bash -c 'set -euo pipefail; source scripts/oneapi-env.sh; \
++      jobs=${XEN_BUILD_JOBS}; [[ "$jobs" == 0 ]] && jobs=$(nproc); \
+       cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DXENITHIUM_BUILD_REV="${XEN_BUILD_REV}" \
+         -DXENITHIUM_CONSOLE_DIST=/opt/console-dist; \
+-      cmake --build build -j "$(nproc)"; \
++      cmake --build build -j "$jobs"; \
+       ctest --test-dir build -L host --output-on-failure'
+ # What the runtime image takes: the tools (not the test binaries) and the kernel library they load from build/.
+ RUN mkdir -p /stage/build && \
