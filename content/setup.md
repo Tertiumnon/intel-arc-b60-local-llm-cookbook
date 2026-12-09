@@ -233,10 +233,15 @@ actually recorded.
 Upstream v0.1.0 is days old; pin the tag and note it here.
 
 ```bash
-ssh your-ssh-alias 'sudo mkdir -p /models/Xenithium /models/xenithium && sudo chown $USER /models/Xenithium'
+ssh your-ssh-alias 'sudo mkdir -p /models/Xenithium /models/xenithium && sudo chown $USER /models/Xenithium /models/xenithium'
 ssh your-ssh-alias 'git clone https://github.com/Niluthon/Xenithium.git /models/Xenithium/source'
-ssh your-ssh-alias 'git -C /models/Xenithium/source checkout v0.1.0'
+ssh your-ssh-alias 'git -C /models/Xenithium/source checkout --detach v0.1.0'   # b088533, 38 MB
 ```
+
+The checkout has no weights and the engine has no release binaries ("the tag's message is the release, nothing is
+built"). Install `huggingface_hub` for the `hf` command (`pipx install huggingface_hub`) if you can: without it,
+`download-model.sh` falls back to `git clone`, which needs about twice the checkpoint size on disk while
+`.git/lfs` holds the LFS objects.
 
 Build in Docker (`XEN_BUILD_REV=$(git -C /models/Xenithium/source describe --always) scripts/docker.sh build`).
 The host route (`scripts/install-deps.sh` + `build-host.sh`) also exists, but `install-deps.sh` pins apt packages and
