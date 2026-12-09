@@ -93,10 +93,13 @@ class ReadinessTest(unittest.TestCase):
         with patch.object(switch, "unit_state", return_value=True), patch.object(switch, "urlopen", side_effect=responses):
             self.assertEqual(switch.wait_service("arc-lab", "arc-lab-qwen38", 5), "arc-lab-qwen38")
 
-    def test_xenithium_accepts_a_health_response_without_a_loaded_flag(self):
-        responses = [BytesIO(b'{"data":[{"id":"qwen38-27b-w4a16"}]}'), BytesIO(b'{"status":"ok"}')]
-        with patch.object(switch, "unit_state", return_value=True), patch.object(switch, "urlopen", side_effect=responses):
+    def test_xenithium_is_ready_once_its_model_list_names_it(self):
+        # Its /health is a bare 200 with no body; a second urlopen call would exhaust this one-element list.
+        with patch.object(switch, "unit_state", return_value=True), patch.object(
+            switch, "urlopen", side_effect=[BytesIO(b'{"data":[{"id":"qwen38-27b-w4a16"}]}')]
+        ) as opened:
             self.assertEqual(switch.wait_service("xenithium", "qwen38-27b-w4a16", 5), "qwen38-27b-w4a16")
+        self.assertEqual(opened.call_count, 1)
 
 
 class StrataTagTest(unittest.TestCase):
