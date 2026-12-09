@@ -308,6 +308,11 @@ The switch refuses a context the installed runner does not serve, so change `XEN
 it a matching tag rather than passing a larger `--context`. Larger allocations are likely to fail on one 24 GB card
 until something is measured. Return to the main service with `bun run switch --preset=terse`.
 
+The menu lists Xenithium before anything is installed on the server, so expect these errors and finish the steps
+above: `service must be llama, arc-lab, strata, ...` means `/usr/local/sbin/llama-model-switch` is still an older
+copy; `.../xenithium.service is missing` or `has no runner ExecStart` means the unit was never installed; and
+`run-<tag>.sh is missing` means the runner or checkpoint is not in place.
+
 ## Troubleshooting
 
 - **No SYCL device:** check `/dev/dri`, the render GID, and `--device`/`--group-add` in the unit.
