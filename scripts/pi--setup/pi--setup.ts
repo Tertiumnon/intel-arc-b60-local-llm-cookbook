@@ -20,7 +20,8 @@ const required = (name: string): string => {
   return value;
 };
 
-type ServerModel = { id: string; meta?: { n_ctx?: number } };
+// llama.cpp and Strata report meta.n_ctx; Xenithium reports max_model_len.
+type ServerModel = { id: string; meta?: { n_ctx?: number }; max_model_len?: number };
 
 type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -61,7 +62,7 @@ const MAX_OUTPUT_TOKENS = 32768;
 const baseUrl = required("AI_API_URL");
 const apiKey = required("AI_API_KEY");
 const model = await fetchModel(baseUrl, apiKey);
-const contextWindow = model.meta?.n_ctx;
+const contextWindow = model.meta?.n_ctx ?? model.max_model_len;
 if (!contextWindow) throw new Error(`Server did not report a context size for ${model.id} - Pi needs it for compaction`);
 const thinkingLevel = await pickThinkingLevel(baseUrl, apiKey, model.id);
 

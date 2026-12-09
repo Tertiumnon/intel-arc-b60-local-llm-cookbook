@@ -35,8 +35,9 @@ const checkContext = async (allocation: number): Promise<void> => {
   if (!base || !key) throw new Error("Missing AI_API_URL or AI_API_KEY - set them in .env");
   const response = await fetch(`${base.replace(/\/+$/, "")}/models`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error(`Model discovery failed (HTTP ${response.status})`);
-  const data = await response.json() as { data?: Array<{ meta?: { n_ctx?: number } }> };
-  if (data.data?.[0]?.meta?.n_ctx !== allocation) throw new Error(`Model did not report the requested ${allocation} context - check the server`);
+  // llama.cpp and Strata report meta.n_ctx; Xenithium reports max_model_len (its per-slot context, one slot here).
+  const data = await response.json() as { data?: Array<{ meta?: { n_ctx?: number }; max_model_len?: number }> };
+  if ((data.data?.[0]?.meta?.n_ctx ?? data.data?.[0]?.max_model_len) !== allocation) throw new Error(`Model did not report the requested ${allocation} context - check the server`);
 };
 
 const main = async (): Promise<void> => {
