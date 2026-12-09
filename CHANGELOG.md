@@ -31,9 +31,12 @@
 - Added Xenithium (Apache-2.0 native SYCL engine, v0.1.0) as a fourth experimental language service:
   `bun run switch --service=xenithium --model=RUNNER_TAG`, a `Xenithium` group in `bun run switch:coding`,
   `scripts/xenithium.service`, and a `xenithium` branch in the switch helper that reads the model ID and context
-  from the installed runner script. Nothing is installed or measured on the B60 yet: it offers the usual context
-  ladder with nothing recommended, the helper refuses a context that runner does not serve, and the install steps
-  in `content/setup.md` are untested. The plan and its open questions live in `plans/add-xenitium.md`.
+  from the installed runner script. It offers the usual context ladder with nothing recommended, and the helper
+  refuses a context that runner does not serve. On the server: engine source at tag v0.1.0, the `xenithium:beta`
+  image (4.13 GB, built with `--build-arg XEN_BUILD_JOBS=6` from `scripts/xenithium.build-jobs.patch`), the
+  Qwen3.8-27B W4A16 checkpoint (18.14 GiB), a runner and a disabled unit. Its memory plan is measured for 49,152,
+  65,536 and 131,072 tokens and all three fit the card; no model has been served or benchmarked yet, so speed and
+  quality stay untested. See `content/setup.md`, section 8.
 
 - Added `bun run test:quality:ctx128k:complex:all-models`, the 114,688-token input target for the 131,072 allocation, to the all-model complex-quality comparisons. Untested on the B60 until recorded in `content/results.md`.
 
