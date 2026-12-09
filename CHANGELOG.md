@@ -34,9 +34,9 @@
   from the installed runner script. The menu asks it no context size (the runner carries one), and the helper
   refuses a context that runner does not serve. On the server: engine source at tag v0.1.0, the `xenithium:beta`
   image (4.13 GB, built with `--build-arg XEN_BUILD_JOBS=6` from `scripts/xenithium.build-jobs.patch`), the
-  Qwen3.8-27B W4A16 checkpoint (18.14 GiB), a runner and a disabled unit. Its memory plan is measured for 49,152,
-  65,536 and 131,072 tokens and all three fit the card; no model has been served or benchmarked yet, so speed and
-  quality stay untested. See `content/setup.md`, section 8.
+  Qwen3.8-27B W4A16 checkpoint (18.14 GiB), a runner and a disabled unit. It loads on this B60 in 44.5 s and serves,
+  and its memory plan fits at 49,152, 65,536 and 131,072 tokens; throughput is still unmeasured. See
+  `content/setup.md`, section 8.
 
 - Added `bun run test:quality:ctx128k:complex:all-models`, the 114,688-token input target for the 131,072 allocation, to the all-model complex-quality comparisons. Untested on the B60 until recorded in `content/results.md`.
 

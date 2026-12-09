@@ -205,10 +205,13 @@ def wait_service(kind: str, model_id: str, seconds: int) -> str:
             if model_id in ids:
                 if kind == "openvino":
                     return model_id
+                # Xenithium's /health is a bare 200 with no body, so listing the model is the whole check.
+                if kind == "xenithium":
+                    return model_id
                 with urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
                     health = json.load(response)
-                # Xenithium reports no `loaded` flag, like the patched llama.cpp build in arc-lab.
-                if health.get("status") == "ok" and (kind in ("arc-lab", "xenithium") or health.get("loaded")):
+                # arc-lab runs a patched llama.cpp build that reports no `loaded` flag.
+                if health.get("status") == "ok" and (kind == "arc-lab" or health.get("loaded")):
                     return model_id
         except (OSError, ValueError):
             pass

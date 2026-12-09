@@ -226,7 +226,7 @@ another session is using the GPU: switching stops whichever service holds port 8
 
 `bun run switch:coding` asks no context size for Xenithium, because the allocation lives in the runner's
 `XEN_CONTEXT` and not in the command. A direct switch still takes `--context`, and the helper refuses any size that
-runner does not serve � copy the runner to a second tag with a different `XEN_CONTEXT` before asking for another
+runner does not serve � copy the runner to a second tag with a different `XEN_CONTEXT` before asking for another
 size. 131,072 tokens plan to 22.02 of 23.85 GiB (table below) but has never been loaded here.
 
 ### Install (once, on an idle server)
@@ -335,8 +335,29 @@ embeddings 2.37, state 0.18, reserve 0.25 — all fixed, so only KV grows):
 | 131,072 | 4.06 GiB | 22.02 GiB | fits with 1.8 GiB spare |
 
 The only finding at every size is `memory.prefix-cut`: the plan wants an 8 GiB host prefix cache and cuts it to
-whatever host RAM is left after pinning 9.2 GiB of weights — on a busy box that drops to ~6.8 GiB. This is a plan,
-not a load: nothing has been served yet, so these are not throughput numbers.
+whatever host RAM is left after pinning 9.2 GiB of weights — on a busy box that drops to ~6.8 GiB.
+
+### What a real start looks like (measured, beside a live Strata)
+
+The 49,152-token runner was started twice through `bun run switch --service=xenithium`, and both times it reached
+`serving on http://0.0.0.0:8080`:
+
+| Step | Time / size |
+|---|---|
+| Model load (TP1, W4 a8, int8-fast attention) | 44.5 s |
+| Warm-up | 6.8 s |
+| VRAM free after the load and KV pool | 7.35 GiB of 22.7 GiB |
+| KV pool | 49,152 tokens, 1.52 GiB, 0.25 GiB reserve |
+| Prefix cache | 55 snapshots × 146.8 MiB in 7.89 GiB of pinned host memory |
+
+Two things that look like errors in the journal and are not:
+
+- `start-server: cannot see other containers (docker ps: failed to connect to the docker API …)` — the runtime image
+  ships the Docker CLI but deliberately gets no socket, so the "is another container holding the cards" check is
+  skipped. Do not mount `/var/run/docker.sock` into the serving container to silence it; upstream never gives the
+  server one, and systemd plus the switch already own one service at a time.
+- The switch waits on `/v1/models` naming the model, because `/health` answers a bare 200 with an empty body
+  (`src/server/server.cpp`, the `/health` branch). A readiness check that parses that body never succeeds.
 
 ### Unit and helper
 
