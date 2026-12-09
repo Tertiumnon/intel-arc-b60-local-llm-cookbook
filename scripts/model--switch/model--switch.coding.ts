@@ -69,7 +69,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
   // installed by hand first (content/setup.md). The switch refuses a context that runner does not serve.
   const xenithium: CodingModel[] = [
     {
-      label: "dbirks/Qwen3.8-27B-W4A16-AutoRound (W4A16, untested)",
+      label: "dbirks/Qwen3.8-27B-W4A16-AutoRound (18.1 GiB)",
       args: ["--service=xenithium", "--model=qwen38-27b-w4a16"],
       contexts: fullLadder,
       recommended: contextSizes[0],
