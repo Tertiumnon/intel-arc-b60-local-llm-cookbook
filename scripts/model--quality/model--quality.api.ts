@@ -8,7 +8,7 @@ export const countTokens = async (api: QualityApi, text: string): Promise<number
     method: "POST", headers: { Authorization: `Bearer ${api.key}`, "Content-Type": "application/json" },
     body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
   });
-  if (!response.ok) throw new Error(`Token counting failed (HTTP ${response.status}) - check the server tokenizer endpoint`);
+  if (!response.ok) throw new Error(`Token counting failed (HTTP ${response.status}): the served model has no ${api.strata ? "/messages/count_tokens" : "/tokenize"} endpoint; padded quality tasks need llama.cpp or Strata`);
   const data = await response.json() as { input_tokens?: number; tokens?: unknown[] };
   const count = api.strata ? data.input_tokens : data.tokens?.length;
   if (!Number.isInteger(count) || count === undefined || count < 0) throw new Error("Token counting returned no valid count - check the server tokenizer");
