@@ -31,7 +31,7 @@
 - Added Xenithium (Apache-2.0 native SYCL engine, v0.1.0) as a fourth experimental language service:
   `bun run switch --service=xenithium --model=RUNNER_TAG`, a `Xenithium` group in `bun run switch:coding`,
   `scripts/xenithium.service`, and a `xenithium` branch in the switch helper that reads the model ID and context
-  from the installed runner script. It offers the usual context ladder with nothing recommended, and the helper
+  from the installed runner script. The menu asks it no context size (the runner carries one), and the helper
   refuses a context that runner does not serve. On the server: engine source at tag v0.1.0, the `xenithium:beta`
   image (4.13 GB, built with `--build-arg XEN_BUILD_JOBS=6` from `scripts/xenithium.build-jobs.patch`), the
   Qwen3.8-27B W4A16 checkpoint (18.14 GiB), a runner and a disabled unit. Its memory plan is measured for 49,152,

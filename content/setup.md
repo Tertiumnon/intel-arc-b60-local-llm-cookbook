@@ -224,9 +224,10 @@ OpenAI-compatible `/v1` API. The switch supports it (`--service=xenithium`), but
 this B60**, so it stays out of [results](./results.md) and its presets stay `untested`. Do not switch to it while
 another session is using the GPU: switching stops whichever service holds port 8080.
 
-`bun run switch:coding` offers the usual context ladder, but there is nothing to recommend yet: a switch refuses
-any `--context` the installed runner does not serve with (`XEN_CONTEXT`), so widen a runner only from a run you
-actually recorded.
+`bun run switch:coding` asks no context size for Xenithium, because the allocation lives in the runner's
+`XEN_CONTEXT` and not in the command. A direct switch still takes `--context`, and the helper refuses any size that
+runner does not serve — copy the runner to a second tag with a different `XEN_CONTEXT` before asking for another
+size. 131,072 tokens plan to 22.02 of 23.85 GiB (table below) but has never been loaded here.
 
 ### Install (once, on an idle server)
 
