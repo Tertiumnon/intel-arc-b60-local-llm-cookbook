@@ -4,12 +4,17 @@ After=network-online.target
 Conflicts=llama-cpp.service
 
 [Service]
+User=ai
+Group=ai
+SupplementaryGroups=render
+WorkingDirectory=/models/Xenithium/source
+# The runner is rewritten by /usr/local/sbin/llama-model-switch --service xenithium RUNNER_TAG. Install this
+# unit disabled and create the first runner by hand: content/setup.md, section 8.
+ExecStart=/models/Xenithium/run-xenithium.sh
 Restart=on-failure
 RestartSec=10
+# A cold load of a 18 GiB checkpoint reads most of the card; do not give up on it.
 TimeoutStartSec=0
-# The runner is rewritten by /usr/local/sbin/llama-model-switch --service xenithium RUNNER_TAG. Install it
-# disabled and create the first runner by hand; see content/setup.md#xenithium-experimental.
-ExecStart=/models/Xenithium/run-xenithium.sh
 
 [Install]
 WantedBy=multi-user.target
