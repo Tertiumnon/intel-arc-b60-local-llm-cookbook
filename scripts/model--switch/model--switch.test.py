@@ -18,6 +18,7 @@ export XEN_TP=1
 export XEN_SLOTS=1
 export XEN_CONTEXT=49152
 export XEN_MAX_CONTEXT=131072
+if [[ $# -ge 1 ]]; then export XEN_CONTEXT="$1"; fi
 exec /models/Xenithium/scripts/start-server.sh "$@""
 """
 

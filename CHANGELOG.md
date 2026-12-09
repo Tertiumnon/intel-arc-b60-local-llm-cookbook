@@ -18,6 +18,8 @@
 
 - Pi setup now caps model output at 32768 tokens instead of 8192 and sends llama.cpp's per-request `thinking_budget_tokens` (16384 at high by default), so Qwen4 replies with high thinking enabled are no longer truncated mid-answer when reasoning tokens share the output budget.
 
+- The helper reads a Xenithium runner's settings as literal assignments, so its error now says that a
+  `$VARIABLE` default cannot be read; the runner keeps a literal `XEN_CONTEXT` default and applies an argument.
 - `switch --service=xenithium` takes a context again: the menu offers the usual ladder and passes it to the runner as an argument, which serves up to its `XEN_MAX_CONTEXT` (131,072 here) and refuses more.
 - `switch:coding` now offers 128k context where the model has a `:ctx128k` preset, and only offers context sizes that actually exist for the chosen model (Qwen4-35B has 32k/64k/128k but no 49k/57k, which previously produced an unknown-preset error); `--context=131072` is now accepted for direct Strata and arc-lab switches as well; every service shares one context ladder in `scripts/model--switch/model--switch.constants.ts`.
 

@@ -295,7 +295,7 @@ where port 8080 needs no mapping:
 
 ```bash
 #!/usr/bin/env bash
-# The switch rewrites this file's unit ExecStart to "run-<tag>.sh CONTEXT"; the helper reads the exports below.
+# The switch rewrites the unit to "run-<tag>.sh CONTEXT" and reads these settings, so XEN_CONTEXT stays a literal.
 set -euo pipefail
 export XEN_MODEL=/models/xenithium/qwen38-27b-w4a16
 export XEN_SERVED_NAME=qwen38-27b-w4a16
@@ -305,10 +305,12 @@ export XEN_PORT=8080
 export XEN_TP=1                 # one 24 GB B60
 export XEN_SLOTS=1              # keep llama.cpp's --parallel 1 rule until concurrency is measured
 export XEN_KV=int8
-export XEN_MAX_CONTEXT=131072   # largest allocation this card was planned for
-context="${1:-49152}"
-[[ "$context" =~ ^[1-9][0-9]*$ ]] || { echo "usage: ${0##*/} [CONTEXT]" >&2; exit 2; }
-export XEN_CONTEXT="$context"
+export XEN_CONTEXT=49152        # default; the only size measured to load and serve here
+export XEN_MAX_CONTEXT=131072   # largest allocation this card was planned for; larger requests are refused
+if [[ $# -ge 1 ]]; then
+  [[ "$1" =~ ^[1-9][0-9]*$ ]] || { echo "usage: ${0##*/} [CONTEXT]" >&2; exit 2; }
+  export XEN_CONTEXT="$1"
+fi
 exec docker run --rm --name "xenithium-${XEN_SERVED_NAME}" --network host --device /dev/dri   -v /models:/models:ro   -e XEN_MODEL -e XEN_SERVED_NAME -e XEN_DRAFTER -e XEN_HOST -e XEN_PORT -e XEN_TP -e XEN_SLOTS -e XEN_CONTEXT -e XEN_KV   xenithium:beta scripts/start-server.sh
 ```
 
