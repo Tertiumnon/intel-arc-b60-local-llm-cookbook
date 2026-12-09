@@ -263,13 +263,13 @@ ssh your-ssh-alias 'cd /models/Xenithium/source && MODELS_DIR=/models/xenithium 
 
 ### Runner per model
 
-The unit runs one runner script per model; the switch rewrites its `ExecStart`. Create it by hand for the first
-model (host build shown; in Docker pass the same variables into the container and publish port 8080):
+The unit runs one runner script per model; the switch rewrites its `ExecStart`. `scripts/start-server.sh` needs a
+host build (`build/xenithium-server`) and refuses to start while another Xenithium server runs or the port is
+taken, so this is the host-build form; in Docker run the image with the same variables and publish port 8080:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-cd /models/Xenithium/source
 export XEN_MODEL=/models/xenithium/qwen38-27b-w4a16
 export XEN_SERVED_NAME=qwen38-27b-w4a16
 export XEN_DRAFTER=off     # 18.1 GiB of weights plus a 3.6 GiB drafter leaves no KV pool on one B60
@@ -279,11 +279,23 @@ export XEN_TP=1        # one 24 GB B60
 export XEN_SLOTS=1     # keep llama.cpp's --parallel 1 rule until concurrency is measured
 export XEN_CONTEXT=49152
 export XEN_KV=int8
-exec ./scripts/start-server.sh
+exec /models/Xenithium/source/scripts/start-server.sh
 ```
 
-Save it as `/models/Xenithium/run-qwen38-27b-w4a16.sh`, then `chmod 755`. The setting names are from upstream
-`docs/server-env.md`; check them again after an update.
+Save it as `/models/Xenithium/run-qwen38-27b-w4a16.sh`, owned by `ai`, then `chmod 755`. The setting names are from
+upstream `docs/server-env.md`; check them again after an update.
+
+### Ask for the memory plan first (no model load)
+
+`start-server.sh` prints its plan instead of loading anything, and that works beside a live server:
+
+```bash
+ssh your-ssh-alias 'sudo -u ai SERVE_PLAN=idle /models/Xenithium/run-qwen38-27b-w4a16.sh'
+```
+
+It reports VRAM per card, pinned host RAM, KV tokens and what will not work, and exits 2 when the load does not
+fit. Run this before switching: on a 24 GB B60 an 18.1 GiB checkpoint at 49,152 context is the question worth
+asking before anything else.
 
 ### Unit and helper
 
