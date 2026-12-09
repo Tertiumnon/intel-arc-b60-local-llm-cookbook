@@ -269,6 +269,11 @@ upstream `scripts/download-model.sh <repo> <local-name>` and `MODELS_DIR=/models
 ssh your-ssh-alias 'cd /models/Xenithium/source && MODELS_DIR=/models/xenithium scripts/download-model.sh dbirks/Qwen3.8-27B-W4A16-AutoRound qwen38-27b-w4a16'
 ```
 
+That checkpoint lands as `/models/xenithium/qwen38-27b-w4a16`: 7 weight shards plus
+`model_extra_tensors.safetensors`, the index, `config.json`, `tokenizer.json`, `generation_config.json` and
+`quantization_config.json` — 18.14 GiB (19,473,014,986 bytes) measured on this server, 19 GB of it while the LFS
+objects are still in `.git`. The download took about 45 minutes at ~9 MiB/s.
+
 ### Runner per model
 
 The unit runs one runner script per model; the switch rewrites its `ExecStart`. `scripts/start-server.sh` needs a
