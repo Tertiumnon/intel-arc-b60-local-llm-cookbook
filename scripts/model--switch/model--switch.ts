@@ -295,7 +295,7 @@ async function main() {
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("xenithium helper did not report model ID and context; install the runner as described in content/setup.md");
-    description = `${modelArg} (untested)`;
+    description = modelArg;
   } else if (service === "strata") {
     const selected = modelArg ?? "coder:IQ1_M";
     const match = /^(qwen|swift|coder|inkling-2-mini|qwen4):(Q2_0|IQ2_XS|IQ3_XXS|IQ3_S|IQ1_M|SQ-20|UD-Q4_K_XL)$/.exec(selected);
