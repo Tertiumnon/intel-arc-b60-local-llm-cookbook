@@ -162,7 +162,8 @@ async function checkTts(url: string, modelId: string) {
 
 async function checkModel(url: string, modelId: string, service: string) {
   const headers = { Authorization: `Bearer ${required("AI_API_KEY")}` };
-  if (service !== "openvino") {
+  // openvino has no /health, and Xenithium answers it with a bare 200 and no body, so the model listing is the check.
+  if (service !== "openvino" && service !== "xenithium") {
     const health = await fetch(`${url.slice(0, -3)}/health`, { headers, signal: AbortSignal.timeout(10000) });
     if (!health.ok || (await health.json() as { status?: string }).status !== "ok") throw new Error(`${service} health check failed`);
   }

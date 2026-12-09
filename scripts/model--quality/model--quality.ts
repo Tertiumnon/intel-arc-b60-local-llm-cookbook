@@ -26,11 +26,14 @@ const server = async (): Promise<{ api: QualityRun["api"]; context: number }> =>
   if (!models.ok) throw new Error(`Model discovery failed (HTTP ${models.status}) - check the AI server`);
   const data = await models.json() as { data?: Array<{ id?: string; meta?: { n_ctx?: number } }> };
   const model = data.data?.[0]?.id;
-  const context = data.data?.[0]?.meta?.n_ctx;
+  // llama.cpp and Strata report meta.n_ctx; Xenithium reports max_model_len.
+  const context = data.data?.[0]?.meta?.n_ctx ?? (data.data?.[0] as { max_model_len?: number }).max_model_len;
   if (!model || !Number.isInteger(context) || context === undefined || context < 49152) throw new Error("Model metadata must report at least 49152 context tokens - select a supported coding model");
   const health = await fetch(`${base.slice(0, -3)}/health`, { headers, signal: AbortSignal.timeout(10000) });
   if (!health.ok) throw new Error(`Server health failed (HTTP ${health.status}) - check the AI server`);
-  const state = await health.json() as { status?: string; loaded?: boolean };
+  // Xenithium answers /health with no body: a 200 there means it is up.
+  const text = (await health.text()).trim();
+  const state = text ? (JSON.parse(text) as { status?: string; loaded?: boolean }) : { status: "ok" };
   if (state.status !== "ok" || ("loaded" in state && !state.loaded)) throw new Error("The AI server is not ready - start the selected model");
   return { api: { base, key, model, strata: "loaded" in state }, context };
 };
