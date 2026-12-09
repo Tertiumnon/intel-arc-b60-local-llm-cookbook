@@ -238,9 +238,12 @@ ssh your-ssh-alias 'git clone https://github.com/Niluthon/Xenithium.git /models/
 ssh your-ssh-alias 'git -C /models/Xenithium/source checkout v0.1.0'
 ```
 
-Build either on the host (`scripts/install-deps.sh` + `scripts/build-host.sh`; note that `install-deps.sh` pins apt
-packages and writes `/etc/apt/preferences.d/xenithium-deps.pref`, which also affects the llama.cpp container) or in
-Docker (`docker compose build`). Confirm the toolchain and image against the upstream README before building.
+Build in Docker (`XEN_BUILD_REV=$(git -C /models/Xenithium/source describe --always) scripts/docker.sh build`).
+The host route (`scripts/install-deps.sh` + `build-host.sh`) also exists, but `install-deps.sh` pins apt packages and
+writes `/etc/apt/preferences.d/xenithium-deps.pref`, which changes the driver stack the llama.cpp container rides.
+
+**Build only on an idle box.** The image compiles with `cmake --build build -j "$(nproc)"` — 32 jobs on this server,
+which left under a gigabyte of available RAM next to a running Strata. Watch `free -g` while it runs.
 
 Measured Hugging Face sizes (2026-12-09), because upstream's stated VRAM footprints are per card at TP2 and do not
 match these folders on a single B60:
