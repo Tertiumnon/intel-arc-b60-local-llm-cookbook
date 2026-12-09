@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
-import { contextSizes, xenithiumContexts } from "./model--switch.constants";
+import { contextSizes } from "./model--switch.constants";
 import { detectHardware, describeHardware } from "./model--switch.hardware";
 
 type Preset = { service: string; model: string; context: number; mtp: boolean; tts?: boolean };
@@ -65,15 +65,15 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     recommended: 65536,
     max: maxOf(fullLadder),
   };
-  // Not measured on this B60 yet: the runner must be installed by hand first (content/setup.md) and only the
-  // allocation the quality tasks need is offered until content/results.md records real runs.
+  // No model has been measured on this B60 yet, so the engine stays last in the menu and its runner has to be
+  // installed by hand first (content/setup.md). The switch refuses a context that runner does not serve.
   const xenithium: CodingModel[] = [
     {
-      label: "dbirks/Qwen3.8-27B-W4A16-AutoRound (W4A16 + DFlash2 drafter)",
+      label: "dbirks/Qwen3.8-27B-W4A16-AutoRound (W4A16, untested)",
       args: ["--service=xenithium", "--model=qwen38-27b-w4a16"],
-      contexts: [...xenithiumContexts],
-      recommended: maxOf(xenithiumContexts),
-      max: maxOf(xenithiumContexts),
+      contexts: fullLadder,
+      recommended: contextSizes[0],
+      max: maxOf(fullLadder),
     },
   ];
   // llama.cpp models come from the presets: one entry per model + MTP setting, offering only the

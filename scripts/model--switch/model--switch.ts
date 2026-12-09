@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { contextSizes, xenithiumContexts } from "./model--switch.constants";
+import { contextSizes } from "./model--switch.constants";
 
 const root = path.resolve(import.meta.dir, "../..");
 const envFile = path.join(root, ".env");
@@ -291,7 +291,6 @@ async function main() {
     // No default: the runner tags installed on the server are unknown until a model is downloaded.
     if (!modelArg) throw new Error("xenithium requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/Xenithium/run-*.sh");
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`xenithium --model must be an installed runner tag such as qwen38-27b-w4a16, got ${modelArg}`);
-    if (contextArg && !xenithiumContexts.some((size) => String(size) === contextArg)) throw new Error(`Xenithium has no measured run at context ${contextArg} on this B60 yet; use one of ${xenithiumContexts.join(", ")} and record the result in content/results.md`);
     const result = await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "xenithium", modelArg, ...(contextArg ? [contextArg] : [])]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);

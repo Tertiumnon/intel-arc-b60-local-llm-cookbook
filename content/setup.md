@@ -224,9 +224,9 @@ OpenAI-compatible `/v1` API. The switch supports it (`--service=xenithium`), but
 this B60**, so it stays out of [results](./results.md) and its presets stay `untested`. Do not switch to it while
 another session is using the GPU: switching stops whichever service holds port 8080.
 
-Context is capped at **49,152** tokens in
-[scripts/model--switch/model--switch.constants.ts](../scripts/model--switch/model--switch.constants.ts) until real
-runs are recorded. Widen that list only from measurements on this server.
+`bun run switch:coding` offers the usual context ladder, but there is nothing to recommend yet: a switch refuses
+any `--context` the installed runner does not serve with (`XEN_CONTEXT`), so widen a runner only from a run you
+actually recorded.
 
 ### Install (once, on an idle server)
 
@@ -305,7 +305,8 @@ ssh your-ssh-alias 'ls /models/Xenithium/run-*.sh'    # installed runner tags
 ```
 
 The switch refuses a context the installed runner does not serve, so change `XEN_CONTEXT` in the runner and give
-it a matching tag rather than passing a larger `--context`. Return to the main service with `bun run switch --preset=terse`.
+it a matching tag rather than passing a larger `--context`. Larger allocations are likely to fail on one 24 GB card
+until something is measured. Return to the main service with `bun run switch --preset=terse`.
 
 ## Troubleshooting
 
