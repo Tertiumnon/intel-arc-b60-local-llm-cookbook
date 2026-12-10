@@ -1,3 +1,4 @@
+import importlib.machinery
 import importlib.util
 from io import BytesIO
 from pathlib import Path
@@ -6,7 +7,9 @@ import unittest
 from unittest.mock import patch
 
 
-spec = importlib.util.spec_from_file_location("model_switch", Path(__file__).with_name("llama-model-switch.py"))
+HELPER = Path(__file__).resolve().parents[2] / "server" / "usr" / "local" / "sbin" / "llama-model-switch"
+# The helper has no .py suffix (it is installed under that exact name), so give importlib the loader.
+spec = importlib.util.spec_from_loader("model_switch", importlib.machinery.SourceFileLoader("model_switch", str(HELPER)))
 switch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(switch)
 

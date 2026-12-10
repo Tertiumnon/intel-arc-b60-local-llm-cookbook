@@ -23,6 +23,10 @@ TAG = re.compile(r"(?:(?:swift-|coder-)?(?:q2_0|iq2_xs|iq3_xxs|iq3_s|iq1_m)|inkl
 XEN_TAG = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 
 
+# Root policy, not data: these flags and ranges are the only sampling that may be injected into
+# system units, so a config writable by non-root users can never widen them. The per-model
+# recommended values live client-side in scripts/model--switch/sampling.json; this dict decides
+# what the helper accepts on the way to the unit file.
 SAMPLING = {
     "temperature": ("--temp", 0.0, 2.0),
     "top_p": ("--top-p", 0.0, 1.0),
@@ -234,6 +238,11 @@ def select(kind: str, args: list[str]) -> None:
     if kind == "llama":
         if len(args) != 5:
             raise ValueError("llama requires MODEL.gguf CONTEXT MTP PROJECTOR SAMPLING")
+        # sudo cannot pass a sampling token whose value contains spaces (wildcards are forbidden in
+        # command-argument patterns), so argv-restricted callers hand it through the environment
+        # instead; env_keep forwards it and parse_sampling validates it exactly like a positional arg.
+        if os.environ.get("LLAMA_SWITCH_SAMPLING"):
+            args = [*args[:-1], os.environ["LLAMA_SWITCH_SAMPLING"]]
         model, context_arg, mtp_arg, projector_arg, sampling_arg = args
         parse_sampling(sampling_arg)
         if not NAME.fullmatch(model) or (projector_arg != "-" and not NAME.fullmatch(projector_arg)):

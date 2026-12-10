@@ -10,7 +10,7 @@ Do [text_generation/INSTALL.md](../text_generation/INSTALL.md) first: server, `.
 root helper. Strata needs `strata.service` as well:
 
 ```bash
-scp scripts/strata.service ai-b60:/tmp/strata.service
+scp server/etc/systemd/system/strata.service ai-b60:/tmp/strata.service
 ssh -t ai-b60 'sudo install -m 644 /tmp/strata.service /etc/systemd/system/strata.service && sudo systemctl daemon-reload'
 ```
 

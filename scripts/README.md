@@ -46,8 +46,8 @@ Host ai-b60
 Install the helper and allow only that command without a password:
 
 ```powershell
-scp scripts/model--switch/llama-model-switch.py ai-b60:/tmp/llama-model-switch.py
-ssh -t ai-b60 'sudo install -o root -g root -m 755 /tmp/llama-model-switch.py /usr/local/sbin/llama-model-switch'
+scp server/usr/local/sbin/llama-model-switch ai-b60:/tmp/llama-model-switch
+ssh -t ai-b60 'sudo install -o root -g root -m 755 /tmp/llama-model-switch /usr/local/sbin/llama-model-switch'
 ssh -t ai-b60 'printf "%s ALL=(root) NOPASSWD: /usr/local/sbin/llama-model-switch\n" "$USER" | sudo tee /etc/sudoers.d/llama-model-switch >/dev/null && sudo chmod 440 /etc/sudoers.d/llama-model-switch && sudo visudo -cf /etc/sudoers.d/llama-model-switch'
 ssh -o BatchMode=yes ai-b60 id -un
 ```

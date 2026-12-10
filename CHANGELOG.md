@@ -10,6 +10,14 @@
   Strata ctx tags, Xenithium (including its runner default) and arc-lab, with an error naming the
   allowed sizes; the re-copied unit matches the repo file.
 
+- New `server/` folder mirrors every server-side file at its real absolute path (the root helper as
+  `server/usr/local/sbin/llama-model-switch` — no `.py` suffix, it moved out of `scripts/model--switch/`,
+  five systemd unit baselines, the sudoers fragment) with `server/README.md` explaining what is
+  deliberately absent. `bun run install:server` reports drift for the files that must stay in sync
+  (helper, sudoers); `-- --apply` installs changes without restarting anything. Unit baselines are
+  listed but never compared or applied because switches rewrite them.
+
+
 - Every preset GGUF now has a sampling entry in `scripts/model--switch/sampling.json` with the model card's thinking-mode recommendation (Qwen3.8 family and derivatives 1.0/0.95/20, Qwen3.6 the same, Signal Terse Coder 0.6/0.95/20/repeat 1.05 per its author's card), so `bun run switch` starts llama.cpp with each model's own settings instead of bare defaults; `content/models.md#recommended-sampling-per-model` lists the values and sources.
 
 - Removed Tiel-Coder 35B-A3B MTP as a deprecated model: its presets and sampling entry are gone from the switch scripts and it no longer appears in the model shortlists. The recorded speed-test numbers stay in the results log marked historical.

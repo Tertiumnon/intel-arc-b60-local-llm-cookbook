@@ -366,10 +366,10 @@ Two things that look like errors in the journal and are not:
 ### Unit and helper
 
 ```bash
-scp scripts/xenithium.service your-ssh-alias:/tmp/
+scp server/etc/systemd/system/xenithium.service your-ssh-alias:/tmp/
 ssh -t your-ssh-alias 'sudo install -m 644 /tmp/xenithium.service /etc/systemd/system/xenithium.service && sudo systemctl daemon-reload'
-scp scripts/model--switch/llama-model-switch.py your-ssh-alias:/tmp/llama-model-switch.py
-ssh -t your-ssh-alias 'sudo install -o root -g root -m 755 /tmp/llama-model-switch.py /usr/local/sbin/llama-model-switch'
+scp server/usr/local/sbin/llama-model-switch your-ssh-alias:/tmp/llama-model-switch
+ssh -t your-ssh-alias 'sudo install -o root -g root -m 755 /tmp/llama-model-switch /usr/local/sbin/llama-model-switch'
 ssh your-ssh-alias 'systemctl is-enabled xenithium.service || true'   # disabled until you switch to it
 ```
 

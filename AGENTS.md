@@ -11,11 +11,13 @@ drive the server over SSH and call its API on port `8080`.
   `3d_generation/`, `text_to_speech/`, each with `INSTALL.md`, `TEST.md`, `USAGE.md`. Change docs together with the code they describe.
 - `scripts/` — Bun + TypeScript commands, one directory each, named `area--action/area--action.ts`
   (`model--switch`, `model--test`, `image--start`, ...). Run them through `package.json` scripts.
-- `scripts/model--switch/llama-model-switch.py` — the only root helper on the server. It is
-  installed once to `/usr/local/sbin/llama-model-switch` and allowed through sudoers. Any new
-  service must be added to its `SERVICES` map, and the file must be re-copied to the server.
-- `scripts/*.service` — systemd units that are installed by hand once (`strata.service`, `xenithium.service`,
-  `comfyui.service`). The llama and OpenVINO units are rewritten by the helper.
+- `server/` — server-side files mirrored at their real absolute paths: `server/usr/local/sbin/llama-model-switch`
+  installs to `/usr/local/sbin/llama-model-switch`, and so on. It holds the only root helper (allowed
+  through sudoers), the hand-installed systemd units under `etc/systemd/system/` (`strata`, `xenithium`,
+  `comfyui`, `comfyui-3d`, `arc-llm-lab`; the helper rewrites their `ExecStart` on every switch), and the
+  sudoers fragments under `etc/sudoers.d/`. Any new service must be added to the helper's `SERVICES` map,
+  with its unit and sudo rule mirrored here too. Sync the host with `bun run install:server` (drift report;
+  add `-- --apply` to install; nothing is restarted). See `server/README.md` for what is deliberately absent.
 - `data/`, `images/`, `test-results/`, `.env` — generated or private, git-ignored. Never commit them.
 
 ## Server model
@@ -45,6 +47,7 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 | `bun run switch:tts` / `tts "text"` | Serve Qwen3-TTS via llama.cpp, speak text into `audio/` |
 | `bun run image "prompt" [--size=WxH]` | Generate a fantasy image into `images/` |
 | `bun run image:test [--only=a,b] [--size=WxH]` | One timed image per fantasy prompt (`scripts/image--test/prompts.json`) into `test-results/` |
+| `bun run install:server` / `-- --apply` | Drift-check or install the `server/` mirror on the host |
 | `bun run typecheck` | `tsc --noEmit` (run `bun install` first) |
 
 ## Rules for changes
