@@ -257,13 +257,16 @@ December 2026 and not measured on this B60. Non-thinking mode differs per family
 | Qwen3.6-27B | 1.0 | 0.95 | 20 | 0.0 | 0.0 | 1.0 | [GGUF metadata](https://huggingface.co/unsloth/Qwen3.6-27B-MTP-GGUF) and [Unsloth docs](https://unsloth.ai/docs/models/qwen3.6); presence stays off by default |
 | Qwen4-35B-A3B | 1.0 | 0.95 | 20 | 0.0 | 0.0 | 1.0 | [vLLM recipe](https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B) thinking mode |
 | Tiel-Coder-35B-A3B | 1.0 | 0.95 | 20 | 0.0 | 0.0 | 1.0 | [card](https://huggingface.co/peculiar-ragdoll/Tiel-Coder-35B-A3B-GGUF-MTP): default 1.0; its agentic-coding runs used temperature 0.6, untested here |
-| Signal 3.8 27B Terse Coder | 0.6 | 0.95 | 20 | 0.05 | 1.0 | 1.0 | [Signal card](https://huggingface.co/agentionai/Signal-3.8-27B-GGUF): keep min_p and presence_penalty on to avoid repetition in long generations |
+| Signal 3.8 27B Terse Coder | 0.6 | 0.95 | 20 | – | – | 1.05 | [Terse-Coder author's card](https://huggingface.co/Shockem/Qwen3.8-27b-Terse-Coder): "Recommended sampling (mirrors testing): temp 0.6, top_k 20, top_p 0.95, repetition_penalty 1.05"; the card also says never send `min_p` (vLLM rejects it under MTP spec decode), so min_p and presence_penalty stay unset |
 
-Two known gaps, both untested here:
+Two notes, both untested here:
 
-- The Signal card also says recent mainline llama.cpp MTP needs
-  `--no-spec-draft-backend-sampling`; the switch helper does not pass it yet.
-- Strata's `repeat_penalty` 1.05 is a local choice, not a card recommendation.
+- The upstream [Signal card](https://huggingface.co/agentionai/Signal-3.8-27B-GGUF) recommends
+  min_p 0.05 and presence_penalty 1.0 for long generations, and says recent mainline llama.cpp MTP
+  needs `--no-spec-draft-backend-sampling`, which the switch helper does not pass yet. The
+  Terse-Coder fine-tune we serve follows its own author's smaller set instead.
+- Strata's `repeat_penalty` 1.05 matches the Terse-Coder author but is above the Qwen-family
+  recommendation of 1.0.
 
 ### Why other famous families are absent
 

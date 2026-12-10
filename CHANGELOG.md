@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Every preset GGUF now has a sampling entry in `scripts/model--switch/sampling.json` with the model card's thinking-mode recommendation (Qwen3.8 family and derivatives 1.0/0.95/20, Qwen3.6 the same, Tiel-Coder the same, Signal Terse Coder 0.6/0.95/20/min_p 0.05/presence 1.0), so `bun run switch` starts llama.cpp with each model's own settings instead of bare defaults; `content/models.md#recommended-sampling-per-model` lists the values and sources.
+- Every preset GGUF now has a sampling entry in `scripts/model--switch/sampling.json` with the model card's thinking-mode recommendation (Qwen3.8 family and derivatives 1.0/0.95/20, Qwen3.6 the same, Tiel-Coder the same, Signal Terse Coder 0.6/0.95/20/repeat 1.05 per its author's card), so `bun run switch` starts llama.cpp with each model's own settings instead of bare defaults; `content/models.md#recommended-sampling-per-model` lists the values and sources.
 
 
 ### Fixed
