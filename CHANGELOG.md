@@ -4,6 +4,8 @@
 
 ### Changed
 
+- The switch context ladder is now only 32,768, 65,536, 131,072 and 262,144 tokens. Every llama preset offers all four sizes (`:ctx256k` variants are new and untested), the former 49,152/57,344 presets and menu entries are gone, and their defaults moved to 65,536. Inkling stops at an untested 65,536 (131K+ still cannot fit), Xenithium gets an explicit `--context` since the runner default left the ladder, and the TTS preset keeps its fixed 4,096-token context. Docs and the AGENTS evaluation rule follow (at least 65,536 allocated).
+
 - Every preset GGUF now has a sampling entry in `scripts/model--switch/sampling.json` with the model card's thinking-mode recommendation (Qwen3.8 family and derivatives 1.0/0.95/20, Qwen3.6 the same, Signal Terse Coder 0.6/0.95/20/repeat 1.05 per its author's card), so `bun run switch` starts llama.cpp with each model's own settings instead of bare defaults; `content/models.md#recommended-sampling-per-model` lists the values and sources.
 
 - Removed Tiel-Coder 35B-A3B MTP as a deprecated model: its presets and sampling entry are gone from the switch scripts and it no longer appears in the model shortlists. The recorded speed-test numbers stay in the results log marked historical.

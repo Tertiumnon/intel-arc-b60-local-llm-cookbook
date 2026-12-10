@@ -224,10 +224,11 @@ OpenAI-compatible `/v1` API. The switch supports it (`--service=xenithium`), but
 this B60**, so it stays out of [results](./results.md) and its presets stay `untested`. Do not switch to it while
 another session is using the GPU: switching stops whichever service holds port 8080.
 
-`bun run switch:coding` offers Xenithium the usual ladder (32k, 49k, 57k, 64k, 128k) and passes the choice to the
-runner as an argument. The runner serves up to its `XEN_MAX_CONTEXT` — 131,072 here, whose plan fits with 1.8 GiB
-spare (table below) — and refuses anything above it. **49,152 is recommended** because it is the only size measured
-to load and serve on this B60; the larger ones are planned, not run.
+`bun run switch:coding` offers Xenithium the standard ladder (32k, 64k, 128k, 256k) and passes the choice
+to the runner as an explicit `--context` argument. The runner serves up to its `XEN_MAX_CONTEXT`, 131,072 here,
+whose plan fits with 1.8 GiB spare (table below), and refuses anything above it. **32,768 is recommended**; the
+runner's own default of 49,152 left the ladder, and 49,152 was the only size ever measured to load and serve on
+this B60, so every selectable size now needs a re-measurement.
 
 ### Install (once, on an idle server)
 

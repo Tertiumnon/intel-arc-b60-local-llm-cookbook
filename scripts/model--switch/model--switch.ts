@@ -305,7 +305,7 @@ async function main() {
     if ((match[1] === "qwen4") !== (match[2] === "UD-Q4_K_XL")) throw new Error("Qwen4 requires --model=qwen4:UD-Q4_K_XL; use a Qwen quant for the other families");
     // The 131K KV cache does not fit beside Inkling's 14.62 GiB of experts on the 24 GB B60, so the
     // engine exits before it is ready (Dec 6, 11:03). Refuse instead of leaving the server without a model.
-    const strataMaxContext: Record<string, number> = { "inkling-2-mini": 57344 };
+    const strataMaxContext: Record<string, number> = { "inkling-2-mini": 65536 };
     if (contextArg) {
       const max = strataMaxContext[match[1]];
       if (max && Number(contextArg) > max) throw new Error(`Strata ${match[1]} cannot run context ${contextArg} on this hardware; the maximum is ${max}. Use: bun run switch --service=strata --model=${selected} --context=${max}`);

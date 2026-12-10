@@ -4,7 +4,7 @@
 
 | Situation | Use |
 |---|---|
-| Hard reasoning, careful answers | `switch --preset=qwen38-27b-unsloth:ctx49k` (UD-Q4_K_M, about 16-19 GB) |
+| Hard reasoning, careful answers | `switch --preset=qwen38-27b-unsloth:ctx64k` (UD-Q4_K_M, about 16-19 GB) |
 | Long documents | `switch --preset=qwen38-27b-iq3m:ctx64k` or `switch --preset=terse` (131K, MTP) |
 | Quick everyday chat | Qwen3.5 9B (smallest, fastest) |
 | Images in the prompt | Gemma 4 26B-A4B or Qwen3.8-27B with a vision projector |

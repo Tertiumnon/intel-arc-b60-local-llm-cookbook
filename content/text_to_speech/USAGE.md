@@ -37,5 +37,5 @@ Speech and language models share the same llama service, so only one is loaded a
 
 ```bash
 bun run switch --service=strata --model=coder:IQ1_M
-bun run switch --preset=qwen38-27b-unsloth:ctx49k
+bun run switch --preset=qwen38-27b-unsloth:ctx64k
 ```

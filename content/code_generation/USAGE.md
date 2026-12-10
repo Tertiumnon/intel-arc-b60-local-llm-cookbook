@@ -25,13 +25,19 @@ bun run switch:coding           # choose engine, model, then context (recommende
 bun run switch:list             # all llama presets and their test status
 ```
 
-The default contexts are 131,072 tokens for both Flash-Next Strata models, Signal and Qwen3.8 UD-Q4_K_M;
-65,536 for Qwen4 (llama and Strata), Qwen3.8 IQ3_M, Q4_K_XL, Dirk, Pi and ThinkingCap; 57,344
-for Qwen3.6 27B; and 49,152 for Swift 1.5. `bun run switch:list` shows which exact llama
-settings were tested. Dirk and ThinkingCap are untested at 64K. IQ2_XS has
-started at 131K and passed two ~27K-input checks. Context includes input and output;
-the VS Code input limit reserves room for output and headroom. Signal was slow on long prompts.
-The menu offers 32,768, 49,152, 57,344, and 65,536 tokens, plus the existing default where different. Strata context variants use separate config and runner files. Inkling tops out at 57,344: its 14.62 GiB of experts leave no room for the 131K KV cache on the 24 GB B60, and the engine exits before it is ready, so the menu does not offer more. Except for previously recorded settings and the 49K service checks, context variants are untested on the B60 and may not fit in VRAM. For coding evaluation, use at least 49K allocated context.
+The context ladder is fixed to four sizes — 32,768, 65,536, 131,072 and 262,144 tokens — and every
+coding service offers them. `bun run switch:list` shows which exact llama settings were tested.
+Default contexts: 131,072 for both Flash-Next Strata models, Signal Terse Coder and Qwen3.8
+UD-Q4_K_M; 65,536 for Qwen3.8 IQ3_M and UD-Q4_K_XL (Unsloth), Qwen3.6 27B, Swift 1.5, Dirk, Pi,
+Arc-tuned, ThinkingCap and Qwen4 on Strata; 32,768 for the Qwen4 35B GGUF and Xenithium. Dirk and
+ThinkingCap are untested at their 64K default. IQ2_XS has started at 131K and passed two ~27K-input
+checks. Context includes input and output; the VS Code input limit reserves room for output and
+headroom. Signal was slow on long prompts. Strata context variants use separate config and runner
+files. Inkling cannot take 131,072 or 262,144: its 14.62 GiB of experts leave no room for the KV
+cache on the 24 GB B60, so its menu stops at 65,536, which is untested (the last tested size was
+the former 57,344). Everything else besides previously recorded settings and the 64K service checks
+is untested on the B60 and may not fit in VRAM — 262,144 has never been run here. For coding
+evaluation, use at least 65,536 allocated tokens.
 
 After a switch the VS Code provider and `data/pi.json` match the served model. Run `bun run pi` to
 update Pi's model and default selection while preserving its thinking level and other settings.
@@ -40,7 +46,7 @@ Reload the VS Code model picker if it still shows the old one.
 ## Add a new coding model
 
 1. Read its Hugging Face card, license and file list; do not guess file names.
-2. Try it: `MODEL_CONTEXT_TOKENS=49152 bun run switch --service=llama --model=OWNER/REPO/FILE.gguf`.
+2. Try it: `MODEL_CONTEXT_TOKENS=65536 bun run switch --service=llama --model=OWNER/REPO/FILE.gguf`.
 3. Run `bun run test:model:speed` and `bun run test:model:quality`.
 4. Add a preset to [presets.json](../../scripts/model--switch/presets.json), mark `"tested": true`
    only for the exact context you ran, and record the decision at the top of [recommendations.md](../recommendations.md).

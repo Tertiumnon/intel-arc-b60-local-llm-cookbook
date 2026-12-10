@@ -218,6 +218,10 @@ actually loads on the Intel SYCL service. This is one tested example:
 |---:|---:|---:|---:|---:|
 | **57,344** | **45,056** | **8,192** | 53,248 | 4,096 |
 
+57,344 is a historical size: the switch ladder is now 32,768 / 65,536 / 131,072 / 262,144, so derive
+client limits from the nearest allocation instead — 65,536 gives 53,248 input plus 8,192 output
+and 4,096 headroom with the same formula.
+
 [VS Code defines](https://code.visualstudio.com/docs/agent-customization/language-models#model-configuration-reference)
 its client context window as input plus output. The input includes agent
 instructions, tools, history, and repository content; thinking consumes the

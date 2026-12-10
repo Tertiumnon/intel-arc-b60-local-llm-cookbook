@@ -57,7 +57,7 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 - Servers are reached only through the SSH alias in `AI_SSH_HOST`. Do not hardcode hosts, keys or
   tokens; the API key in `data/*.json` is a placeholder.
 - Mark anything not run on the real server as untested in the docs.
-- For coding-model evaluations, use the existing `bun run test:model:speed` and `bun run test:model:quality` scripts. Test with at least 49,152 tokens of allocated server context; use 49,152, 57,344, or 65,536 as appropriate, and record the actual input length.
+- For coding-model evaluations, use the existing `bun run test:model:speed` and `bun run test:model:quality` scripts. Test with at least 65,536 tokens of allocated server context; the switch ladder is 32,768, 65,536, 131,072, or 262,144, and 65,536 or 131,072 are appropriate for evaluations. Record the actual input length.
 - Use Conventional Commits. Stay on the checked-out branch; do not push unless asked.
 - Prefer llama.cpp for every model type it supports (text, code, vision, speech); use ComfyUI only where it does not (images, 3D).
 - Update `CHANGELOG.md` (`[Unreleased]`) for user-visible changes.
