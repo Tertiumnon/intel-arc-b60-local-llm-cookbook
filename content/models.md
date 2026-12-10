@@ -234,6 +234,37 @@ these limits. Historical context tests are in
 Use the [Usage guide](./setup.md) to download and select a GGUF
 on the current Intel SYCL service. Model cards publish native context lengths;
 those are not verified B60 server settings.
+
+## Recommended sampling per model
+
+How the values are provided:
+
+- **llama.cpp via the switch:** [scripts/model--switch/sampling.json](../scripts/model--switch/sampling.json)
+  maps each GGUF basename to flags the switch helper writes into `llama-cpp.service`
+  (`--temp`, `--top-p`, `--top-k`, `--min-p`, `--presence-penalty`, `--repeat-penalty`).
+  Clients can still override them per request.
+- **Strata:** its config files carry their own sampling (temperature 1.0, top_p 0.95,
+  top_k 20, repeat_penalty 1.05, repeat_last_n 256), patched in by the switch setup script.
+
+Values below are the **thinking-mode** recommendations from each model card, checked
+December 2026 and not measured on this B60. Non-thinking mode differs per family
+(Qwen3.8/Qwen4: temperature 0.7, top_p 0.8, presence_penalty 1.5).
+
+| Model | temp | top_p | top_k | min_p | presence | repeat | Source |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Qwen3.8-27B family (Unsloth UD-Q4_K_M/XL, IQ3_M imatrix, ThinkingCap, Dirk, Swift 1.5) | 1.0 | 0.95 | 20 | 0.0 | 0.0 | 1.0 | [Qwen3.8-27B card](https://huggingface.co/Qwen/Qwen3.8-27B); ThinkingCap benchmarks with these unchanged; Dirk's author says temperature "should always be 1.0" for Qwen3.8 |
+| Qwen3.8-27B-pi (bytkim) and the Intel Arc Tuned variant | 1.0 | 0.95 | 20 | 0.0 | 0.0 | 1.0 | bytkim's `generation_config.json` sets the same thinking values; the Arc Tuned card publishes none |
+| Qwen3.6-27B | 1.0 | 0.95 | 20 | 0.0 | 0.0 | 1.0 | [GGUF metadata](https://huggingface.co/unsloth/Qwen3.6-27B-MTP-GGUF) and [Unsloth docs](https://unsloth.ai/docs/models/qwen3.6); presence stays off by default |
+| Qwen4-35B-A3B | 1.0 | 0.95 | 20 | 0.0 | 0.0 | 1.0 | [vLLM recipe](https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B) thinking mode |
+| Tiel-Coder-35B-A3B | 1.0 | 0.95 | 20 | 0.0 | 0.0 | 1.0 | [card](https://huggingface.co/peculiar-ragdoll/Tiel-Coder-35B-A3B-GGUF-MTP): default 1.0; its agentic-coding runs used temperature 0.6, untested here |
+| Signal 3.8 27B Terse Coder | 0.6 | 0.95 | 20 | 0.05 | 1.0 | 1.0 | [Signal card](https://huggingface.co/agentionai/Signal-3.8-27B-GGUF): keep min_p and presence_penalty on to avoid repetition in long generations |
+
+Two known gaps, both untested here:
+
+- The Signal card also says recent mainline llama.cpp MTP needs
+  `--no-spec-draft-backend-sampling`; the switch helper does not pass it yet.
+- Strata's `repeat_penalty` 1.05 is a local choice, not a card recommendation.
+
 ### Why other famous families are absent
 
 Quantization does not make every current flagship a single-B60 model. DeepSeek's

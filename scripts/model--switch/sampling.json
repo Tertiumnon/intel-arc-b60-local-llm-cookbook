@@ -1,11 +1,99 @@
 {
-  "_comment": "Per-model llama.cpp sampling defaults, keyed by GGUF basename. Applied as server flags on switch; clients can still override per request. Keys map to llama-server flags: temperature=--temp, top_p=--top-p, top_k=--top-k, min_p=--min-p, presence_penalty=--presence-penalty, repeat_penalty=--repeat-penalty.",
+  "_comment": "Per-model llama.cpp sampling defaults, keyed by GGUF basename. Applied as server flags on switch; clients can still override per request. Keys map to llama-server flags: temperature=--temp, top_p=--top-p, top_k=--top-k, min_p=--min-p, presence_penalty=--presence-penalty, repeat_penalty=--repeat-penalty. Values are the thinking-mode recommendations from each model card (checked December 2026); see content/models.md#recommended-sampling-per-model.",
   "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf": {
     "temperature": 1.0,
     "top_p": 0.95,
     "top_k": 20,
     "min_p": 0.0,
     "presence_penalty": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "Qwen3.6-27B-IQ4_XS.gguf": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "Qwen3.8-27B-IQ3_M.gguf": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "Qwen3.8-27B-UD-Q4_K_M.gguf": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "Qwen3.8-27B-UD-Q4_K_XL.gguf": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "Swift-1.5-Qwen3.8-27B-Q4_K_M.gguf": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "Dirk-Qwen3.8-27B-UD-Q4_K_XL.gguf": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "Qwen3.8-27B-pi-Q4_K_M.gguf": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "Qwen3.8-27B-pi-Intel-Arc-Tuned-MTP-Q4_K.gguf": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "ThinkingCap-Qwen3.8-27B-IQ4_XS.gguf": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.05,
+    "presence_penalty": 1.0,
     "repeat_penalty": 1.0
   }
 }
