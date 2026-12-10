@@ -16,7 +16,7 @@ export XEN_MODEL=/models/xenithium/qwen38-27b-w4a16
 export XEN_SERVED_NAME=qwen38-27b-w4a16
 export XEN_TP=1
 export XEN_SLOTS=1
-export XEN_CONTEXT=49152
+export XEN_CONTEXT=65536
 export XEN_MAX_CONTEXT=131072
 if [[ $# -ge 1 ]]; then export XEN_CONTEXT="$1"; fi
 exec /models/Xenithium/scripts/start-server.sh "$@""
@@ -65,7 +65,14 @@ class XenithiumSwitchTest(ServerPathsTest):
     def test_switch_points_the_unit_at_the_installed_runner(self):
         unit = self.install_runner()
         self.run_select(["qwen38-27b-w4a16"])
-        self.assertIn(f"ExecStart={self.root / 'models/Xenithium/run-qwen38-27b-w4a16.sh'} 49152", unit.read_text())
+        self.assertIn(f"ExecStart={self.root / 'models/Xenithium/run-qwen38-27b-w4a16.sh'} 65536", unit.read_text())
+
+    def test_a_runner_default_off_the_ladder_is_refused_with_guidance(self):
+        self.install_runner(text=RUNNER.replace("export XEN_CONTEXT=65536\n", "export XEN_CONTEXT=49152\n"))
+        with self.assertRaises(ValueError) as raised:
+            self.run_select(["qwen38-27b-w4a16"])
+        self.assertIn("context must be one of 32768, 65536, 131072, 262144", str(raised.exception))
+        self.assertIn("runner default is 49152", str(raised.exception))
 
     def test_another_listed_context_reaches_the_unit_as_a_runner_argument(self):
         unit = self.install_runner()
@@ -79,11 +86,17 @@ class XenithiumSwitchTest(ServerPathsTest):
             self.run_select(["qwen38-27b-w4a16", "262144"])
         self.assertIn("serves up to 131072 tokens", str(raised.exception))
 
+    def test_an_off_ladder_context_is_refused(self):
+        self.install_runner()
+        with self.assertRaises(ValueError) as raised:
+            self.run_select(["qwen38-27b-w4a16", "49152"])
+        self.assertIn("context must be one of 32768, 65536, 131072, 262144", str(raised.exception))
+
     def test_a_runner_without_a_ceiling_serves_only_its_own_context(self):
         self.install_runner(text=RUNNER.replace("export XEN_MAX_CONTEXT=131072\n", ""))
         with self.assertRaises(ValueError) as raised:
-            self.run_select(["qwen38-27b-w4a16", "65536"])
-        self.assertIn("serves up to 49152 tokens", str(raised.exception))
+            self.run_select(["qwen38-27b-w4a16", "131072"])
+        self.assertIn("serves up to 65536 tokens", str(raised.exception))
 
     def test_a_missing_runner_names_the_file_to_install(self):
         self.install_runner()
@@ -114,9 +127,10 @@ class ReadinessTest(unittest.TestCase):
 
 class StrataTagTest(unittest.TestCase):
     def test_strata_accepts_installed_and_context_variant_tags(self):
-        for tag in ("coder-iq1_m-ctx57344", "inkling-2-mini-sq-20", "qwen4-ud-q4_k_xl", "qwen4-ud-q4_k_xl-ctx49152"):
+        for tag in ("coder-iq1_m-ctx32768", "inkling-2-mini-sq-20", "qwen4-ud-q4_k_xl", "qwen4-ud-q4_k_xl-ctx131072", "coder-iq1_m-ctx262144"):
             self.assertIsNotNone(switch.TAG.fullmatch(tag))
         self.assertIsNone(switch.TAG.fullmatch("coder-iq1_m-ctx12345"))
+        self.assertIsNone(switch.TAG.fullmatch("coder-iq1_m-ctx49152"))
 
 
 if __name__ == "__main__":

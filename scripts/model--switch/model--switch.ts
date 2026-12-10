@@ -262,7 +262,9 @@ async function main() {
     }
     const model = modelSpec("HF_MODEL_REPO", "HF_MODEL_FILE");
     context = Number(required("MODEL_CONTEXT_TOKENS"));
-    if (!Number.isInteger(context) || context < 512 || context > 262144) throw new Error("MODEL_CONTEXT_TOKENS must be 512–262144");
+    if (!(contextSizes as readonly number[]).includes(context)) {
+      throw new Error(`MODEL_CONTEXT_TOKENS must be one of ${contextSizes.join(", ")}`);
+    }
     const mtp = Bun.env.MODEL_MTP || "0";
     if (mtp !== "0" && mtp !== "1") throw new Error("MODEL_MTP must be 0 or 1");
     // Keep .env in step with the served settings, so a later plain switch uses the same values.

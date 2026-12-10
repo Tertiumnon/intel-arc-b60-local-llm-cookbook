@@ -16,8 +16,10 @@ UNIT = Path("/etc/systemd/system/llama-cpp.service")
 MODELS = Path("/models/gguf")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.gguf\Z")
 SERVICES = {"llama": "llama-cpp.service", "arc-lab": "arc-llm-lab.service", "strata": "strata.service", "xenithium": "xenithium.service", "openvino": "openvino-model-server.service", "comfyui": "comfyui.service", "comfyui3d": "comfyui-3d.service"}
+CONTEXTS = (32768, 65536, 131072, 262144)
+CONTEXT_ERROR = f"context must be one of {', '.join(str(size) for size in CONTEXTS)}"
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\Z")
-TAG = re.compile(r"(?:(?:swift-|coder-)?(?:q2_0|iq2_xs|iq3_xxs|iq3_s|iq1_m)|inkling-2-mini-sq-20|qwen4-ud-q4_k_xl)(?:-ctx(?:32768|49152|57344|65536|131072))?\Z")
+TAG = re.compile(r"(?:(?:swift-|coder-)?(?:q2_0|iq2_xs|iq3_xxs|iq3_s|iq1_m)|inkling-2-mini-sq-20|qwen4-ud-q4_k_xl)(?:-ctx(?:32768|65536|131072|262144))?\Z")
 XEN_TAG = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 
 
@@ -107,8 +109,10 @@ def main(args: list[str]) -> None:
     if not NAME.fullmatch(model) or (projector_arg != "-" and not NAME.fullmatch(projector_arg)):
         raise ValueError("model and projector must be GGUF basenames")
     context = int(context_arg)
-    if not 512 <= context <= 262144 or mtp_arg not in ("0", "1"):
-        raise ValueError("invalid context or MTP setting")
+    if context not in CONTEXTS:
+        raise ValueError(f"{CONTEXT_ERROR} (asked for {context})")
+    if mtp_arg not in ("0", "1"):
+        raise ValueError("MTP must be 0 or 1")
     projector = None if projector_arg == "-" else projector_arg
     sampling = parse_sampling(sampling_arg)
     for name in (model, projector):
@@ -234,8 +238,10 @@ def select(kind: str, args: list[str]) -> None:
         parse_sampling(sampling_arg)
         if not NAME.fullmatch(model) or (projector_arg != "-" and not NAME.fullmatch(projector_arg)):
             raise ValueError("invalid GGUF basename")
-        if not 512 <= int(context_arg) <= 262144 or mtp_arg not in ("0", "1"):
-            raise ValueError("invalid context or MTP setting")
+        if int(context_arg) not in CONTEXTS:
+            raise ValueError(f"{CONTEXT_ERROR} (asked for {context_arg})")
+        if mtp_arg not in ("0", "1"):
+            raise ValueError("MTP must be 0 or 1")
         for name in (model, None if projector_arg == "-" else projector_arg):
             if name and not (MODELS / name).is_file():
                 raise FileNotFoundError(MODELS / name)
@@ -268,17 +274,19 @@ def select(kind: str, args: list[str]) -> None:
         if len(args) == 2 and not args[1].isdigit():
             raise ValueError("xenithium context must be a number of tokens")
         context = int(args[1]) if len(args) == 2 else default
+        if context not in CONTEXTS:
+            raise ValueError(f"{CONTEXT_ERROR}; the {args[0]} runner default is {default}, so pass --context= explicitly (asked for {context})")
         # The runner declares the largest allocation it will serve; without XEN_MAX_CONTEXT it serves one size.
         ceiling = re.search(r"\bXEN_MAX_CONTEXT=(\d+)", runner.read_text())
         maximum = int(ceiling.group(1)) if ceiling else default
-        if not 512 <= context <= maximum:
+        if context > maximum:
             raise ValueError(f"the {args[0]} runner serves up to {maximum} tokens of context (XEN_MAX_CONTEXT); asked for {context}")
         updated, count = re.subn(r"(?m)^ExecStart=/models/Xenithium/run-[a-z0-9._-]+\.sh( \d+)?$", lambda match: f"ExecStart={runner} {context}", before)
         if count != 1:
             raise ValueError("xenithium.service has no runner ExecStart")
     elif kind == "arc-lab":
-        if len(args) > 1 or (args and args[0] not in ("32768", "49152", "57344", "65536", "131072")):
-            raise ValueError("arc-lab context must be 32768, 49152, 57344, 65536, or 131072")
+        if len(args) > 1 or (args and args[0] not in tuple(str(size) for size in CONTEXTS)):
+            raise ValueError(CONTEXT_ERROR)
         for name in ("unsloth__Qwen3.8-27B-UD-Q4_K_M.gguf", "incoai__Qwen3.8-27B-DFlash2-Q4_K_M.gguf"):
             if not (MODELS / name).is_file():
                 raise FileNotFoundError(MODELS / name)
