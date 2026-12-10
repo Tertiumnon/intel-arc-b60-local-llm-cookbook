@@ -18,7 +18,7 @@ drive the server over SSH and call its API on port `8080`.
   sudoers fragments under `etc/sudoers.d/`. Any new service must be added to the helper's `SERVICES` map,
   with its unit and sudo rule mirrored here too. Sync the host with `bun run install:server` (drift report;
   add `-- --apply` to install; nothing is restarted). See `server/README.md` for what is deliberately absent.
-- `data/`, `images/`, `test-results/`, `.env` — generated or private, git-ignored. Never commit them.
+- `dist/`, `images/`, `test-results/`, `.env` — generated or private, git-ignored. Never commit them.
 
 ## Server model
 
@@ -58,7 +58,7 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
   older generic stacks. Check a model's Hugging Face repo and license before adding it; do not
   invent file names — list the repo tree first.
 - Servers are reached only through the SSH alias in `AI_SSH_HOST`. Do not hardcode hosts, keys or
-  tokens; the API key in `data/*.json` is a placeholder.
+  tokens; the API key in `dist/*.json` is a placeholder.
 - Mark anything not run on the real server as untested in the docs.
 - For coding-model evaluations, use the existing `bun run test:model:speed` and `bun run test:model:quality` scripts. Test with at least 65,536 tokens of allocated server context; the switch ladder is 32,768, 65,536, 131,072, or 262,144, and 65,536 or 131,072 are appropriate for evaluations. Record the actual input length.
 - Use Conventional Commits. Stay on the checked-out branch; do not push unless asked.

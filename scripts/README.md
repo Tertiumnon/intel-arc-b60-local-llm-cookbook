@@ -73,7 +73,7 @@ GPU; install and set up Xenithium by hand first, see
 A preset sets only context, MTP, and the model. KV cache type and sampling stay
 as the server's unit file has them. For a new model, add an entry to `presets.json`.
 
-Each switch also writes `data/vscode.json` (the VS Code provider) and `data/pi.json`
+Each switch also writes `dist/vscode.json` (the VS Code provider) and `dist/pi.json`
 (for the Pi coding agent). Both have a placeholder key.
 
 ## pi

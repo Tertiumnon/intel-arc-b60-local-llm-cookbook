@@ -3,9 +3,7 @@ node_modules/
 __pycache__/
 local-notes.md
 test-results/
-data/vscode.json
-data/pi.json
-data/image-style.json
+dist/
 images/
 audio/
 plans/

@@ -39,7 +39,7 @@ the former 57,344). Everything else besides previously recorded settings and the
 is untested on the B60 and may not fit in VRAM — 262,144 has never been run here. For coding
 evaluation, use at least 65,536 allocated tokens.
 
-After a switch the VS Code provider and `data/pi.json` match the served model. Run `bun run pi` to
+After a switch the VS Code provider and `dist/pi.json` match the served model. Run `bun run pi` to
 update Pi's model and default selection while preserving its thinking level and other settings.
 Reload the VS Code model picker if it still shows the old one.
 

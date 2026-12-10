@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Renamed the generated-output folder `data/` to `dist/` and gitignored the whole directory: switches write `dist/vscode.json` and `dist/pi.json`, and the image-style selection lives in `dist/image-style.json`.
+
 - The switch context ladder is now only 32,768, 65,536, 131,072 and 262,144 tokens. Every llama preset offers all four sizes (`:ctx256k` variants are new and untested), the former 49,152/57,344 presets and menu entries are gone, and their defaults moved to 65,536. Inkling stops at an untested 65,536 (131K+ still cannot fit), Xenithium gets an explicit `--context` since the runner default left the ladder, and the TTS preset keeps its fixed 4,096-token context. Docs and the AGENTS evaluation rule follow (at least 65,536 allocated).
 
 - The server helper `llama-model-switch` now refuses any context outside the ladder for llama.cpp,

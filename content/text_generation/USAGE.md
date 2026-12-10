@@ -22,7 +22,7 @@ bun run switch --service=strata --model=coder:IQ1_M                        # cod
 ```
 
 Each switch stops the other services, downloads a missing file to `/models/gguf`, checks health,
-and updates `.env`, the VS Code provider and `data/pi.json`.
+and updates `.env`, the VS Code provider and `dist/pi.json`.
 
 ## Add a model that has no preset
 
