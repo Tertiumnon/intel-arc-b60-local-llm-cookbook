@@ -33,6 +33,14 @@
       }
     ]
   },
+  "pixal3d-multiview": {
+    "note": "Pixal3D multi-view weights: MV BF16 and INT8 diffusion models plus the merged DINOv3/NAF image encoder for ComfyUI's native Multi Views to 3D workflow (needs ComfyUI >= v0.35).",
+    "files": [
+      { "repo": "Comfy-Org/Pixal3D", "file": "diffusion_models/pixal3d_multiview_bf16.safetensors", "dir": "diffusion_models/pixal3d_multiview_bf16.safetensors" },
+      { "repo": "Comfy-Org/Pixal3D", "file": "diffusion_models/pixal3d_multiview_int8_convrot.safetensors", "dir": "diffusion_models/pixal3d_multiview_int8_convrot.safetensors" },
+      { "repo": "Comfy-Org/Pixal3D", "file": "clip_vision/dino_v3_L_naf_fp32.safetensors", "dir": "clip_vision/dino_v3_L_naf_fp32.safetensors" }
+    ]
+  },
   "trellis-2": {
     "note": "TRELLIS.2 image-to-textured-3D (MIT): BF16 and INT8 diffusion models, image encoder, shape and texture VAEs. Requires a compatible ComfyUI runtime.",
     "files": [
