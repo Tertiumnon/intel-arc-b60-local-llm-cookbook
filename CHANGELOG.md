@@ -109,6 +109,11 @@
   - the runner passed every element of a command through `path.join(root, "scripts", …)`, so `tune:reset` reached
     `engine--tune.ts` as an absolute path and the suite stopped at the first entry. Only the script name is resolved now
     (`commandLine`, with a test that arguments survive untouched).
+  - Picking the recommended **128K** rung in `bun run switch:coding` served Strata at its base config's context
+    (Qwen4 UD-Q4_K_XL came up at 65,536). The shortcut "the recommended size needs no argument" is only true for llama.cpp
+    presets, whose base name *is* the 128K rung; Strata picks a config file from `--context`, so it now always gets an
+    explicit `--context=<size>`. The switch also prints which installed variant it used (`... as qwen4-ud-q4_k_xl-ctx131072`)
+    so a silent fallback to the base config is visible. A test asserts every Strata model passes its context at every rung.
   - `tune:set` only accepted its token as a separate argument, so the runner's `set=sparsefa=1` was read as a knob name
     and every tuned entry failed. Argument parsing moved to `engine--tune.args.ts`, which accepts `knob=value`,
     `set knob=value` and `set=knob=value` alike, with tests for all three.

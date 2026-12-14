@@ -111,12 +111,20 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
 export const codingModels = (presets: Record<string, Preset | string>): CodingModel[] =>
   codingEngines(presets).flatMap((engine) => engine.models);
 
+/** Does this model's argument list already say which context to serve? llama.cpp presets do (`--preset=` names a rung),
+ * Strata does not - it picks an installed config file from `--context`, and without one it takes the base config whose
+ * `--max-context` may be smaller than the recommended rung. Dropping the flag for the recommended size on 2026-12-14
+ * therefore served Qwen4 at 65,536 while the menu said 131,072. */
+const encodesContext = (args: readonly string[]): boolean => args.some((arg) => arg.startsWith("--preset=") || arg.startsWith("--context="));
+
 export const codingArgs = (model: CodingModel, context: number): string[] => {
   if (!model.contexts.includes(context)) throw new Error("Choose a listed context size");
+  const withContext = (arg: string): string[] => [...model.args.filter((item) => item !== arg && !item.startsWith("--context=")), arg];
+  if (!encodesContext(model.args)) return withContext(`--context=${context}`);
   if (context === model.recommended) return model.args;
   const suffix: Record<number, string> = { 32768: "32k", 65536: "64k", 131072: "128k", 262144: "256k" };
   if (model.args[0].startsWith("--preset=")) return [`${model.args[0]}:ctx${suffix[context]}`];
-  return [...model.args.filter((arg) => !arg.startsWith("--context=")), `--context=${context}`];
+  return withContext(`--context=${context}`);
 };
 
 const contextLabels = (model: CodingModel, hardware: string): string[] =>

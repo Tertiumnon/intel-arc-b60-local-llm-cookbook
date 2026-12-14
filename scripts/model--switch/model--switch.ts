@@ -376,7 +376,9 @@ fi
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("Strata helper did not report model ID and context");
-    description = selected;
+    // Name the variant that actually came up: without --context the base config is used, and its --max-context can be
+    // smaller than the menu's recommended rung (Qwen4's base config is 65,536 while a ctx131072 variant exists).
+    description = `${selected}${details ? ` ${details}` : ""} as ${contextArg ? `${tag}-ctx${contextArg}` : tag}`;
   } else {
     const selected = modelArg ?? "OpenVINO/Qwen3-Coder-30B-A3B-Instruct-int4-ov";
     if (!selected.startsWith("OpenVINO/") || !safeRepo.test(selected)) throw new Error("openvino --model must be an OpenVINO/REPO Hugging Face model");

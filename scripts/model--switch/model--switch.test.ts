@@ -3,6 +3,18 @@ import { expect, test } from "bun:test";
 import { codingArgs, codingEngines } from "./model--switch.coding";
 import { describeHardware } from "./model--switch.hardware";
 
+test("every Strata model carries its context explicitly at every rung", async () => {
+  // 2026-12-14: the menu's recommended rung was served at the base config's --max-context (Qwen4 at 65,536) because
+  // Strata takes its size from --context and nothing said what to pass. No engine may rely on that default here.
+  const presets = await Bun.file("scripts/model--switch/presets.json").json() as Parameters<typeof codingEngines>[0];
+  for (const model of codingEngines(presets)[1]?.models ?? []) {
+    for (const context of model.contexts) {
+      const args = codingArgs(model, context);
+      expect(args.filter((arg) => arg.startsWith("--context="))).toEqual([`--context=${context}`]);
+    }
+  }
+});
+
 test("coding engines group models by engine with recommended and max contexts", async () => {
   const presets = await Bun.file("scripts/model--switch/presets.json").json() as Parameters<typeof codingEngines>[0];
   const engines = codingEngines(presets);
@@ -69,7 +81,7 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(coder.max).toBe(131072);
   expect(coder.contexts).toEqual([32768, 65536, 131072]);
   expect(codingArgs(coder, 65536)).toEqual(["--service=strata", "--model=coder:IQ1_M", "--context=65536"]);
-  expect(codingArgs(coder, 131072)).toEqual(["--service=strata", "--model=coder:IQ1_M"]);
+  expect(codingArgs(coder, 131072)).toEqual(["--service=strata", "--model=coder:IQ1_M", "--context=131072"]);
   // No installed config exists for these, so the menu must not offer them.
   expect(() => codingArgs(coder, 262144)).toThrow();
   const xenithium = engines[2].models;
@@ -83,7 +95,7 @@ test("coding engines group models by engine with recommended and max contexts", 
   const qwen4Strata = strata.find((model) => model.args.includes("--model=qwen4:UD-Q4_K_XL"));
   if (!qwen4Strata) throw new Error("Missing Qwen4 Strata model");
   expect(qwen4Strata.recommended).toBe(131072);
-  expect(codingArgs(qwen4Strata, 131072)).toEqual(["--service=strata", "--model=qwen4:UD-Q4_K_XL"]);
+  expect(codingArgs(qwen4Strata, 131072)).toEqual(["--service=strata", "--model=qwen4:UD-Q4_K_XL", "--context=131072"]);
   expect(codingArgs(qwen4Strata, 65536)).toEqual(["--service=strata", "--model=qwen4:UD-Q4_K_XL", "--context=65536"]);
   expect(() => codingArgs(qwen4Strata, 32768)).toThrow();
   expect(() => codingArgs(qwen4Strata, 262144)).toThrow();
@@ -92,7 +104,7 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(inkling.recommended).toBe(65536);
   expect(inkling.max).toBe(65536);
   expect(inkling.contexts).toEqual([65536]);
-  expect(codingArgs(inkling, 65536)).toEqual(["--service=strata", "--model=inkling-2-mini:SQ-20"]);
+  expect(codingArgs(inkling, 65536)).toEqual(["--service=strata", "--model=inkling-2-mini:SQ-20", "--context=65536"]);
   expect(() => codingArgs(inkling, 32768)).toThrow();
   expect(() => codingArgs(inkling, 131072)).toThrow();
 });

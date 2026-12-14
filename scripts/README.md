@@ -7,7 +7,7 @@ the root `.env` (copy `.env.example`).
 |---|---|
 | `switch:list` | List llama presets |
 | `switch:coding` | Choose a coding model, approach, and context |
-| `switch --service=strata --model=coder:IQ1_M` | Switch to Strata |
+| `switch --service=strata --model=coder:IQ1_M` | Switch to Strata; add `--context=131072` unless the installed base config already has that `--max-context` |
 | `switch --service=strata --model=inkling-2-mini:SQ-20` | Switch to installed Inkling SQ-20 on Strata (65K is the only installed context) |
 | `switch --service=xenithium --model=RUNNER_TAG` | Switch to an installed Xenithium runner (experimental, unmeasured) |
 | `test:model:speed` | Speed test on the served model |
