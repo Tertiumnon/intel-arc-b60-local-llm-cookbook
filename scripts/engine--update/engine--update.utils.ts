@@ -76,6 +76,27 @@ export const checkoutTag = async (host: string, dir: string, tag: string): Promi
   requireSuccess(host, await runOnServer(host, script));
 };
 
+/**
+ * Move a clone onto a branch without detaching HEAD. Strata's own `setup.sh --update` refuses a detached HEAD and tells
+ * the user to `git checkout main`, so updating by tag leaves the checkout half-refreshed - which is what happened on
+ * 2026-12-14: the source moved to v0.2.31 while the venv and installed configs stayed on 0.2.28.
+ */
+export const checkoutBranch = async (host: string, dir: string, branch: string): Promise<string> => {
+  const script = [
+    "set -euo pipefail",
+    `cd ${dir}`,
+    "git fetch origin",
+    `git rev-parse -q --verify "refs/heads/${branch}" > /dev/null || { echo "No local branch ${branch} in ${dir}; list them with: git -C ${dir} branch -a" >&2; exit 3; }`,
+    `git checkout "${branch}"`,
+    `git merge --ff-only "origin/${branch}"`,
+    "git describe --tags",
+  ].join("\n");
+  const out = requireSuccess(host, await runOnServer(host, script)).trim();
+  const last = out.split("\n").pop() ?? "";
+  if (!/^v?\d/.test(last)) throw new Error(`Could not read a tag for ${dir} after moving to ${branch}; check it by hand: ssh <host> git -C ${dir} describe --tags`);
+  return last;
+};
+
 // A component whose installed version the feed cannot tell us about is left alone: printing
 // "UPDATE" for it would be a guess.
 export const isStale = (installed: string, newest: string): boolean =>

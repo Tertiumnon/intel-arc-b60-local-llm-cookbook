@@ -21,7 +21,7 @@ import path from "node:path";
 // while the repository's server/ mirror has drifted from the host - an old helper does not know the current knobs.
 
 import { knobs } from "../engine--tune/engine--tune.knobs";
-import { knobCommands, parseMatrix, presetService, qualityCommand, renderPlan, renderTable, speedCommand, summariseRuns } from "./benchmark--suite.plan";
+import { commandLine, knobCommands, parseMatrix, presetService, qualityCommand, renderPlan, renderTable, speedCommand, summariseRuns } from "./benchmark--suite.plan";
 import type { Entry, StepResult, SuiteRun, UpdatePhase } from "./benchmark--suite.types";
 
 const root = path.resolve(import.meta.dir, "../..");
@@ -50,10 +50,10 @@ const parseOptions = (argv: readonly string[]): Options => {
   return options;
 };
 
-type Command = readonly [script: string, ...args: string[]];
+import type { Command } from "./benchmark--suite.plan";
 
 const run = async (command: Command, env: Record<string, string> = {}): Promise<{ code: number; output: string }> => {
-  const proc = spawn("bun", command.map((part) => path.join(root, "scripts", part)), { cwd: root, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  const proc = spawn("bun", [...commandLine(root, command)], { cwd: root, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   const chunks: Buffer[] = [];
   proc.stdout?.on("data", (chunk: Buffer) => chunks.push(chunk));
   proc.stderr?.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -207,7 +207,7 @@ const main = async (): Promise<void> => {
       if (service !== "llama") process.stdout.write(`
 == ${entry.name}: ${service} ignores the SYCL switches, so the unit is left alone
 `);
-      for (const command of commands) await show(`${entry.name}: SYCL switches`, [command.script, ...command.args]);
+      for (const command of commands) await show(`${entry.name}: SYCL switches`, command);
       await show(`${entry.name}: switch model`, ["model--switch/model--switch.ts", `--preset=${entry.preset}`]);
       Object.assign(step, await measure(entry));
       step.status = "done";

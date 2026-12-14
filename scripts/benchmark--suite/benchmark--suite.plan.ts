@@ -56,12 +56,17 @@ export const presetService = (file: string, name: string): string => {
 };
 
 /** The switches to put on the unit for one entry: clear everything first, then set what the entry asks for. */
-export const knobCommands = (entry: Entry): readonly { script: string; args: readonly string[] }[] => [
-  { script: "engine--tune/engine--tune.ts", args: ["reset"] },
+export type Command = readonly [script: string, ...args: string[]];
+
+/** Only the first element is a repository path; everything after it is an argument and must survive untouched. */
+export const commandLine = (root: string, command: Command): readonly string[] => [path.join(root, "scripts", command[0]), ...command.slice(1)];
+
+export const knobCommands = (entry: Entry): readonly Command[] => [
+  ["engine--tune/engine--tune.ts", "reset"],
   ...(entry.knobs ?? []).map((name) => {
     const knob = tunableKnobs.find((item) => item.knob === name);
     if (!knob) throw new Error(`Unknown SYCL knob ${name} - the knobs are ${tunableKnobs.map((item) => item.knob).join(", ")}`);
-    return { script: "engine--tune/engine--tune.ts", args: [`set=${knob.knob}=${knob.value}`] };
+    return ["engine--tune/engine--tune.ts", `set=${knob.knob}=${knob.value}`] as const;
   }),
 ];
 

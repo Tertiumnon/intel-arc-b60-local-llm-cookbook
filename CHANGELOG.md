@@ -105,6 +105,15 @@
 
 ### Fixed
 
+- **Fixed after the first real suite run (2026-12-14)**, both found by running `bun run suite` on the server:
+  - the runner passed every element of a command through `path.join(root, "scripts", …)`, so `tune:reset` reached
+    `engine--tune.ts` as an absolute path and the suite stopped at the first entry. Only the script name is resolved now
+    (`commandLine`, with a test that arguments survive untouched).
+  - `update:strata` checked out a **tag**, and Strata's own `setup.sh --update` refuses a detached HEAD ("This folder is
+    on a fixed release, not a branch"), leaving the source at v0.2.31 with the venv, installed configs and engines still
+    on 0.2.28. It now fast-forwards `main` to origin (`checkoutBranch`) and reports the tag it lands on; a checkout left
+    half-updated is finished with `bun run update:strata` again or undone with `bun run rollback:strata`.
+
 
 - `bun run switch:coding` now asks in three steps: first the engine (llama.cpp, Strata, arc-lab), then the model for that engine, then the context size. The context menu marks the recommended size and the maximum size, and the hardware line is detected on the server over SSH (GPU model and VRAM from `lspci`, system RAM from `/proc/meminfo`) instead of hardcoding the B60, so the menu also works on machines with more RAM or several Intel GPUs. The reported GPU memory is the BAR size from `lspci` (32 GB on the B60, whose VRAM is 24 GB).
 

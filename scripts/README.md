@@ -107,8 +107,10 @@ llama.cpp   image       built 2026-12-05; newest upstream v1.1.1 (2026-12-04)
 Xenithium   source      b088533 2026-12-08; origin/master is 58d83c2; newest release v0.2.0 (2026-12-14)   UPDATE
 ```
 
-**Strata.** `/models/Strata` is a Git clone, so `update:strata` fetches tags, checks out the release
-the feed offers and runs `./setup.sh --update`. Before that it copies the current tag, the installed
+**Strata.** `/models/Strata` is a Git clone, so `update:strata` fast-forwards its `main` branch to origin and runs
+`./setup.sh --update`. It follows the branch rather than pinning a tag because upstream's updater refuses a detached
+HEAD - checking out a tag on 2026-12-14 moved the source to v0.2.31 while the venv stayed on 0.2.28, which is what
+`checkoutBranch` fixes. Before that it copies the current tag, the installed
 engine list and every `strata-*.json` / `run-*.sh` into
 `/models/Strata/.cookbook-rollback/<timestamp>/`; `rollback:strata` restores exactly that and then
 runs `strata components rollback` to switch the engine back. Neither command restarts a service: with

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import path from "node:path";
 
 import { knobs } from "../engine--tune/engine--tune.knobs";
-import { knobCommands, parseMatrix, presetService, qualityCommand, renderPlan, renderTable, speedCommand, summariseRuns } from "./benchmark--suite.plan";
+import { commandLine, knobCommands, parseMatrix, presetService, qualityCommand, renderPlan, renderTable, speedCommand, summariseRuns } from "./benchmark--suite.plan";
 import type { Entry, StepResult } from "./benchmark--suite.types";
 
 const presetsFile = path.join(import.meta.dir, "..", "model--switch", "presets.json");
@@ -36,9 +36,9 @@ test("duplicate names are refused because they become result rows", () => {
 
 test("one entry produces a reset and then only the switches it names", () => {
   const bare = knobCommands({ name: "a", preset: "terse", context: 131072, knobs: [], measure: ["speed"] });
-  expect(bare.map((command) => command.args)).toEqual([["reset"]]);
+  expect(bare).toEqual([["engine--tune/engine--tune.ts", "reset"]]);
   const tuned = knobCommands({ name: "b", preset: "terse", context: 131072, knobs: ["sparsefa", "mmid-schedule"], measure: ["speed"] });
-  expect(tuned.map((command) => command.args)).toEqual([
+  expect(tuned.map((command) => command.slice(1))).toEqual([
     ["reset"],
     ["set=sparsefa=1"],
     ["set=mmid-schedule=3"],
@@ -103,6 +103,13 @@ test("the saved table shows the switches and survives a pipe in a name", () => {
   expect(table).toContain("failed \\| step");
   const planned: Entry = { name: "one", preset: "terse", context: 131072, knobs: ["sparsefa"], measure: ["speed"] };
   expect(renderPlan([planned])).toContain("qwen4" .replace("qwen4", "sparsefa"));
+});
+
+test("only the script path is resolved; arguments reach the child untouched", () => {
+  // The 2026-12-14 run passed every element through path.join, so `reset` arrived as scripts/reset.
+  const line = commandLine("/srv/repo", ["engine--tune/engine--tune.ts", "set=xmx-gather-types=0"]);
+  expect(line).toEqual([path.join("/srv/repo", "scripts", "engine--tune/engine--tune.ts"), "set=xmx-gather-types=0"]);
+  expect(commandLine("/srv/repo", ["model--quality/model--quality.ts", "--group=complex", "--limit=3"]).slice(1)).toEqual(["--group=complex", "--limit=3"]);
 });
 
 test("presetService names the engine and refuses an unknown preset", () => {

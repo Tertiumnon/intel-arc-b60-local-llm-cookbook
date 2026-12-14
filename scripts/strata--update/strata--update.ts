@@ -1,15 +1,16 @@
 #!/usr/bin/env bun
 import { ROLLBACK_DIR, STRATA_CLI, STRATA_DIR, STRATA_MODEL_RUNNING_EXIT } from "../engine--update/engine--update.constants";
-import { checkoutTag, cli, isNewerVersion, requireSuccess, runOnServer, sshHostOrThrow } from "../engine--update/engine--update.utils";
+import { checkoutBranch, cli, isNewerVersion, requireSuccess, runOnServer, sshHostOrThrow } from "../engine--update/engine--update.utils";
 import type { StrataUpdateCheck } from "../engine--update/engine--update.types";
 
 // Usage:
 //   bun run update:strata                     move to the newest Strata; keeps a running service alone
 //   bun run update:strata -- --stop-model     also stop the model, swap the engine, start it again
 //
-// The checkout at /models/Strata is a Git clone, so "updating" means fetching tags and checking
-// out the release tag the update feed offers, then letting ./setup.sh --update refresh the venv
-// and installed configs. Everything that could be disturbed is copied into
+// The checkout at /models/Strata is a Git clone, so "updating" means fast-forwarding its `main`
+// branch to origin and letting ./setup.sh --update refresh the venv and installed configs. Upstream's
+// updater refuses a detached HEAD ("This folder is on a fixed release, not a branch"), which is why
+// this follows the branch instead of pinning a tag; `git describe --tags` reports where it landed. Everything that could be disturbed is copied into
 // /models/Strata/.cookbook-rollback/<timestamp>/ first, which is what `bun run rollback:strata`
 // restores. The service unit and the llama.cpp helper are never touched here.
 
@@ -77,7 +78,11 @@ await cli(async () => {
   console.log(`Strata ${current} -> ${version} (${summaryOf(check)})`);
   await assertCleanCheckout();
   console.log(`Rollback state saved in ${await backupState(currentTag)}`);
-  await checkoutTag(host, STRATA_DIR, `v${version}`);
+  const landed = await checkoutBranch(host, STRATA_DIR, "main");
+  console.log(`Checkout is now on main at ${landed}`);
+  if (!isNewerVersion(version, landed.replace(/^v/, "")) && landed !== `v${version}`) {
+    console.log(`Note: main sits at ${landed} while the feed offered ${version}; setup.sh below decides what actually gets installed.`);
+  }
   await refreshInstall();
   await swapEngine();
   console.log(`\nVerify with: bun run versions. Undo with: bun run rollback:strata.`);
