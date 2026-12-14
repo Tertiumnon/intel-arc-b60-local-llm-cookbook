@@ -27,6 +27,58 @@ No completed automated comparison has been published yet. Run
 `bun run test:quality:ctx64k:complex:all-models` to update this section.
 <!-- quality-comparison:end -->
 
+## Qwen4 vs Terse Coder at 131K: December 14, 2026
+
+One evening, one B60, nine configurations from a single `bun run suite` run
+(`test-results/suite/2026-12-14T19-52-58-330Z/results.md`, with its plan and raw run lines beside it). This is the
+first measurement of Qwen4-35B-A3B on this host and the first head-to-head of the two language models the server still
+holds. Every row ran at **131,072 allocated context**, q8_0 KV cache, one slot, batch 512 / ubatch 128, reasoning off,
+temperature 0.7 and a 256-token output cap for speed; three measured completions after a warm-up, then one
+~1,330-token prefill probe. The quality pass used the version 3 basic group: ten tasks, 8,192-token cap, seed 42,
+temperature 0.5, top_p 0.95, top_k 20.
+
+Engines at the time of the run, from the suite's own version snapshots: llama.cpp image built 2026-12-14 (newest
+upstream v1.1.1), Strata app + source v0.2.31 with Control 0.1.80, inkling2 engine 0.1.73 and q4_lite 0.1.74,
+Xenithium source at `origin/master` `58d83c2`. Xenithium was not measured; its engine image was not rebuilt.
+
+| Configuration | Engine / preset | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
+|---|---|---|---:|---:|---:|---|---|
+| terse-baseline | llama.cpp, `terse` (MTP on) | none | 37.39 | 152 | 264.8 | — | done |
+| qwen4-baseline | llama.cpp, `qwen4-35b` (`qwen4` profile) | none | 63.02 | 69 | 28.1 | 9/10 basic | done |
+| qwen4-mtp | llama.cpp, `qwen4-35b-mtp` | none | 65.61 | 98 | 414.4 | — | done |
+| qwen4-moe-cache | llama.cpp, `qwen4-35b-moe` (`qwen4-moe-cache`) | none | 64.11 | 69 | 28.3 | — | done |
+| qwen4-sparsefa | llama.cpp, `qwen4-35b` | `GGML_SYCL_SPARSE_FA=1` | 63.74 | 70 | 28.3 | — | done |
+| qwen4-mmid | llama.cpp, `qwen4-35b` | `GGML_SYCL_MMID_SCHED=3` | 63.72 | 92 | 894.9 | — | done |
+| qwen4-gather-off | llama.cpp, `qwen4-35b` | `GGML_SYCL_XMX_GATHER_TYPES=0` | 63.89 | 86 | 891.6 | — | done |
+| qwen4-esimd-off | llama.cpp, `qwen4-35b` | `GGML_SYCL_ENABLE_XMX_ESIMD=0` | 61.74 | 91 | 872.9 | — | done |
+| strata-qwen4-baseline | Strata v0.2.31, `qwen4-strata:ctx128k` | not applicable | 54.79 | 81 | 1225.9 | — | done |
+
+**Decode tok/s is the comparable column.** An earlier run of the same suite measured Terse Coder at 35.18 and Qwen4
+baseline at 62.82 tok/s, so repeat rows for one configuration agree within about 2 tok/s; that spread is the size of a
+real difference here.
+
+**Do not compare the prefill column across rows.** The same Qwen4 preset produced 28.1 and 894.9 tok/s in two different
+rows: the probe measures about 1,330 tokens once per speed test, and whether it pays for reading model weights back is
+not controlled by this suite. It tracks how recently that model's file was touched, not the switches under test. Treat
+prefill as unmeasured until the runner forces a cold state per row.
+
+### What the SYCL switches did
+
+Nothing measurable except one regression. Sparse flash-attention, the device-side MoE schedule at 3, and clearing the
+XMX gather-type bits all landed within 1% of the baseline decode (63.0 tok/s), i.e. inside the repeat spread. Turning
+`GGML_SYCL_ENABLE_XMX_ESIMD` **off** cost about 2% (61.74), which says the upstream default should stay on. These are
+one run each at one context, so a switch that matters only for very long prompts or a different quant is not ruled out —
+just no reason to change a default today.
+
+### Quality
+
+Only `qwen4-baseline` had a quality pass in this matrix: **9/10 basic tasks**, `deep-clone` failing. Its answer produced
+a `deepClone` that shared a nested object with the input (the sandbox reports `shared` after mutating the copy), which
+is a genuine wrong answer and not a grader error. The MTP, MoE-cache, switch and Strata rows carry no quality data, so
+this run does not show whether the draft head or the expert cache changes answers. Terse Coder's basic scores above
+come from November runs with an older script version and are not part of this comparison. No complex or long task was
+run against Qwen4 at any context.
+
 ## Strata 0.2.23 update validation: November 28, 2026
 
 The Qwen SYCL engine 0.1.70 was built from `4560d0379` for the single B60's
@@ -206,7 +258,10 @@ Earlier, the same uncached 30,021-token prompt took 89.15 s with the experimenta
 ## Cross-model comparison
 
 Rows pull from the dated sections below. Different contexts, output caps,
-runtimes, and prompt sizes are not head-to-head; most cells are single runs.
+runtimes, and prompt sizes are not head-to-head; most cells are single runs. The
+December 14 Qwen4 row is the only one at a full 131,072-token window with a
+version 3 basic group, and its reasoning level was left unspecified because its
+chat template has not been checked by hand.
 
 ### Basic 10 tasks
 
@@ -225,6 +280,7 @@ runtimes, and prompt sizes are not head-to-head; most cells are single runs.
 | Greatjedi Qwen3.8-27B-pi Arc-tuned Q4_K | 49,152 | 4,096 | medium | 10/10 | 844 | 29.8 | Nov 25 |
 | Dirk Qwen3.8-27B UD-Q4_K_XL | 57,344 | 4,096 | low | 10/10 | 571 | 30.1 | Nov 27 |
 | Dirk Qwen3.8-27B UD-Q4_K_XL | 57,344 | 4,096 | medium | 10/10 | 537 | 28.9 | Nov 27 |
+| Qwen4-35B-A3B UD-IQ4_XS (llama.cpp) | 131,072 | 8,192 | unspecified | 9/10 | 733 | 12.1 | Dec 14 |
 
 The November 27 Signal run failed one low-reasoning basic task; IQ2_XS also
 failed one with a 1,024-token cap. Different runs and settings are not a ranking.

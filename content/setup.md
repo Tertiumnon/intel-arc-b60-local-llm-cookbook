@@ -75,7 +75,9 @@ After pulling a new image, restart the service; a running container keeps the ol
 `bun run update:llama` re-tags the image that is on the server as `ghcr.io/ggml-org/llama.cpp:previous-server-intel`,
 pulls `:server-intel` and leaves the running container alone; the next switch uses the new build.
 `bun run rollback:llama` puts the previous tag back. Only one generation of "previous" is kept.
-Both commands are untested on this host as of 2026-12-14 (they had not been run there yet).
+Both ran on this host on 2026-12-14: `update:llama` moved the unit to the build tagged 2026-12-14 and left the old
+image as `:previous-server-intel`, and every measurement in the [December 14 section](./results.md#qwen4-vs-terse-coder-at-131k-december-14-2026)
+was taken on that new build. `rollback:llama` has not been exercised.
 
 ### SYCL switches (`tune:*`)
 
@@ -120,7 +122,7 @@ Presets are in [scripts/model--switch/presets.json](../scripts/model--switch/pre
 offers the same choices as an interactive menu: engine, then model, then context. The Strata list only offers a
 context that has both a config and a runner installed on the host (`/models/Strata/strata-*.json` and `run-*.sh`).
 
-### Qwen4-35B-A3B on llama.cpp (prepared, untested)
+### Qwen4-35B-A3B on llama.cpp (measured at 131K on 2026-12-14)
 
 The GGUF ships its parameter-learning/engram table as a second shard and keeps most experts in system RAM, so on a
 24 GB card a plain `llama-server` line is not enough. Two presets groups carry a helper **profile** that adds the
@@ -276,8 +278,9 @@ Intel route (36.2 GB, two shards).
 The service runs the prebuilt engine directly (no Docker wrapper); the unit's
 `ExecStopPost` container cleanup is a no-op for it. On December 6 the engine
 loaded and reached ready on the B60 in 55 s at 65,536 context, with a 19.8 GiB
-expert cache and 452 MiB of VRAM free; answers are untested until recorded in
-[results](./results.md).
+expert cache and 452 MiB of VRAM free. On December 14 the same model was measured at 131,072 context on Strata v0.2.31:
+54.8 tok/s decode, 81 ms TTFT ([results](./results.md#qwen4-vs-terse-coder-at-131k-december-14-2026)); its answers were
+not part of that run.
 
 ## 7. OpenVINO (archived)
 

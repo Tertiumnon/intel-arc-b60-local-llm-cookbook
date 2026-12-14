@@ -7,23 +7,42 @@ These are subjective picks from one sample per configuration; see the
 [image comparison](./image_generation/TEST.md#harry-potter-bookcartoon-comparison-november-28-2026)
 and choose with `bun run switch:image`.
 
-After the 2026-12-14 cleanup the server holds only Signal Terse Coder i1-Q4_K_M, Qwen4-35B-A3B UD-IQ4_XS (llama.cpp
-and Strata UD-Q4_K_XL) and the TTS base, so a table row that names any other model is a candidate to download first,
-not something `bun run switch:coding` can select today.
+## Coding: Qwen4-35B-A3B UD-IQ4_XS on llama.cpp at 131K is the default
 
-Use `bun run switch:coding` to choose the engine, model, and context. **Keep Strata Flash-Next Coder IQ1_M as the default for Pi**, as previously chosen. The November 27–28 version 3 sweep now provides comparable complex-task results for 12 configurations at 57,344 allocated context and roughly 41K actual input tokens. It is unfinished, with one sample per task: these results guide candidates, not a definitive model ranking. See the [partial sweep](./results.md#partial-57k-complex-sweep-november-2728-2026) for settings, input lengths, and failures.
+Measured on 2026-12-14 with `bun run suite` — nine configurations, all at 131,072
+allocated context, one B60, [full table and caveats](./results.md#qwen4-vs-terse-coder-at-131k-december-14-2026).
+Decode tok/s is the column that separates them; the prefill numbers in that run are not comparable across rows.
 
 | Use | Model and approach | Evidence and tradeoff |
 |---|---|---|
-| Existing default; large context | **Strata Flash-Next Coder IQ1_M** | Latest 57K sweep: 3/5 in 521.1 s, failing TTL LRU behavior and topological sorting. Earlier 131K use remains the basis for the default; the new sweep does not validate 131K quality. |
-| Quality-first second opinion; latency acceptable | **Qwen3.8-27B IQ3_M (pearsonkyle), llama.cpp, MTP on**, 57K | Only 5/5 functional result so far, but 4,092.0 s total (68.2 min). TTL alone took 25.7 min and 8,014 output tokens; O(1) complexity still needs manual review. Repeat before adopting as a default. |
-| Faster alternative on llama.cpp | **Swift 1.5 Q4_K_M, MTP off**, 57K | 4/5 in 1,946.9 s (32.4 min), the fastest fully answered llama.cpp 4/5 configuration in this snapshot. Failed TTL expired-entry eviction; real agent reliability remains untested. |
-| Faster experimental runtime | **Qwen3.8-27B UD-Q4_K_M, arc-lab DFlash2**, 57K | 4/5 in 1,155.8 s (19.3 min), with the same failed TTL check. Base Q4_K_M on llama.cpp without MTP also passed 4/5 but took 2,698.9 s. Prefer llama.cpp for the standard supported path; arc-lab remains experimental. |
-| Existing shorter-task fallback | **Signal Terse Coder, llama.cpp, MTP on**, 57K | Latest sweep: 3/5 in 1,368.5 s, failing TTL expiry/size and expression validation. MTP off scored 2/5. Earlier low/medium 16/17 results used older checks and do not outweigh these failures; the template rejects `high`. |
-| Historical Pi-focused alternative | **Qwen3.8-27B-pi, llama.cpp**, 64K | Earlier 5/5 complex and two ~27K-input passes, with extra cache/parser/sort and Pi concurrency failures. No result yet in this version 3 sweep. |
+| **Default for coding and Pi** | **Qwen4-35B-A3B UD-IQ4_XS, llama.cpp SYCL, profile `qwen4`, 131,072** (`bun run switch --preset=qwen4-35b`) | 63.02 tok/s decode, 69 ms TTFT, 9/10 basic tasks. Fastest measured answer quality per second on this card, and it fills the whole 128K window the menu recommends. One quality sample, basic group only. |
+| Slightly faster, same answers unknown | Same preset with `--spec-type draft-mtp` (`qwen4-35b-mtp`) or the expert cache (`qwen4-35b-moe`) | 65.61 and 64.11 tok/s: **+4% and +2%**, far below the ~1.3x / ~2x these levers claim upstream. Neither row has a quality pass, so take the baseline unless you want the few percent. |
+| Lowest latency, small model | Signal Terse Coder i1-Q4_K_M, MTP on, 131,072 (`terse`) | 37.39 tok/s, 152 ms TTFT. No Qwen4-class quality evidence at 131K; its 9–10/10 basic scores come from older script versions at 57K. |
+| Strata engine alternative | Strata v0.2.31, Qwen4 UD-Q4_K_XL, 131,072 (`qwen4-strata:ctx128k`) | 54.79 tok/s, 81 ms TTFT — about 13% slower decode than llama.cpp on the same architecture. Use it when comparing engines, not for speed. |
 
-Qwen3.8 Q4_K_XL without MTP passed four tasks but truncated TTL at 8,192 output tokens. Qwen3.6 IQ4_XS passed four with MTP on and three with it off; the remaining answers were truncated, not failed quality checks. Neither is established as a better choice by this run. IQ3_M without MTP passed 4/5 and took longer than the MTP run, but one sample does not establish a general MTP quality benefit. Strata IQ2_XS scored 3/5 in 497.5 s, with the same failing tasks as Coder IQ1_M; this is insufficient reason to replace the chosen default.
+**SYCL switches stay at their defaults.** Sparse flash-attention, `GGML_SYCL_MMID_SCHED=3` and clearing
+`GGML_SYCL_XMX_GATHER_TYPES` all measured within 1% of the baseline (inside the ~2 tok/s repeat spread), while turning
+`GGML_SYCL_ENABLE_XMX_ESIMD` **off** cost ~2%, so the upstream default is right. These are single runs at one context
+with one quant; a switch that only matters at another size may still be worth a look with `bun run tune:list`.
 
-Dirk's latest saved version 3 run is still marked `running` on its first task, with no answer or verdict; its earlier partial 57K results remain historical evidence only. Greatjedi Arc-tuned Pi and ThinkingCap have no results in this sweep snapshot. (Tiel-Coder, once measured at 49.3 tok/s on a short prompt, has since been removed as deprecated; that figure was never a quality score.) The smaller Greatjedi IQ3_S was previously rejected after a simple commit-request failure.
+Not measured by this run, and still open: complex and long tasks for Qwen4 at any context, a hand-checked chat template
+to learn which reasoning levels it accepts, Xenithium (its engine image was never rebuilt), every context other than
+131,072, and the MTP / expert-cache quality question. Image and 3D generation were untouched.
 
-Context includes input and output. This sweep's roughly 41K inputs plus an 8,192-token output cap fit within 57,344; it does not demonstrate 49K-input or full-window reliability. For coding evaluations use at least 49,152 allocated tokens, record actual input lengths, and check generated code, especially cache expiry, expression validation, and dependency names. A 57K allocation cannot reserve a full 4K output after a 54.5K input.
+## The models behind the older rows
+
+After the 2026-12-14 cleanup the server holds only Signal Terse Coder i1-Q4_K_M, Qwen4-35B-A3B UD-IQ4_XS (llama.cpp) and
+Strata UD-Q4_K_XL, plus the TTS base, so a row below naming another model is a candidate to download first, not
+something `bun run switch:coding` can select today.
+
+The November 27–28 version 3 sweep compared twelve configurations at 57,344 allocated context on that earlier set —
+Strata Flash-Next Coder IQ1_M (3/5 in 521.1 s), Qwen3.8-27B IQ3_M with MTP (5/5 in 4,092.0 s), Swift 1.5 Q4_K_M (4/5 in
+1,946.9 s), arc-lab DFlash2 (4/5 in 1,155.8 s), Signal Terse Coder (3/5 in 1,368.5 s) and others. It was unfinished,
+one sample per task, and it does not validate any of those models at 131K; see the [partial sweep](./results.md#partial-57k-complex-sweep-november-2728-2026).
+Qwen3.8 Q4_K_XL and Qwen3.6 IQ4_XS passed four tasks each with truncated answers rather than failed checks. Dirk's saved
+run is still marked `running` on its first task, so it has no verdict. Tiel-Coder was removed as deprecated.
+
+Context includes input and output. The 57K sweep's ~41K inputs plus an 8,192-token cap do not demonstrate a full window;
+for coding evaluations use at least 49,152 allocated tokens, record actual input lengths, and read the generated code —
+especially cache expiry, expression validation and dependency names. The December 14 run meets that bar on allocation
+(131,072) but ran short prompts, so real long-input behaviour for Qwen4 is still unproven here.

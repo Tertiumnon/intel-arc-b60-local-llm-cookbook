@@ -17,6 +17,14 @@
 
 ### Added
 
+- First measured results for Qwen4-35B-A3B on this B60, from one `bun run suite` run of nine configurations at 131,072
+  context (`content/results.md`). Decode: llama.cpp UD-IQ4_XS 63.0 tok/s (9/10 basic tasks), MTP on 65.6 (+4%), expert
+  cache 64.1 (+2%), Terse Coder 37.4, Strata UD-Q4_K_XL 54.8. No SYCL switch changed decode beyond the ~2 tok/s repeat
+  spread; `GGML_SYCL_ENABLE_XMX_ESIMD=0` cost ~2%, so upstream defaults stay. The prefill column is flagged as not
+  comparable across rows. `content/recommendations.md` now names Qwen4 UD-IQ4_XS at 131K as the coding default, and the
+  presets measured by that run are marked `tested: true` in `scripts/model--switch/presets.json`. Complex and long
+  tasks, Xenithium and every other context remain unmeasured.
+
 - **The whole evaluation in one command**: `bun run suite` (and `bun run suite:dry`) updates Strata, llama.cpp and
   Xenithium, then works through `scripts/benchmark--suite/matrix.json` - clear the SYCL switches, set the ones an entry
   names, switch to its preset, run the speed test and the quality suite, save a row per configuration to
