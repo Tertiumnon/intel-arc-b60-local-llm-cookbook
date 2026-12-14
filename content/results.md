@@ -129,7 +129,7 @@ pending; these historical measurements are not substitutes for the latest run.
 |---|---|---|
 | Strata | Flash-Next Coder IQ1_M; Flash-Next IQ2_XS | Pending |
 | arc-lab DFlash2 | Qwen3.8-27B UD-Q4_K_M | One 49K-allocation task incomplete; see below |
-| llama.cpp | Signal Terse; Qwen3.6-27B; Qwen3.8 IQ3_M, UD-Q4_K_M and UD-Q4_K_XL; Swift; Dirk; Qwen3.8-pi; Arc-tuned pi; ThinkingCap; Tiel-Coder A3B | Pending |
+| llama.cpp | Signal Terse; Qwen3.6-27B; Qwen3.8 IQ3_M, UD-Q4_K_M and UD-Q4_K_XL; Swift; Dirk; Qwen3.8-pi; Arc-tuned pi; ThinkingCap | Pending |
 
 A version 3 single-task validation used arc-lab at 49,152 allocated context,
 32,807 actual input tokens, low effort, temperature 0.5, top-p 0.95, top-k 20,
@@ -284,9 +284,9 @@ against Strata Coder IQ1_M and Qwen3.8-27B-pi Q4_K_M on the same task sets.
 
 ## Pi agent comparison: November 20, 2026
 
-One run per model on two isolated projects using Pi with medium thinking and an 8,192-token output cap. The first project implemented concurrent processing, retries and aggregation; it had six visible and seven independent checks. The second used a copy of Kyra's board TypeScript code and had two visible and three independent checks. Test files were read-only to Pi; independent checks ran in network-disabled sandboxes. The third task asked for a self-contained function using current rather than deprecated rules in a 45,371-token prompt. It used temperature 1, top-p 0.95, top-k 20, min-p 0 and requested medium reasoning; support for reasoning effort differs between runtimes. Strata, Signal and base Qwen used 131,072 context; Qwen-pi used 65,536. Times exclude model loading.
+One run per model on two isolated projects using Pi with medium thinking and an 8,192-token output cap. The first project implemented concurrent processing, retries and aggregation; it had six visible and seven independent checks. The second used a copy of a TypeScript board app and had two visible and three independent checks. Test files were read-only to Pi; independent checks ran in network-disabled sandboxes. The third task asked for a self-contained function using current rather than deprecated rules in a 45,371-token prompt. It used temperature 1, top-p 0.95, top-k 20, min-p 0 and requested medium reasoning; support for reasoning effort differs between runtimes. Strata, Signal and base Qwen used 131,072 context; Qwen-pi used 65,536. Times exclude model loading.
 
-| Model | First project | Kyra board | 45K input | Agent times: first / board | 45K time |
+| Model | First project | Board project | 45K input | Agent times: first / board | 45K time |
 |---|---:|---:|---:|---:|---:|
 | Signal 3.8 27B Terse Coder i1-Q4_K_M | 13/13 | 5/5 | pass | 107 s / 50 s | 237 s |
 | Qwen3.8-27B UD-Q4_K_M | 13/13 | 5/5 | pass | 193 s / 82 s | 327 s |
@@ -575,7 +575,7 @@ in the gitignored
 | Swift 1.5 SYCL | Short coding prompt | 74 / 117 | Completed | 7.09 s |
 | Swift 1.5 SYCL | Service restart smoke test | 56 / 22 | Returned `READY` | ~3.5 s |
 | [Greatjedi Qwen3.8 Intel Arc tuned IQ3_S MTP](https://huggingface.co/Greatjedi/Qwen3.8-27B-Intel-Arc-Tuned-GGUF) | "commit changes", 3 runs after warm-up, cap 2,048, thinking on | 12 / 183–248 each | Completed; answer is git add/commit commands after thinking; **verdict: rejected**, too weak (failed "make conventional commits") | TTFT 467–482 ms; generation **27.8 tok/s** (27.0–28.9); 6.8–9.7 s; warm-up 327 tokens, 14.3 s |
-| [Tiel-Coder 35B-A3B UD-Q4_K_XL MTP](https://huggingface.co/peculiar-ragdoll/Tiel-Coder-35B-A3B-GGUF-MTP) | "commit changes", 3 runs after warm-up, cap 2,048, thinking on, 57,344 context | 12 / 150–595 each | Completed | TTFT 120–265 ms; generation **49.3 tok/s** (48.5–50.3); 3.2–12.2 s; process RAM HWM 22,329 MiB |
+| ~~Tiel-Coder 35B-A3B UD-Q4_K_XL MTP~~ (removed as deprecated) | "commit changes", 3 runs after warm-up, cap 2,048, thinking on, 57,344 context | 12 / 150–595 each | Historical only | TTFT 120–265 ms; generation **49.3 tok/s** (48.5–50.3); 3.2–12.2 s; process RAM HWM 22,329 MiB |
 | Unsloth Qwen3.8 UD-Q4_K_M | Four GPU bullet points, 3 runs, cap 256 | 26 / 256 each | All hit cap during thinking | 4.41–5.47 s |
 | Unsloth Qwen3.8 UD-Q4_K_M | Reply `READY`, 3 runs, cap 512 | 15 / 136–232 | All stopped normally | 2.41–4.02 s; mean 3.40 s |
 

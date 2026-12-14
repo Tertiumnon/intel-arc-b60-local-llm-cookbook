@@ -5,7 +5,7 @@ Run after installing or switching a model.
 ## 1. Switch and check
 
 ```bash
-bun run switch --preset=qwen4-strata:ctx49k
+bun run switch --preset=qwen4-strata
 ```
 
 The switch downloads a missing model, restarts the service, waits for `/health`, and sends one

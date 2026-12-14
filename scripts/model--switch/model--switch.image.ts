@@ -13,7 +13,7 @@ const main = async (): Promise<void> => {
   input.close();
   if (!/^\d+$/.test(answer.trim()) || Number(answer) < 1 || Number(answer) > imageStyleNames.length) throw new Error("Choose a listed image style number");
   const style = imageStyleNames[Number(answer) - 1];
-  const directory = path.resolve(import.meta.dir, "../../data");
+  const directory = path.resolve(import.meta.dir, "../../dist");
   await mkdir(directory, { recursive: true });
   await writeFile(path.join(directory, "image-style.json"), `${JSON.stringify({ style }, null, 2)}\n`);
   process.stdout.write(`Selected ${style}. Run bun run image:start before bun run image.\n`);

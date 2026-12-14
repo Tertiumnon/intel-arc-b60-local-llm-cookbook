@@ -34,7 +34,7 @@ export const generateImage = async ({ prompt, size, directory }: { prompt: strin
   const [width, height] = size.split("x").map(Number);
   if (!/^\d+x\d+$/.test(size) || width % 32 || height % 32) throw new Error("size must be WIDTHxHEIGHT in multiples of 32, e.g. 1024x1024");
   const base = `http://${requireEnv("AI_SERVER_HOST")}:8080`;
-  const selection = Bun.file(path.join(import.meta.dir, "../../data/image-style.json"));
+  const selection = Bun.file(path.join(import.meta.dir, "../../dist/image-style.json"));
   const style = await selection.exists() ? (await selection.json() as { style?: unknown }).style : imageStyleNames[0];
   if (typeof style !== "string") throw new Error("Invalid image style selection - run bun run switch:image");
   const request = imageWorkflow({ style, prompt, width, height, seed: Math.floor(Math.random() * 2 ** 48) });

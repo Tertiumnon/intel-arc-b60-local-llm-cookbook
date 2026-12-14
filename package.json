@@ -25,6 +25,7 @@
     "test:model:speed": "bun scripts/model--test/model--test.ts",
     "list": "bun scripts/model--test/model--test.ts --list",
     "test:quality:ctx128k:complex:all-models": "bun scripts/model--quality/model--quality.compare.ts --allocation=131072",
+    "install:server": "bun scripts/server--install/server--install.ts",
     "typecheck": "tsc --noEmit",
     "changelog": "npx @tertium/gith changelog",
     "release:patch": "npx @tertium/gith release --patch",

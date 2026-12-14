@@ -17,7 +17,7 @@ bun install
 bun run switch:coding               # choose model, approach and context
 ```
 
-The menu includes llama.cpp, Strata, arc-lab and the unmeasured Xenithium engine;
+The menu includes llama.cpp, Strata and the unmeasured Xenithium engine;
 llama settings are in [scripts/model--switch/presets.json](./scripts/model--switch/presets.json). The
 command downloads a missing model, switches services, checks health and one
 short reply, then updates the VS Code provider for that service.

@@ -4,19 +4,46 @@
 
 ### Removed
 
-- The experimental arc-lab engine (patched llama.cpp Vulkan build with DFlash2). `scripts/arc-llm-lab.service` and `scripts/arc-llm-lab.Dockerfile` are deleted, `--service=arc-lab` is refused by both the switch CLI and `/usr/local/sbin/llama-model-switch`, and `switch:coding` no longer offers it. On the server the unit is disabled and moved to `/root/arc-llm-lab.service.removed-20261214`; its 16.4 GiB of weights were deleted. Reinstall steps and the November 2026 measurements stay in `content/code_generation/INSTALL.md` and `TEST.md`.
+- Deleted every coding model that is not served any more: **143.9 GiB** left `/models/gguf`, which keeps only
+  Signal Terse Coder i1-Q4_K_M, Qwen4-35B-A3B UD-IQ4_XS (two parts) and the Qwen3-Embedding-0.6B. Presets and their
+  sampling entries went from 70 keys to 17 presets on the new 32K/64K/128K/256K ladder, so `bun run switch:list`
+  no longer offers models whose files are gone. Measurements of the deleted models stay in `content/results.md`.
+
+- Removed the experimental **arc-llm-lab** engine: the Qwen3.8-27B UD-Q4_K_M weights, the DFlash2 drafter,
+  `server/etc/systemd/system/arc-llm-lab.service`, `scripts/arc-llm-lab.Dockerfile`, the helper's `arc-lab` service
+  key and the menu entry. `content/code_generation/INSTALL.md` records what a reinstall would take; the unit survives
+  on the server as `/root/arc-llm-lab.service.removed-20261214`. The Docker image and `/models/arc-llm-lab-experiment`
+  are still there (about 3 GB).
 
 ### Changed
 
-- Removed 144 GiB of unused coding weights from `/models` (Qwen3.8 IQ3_M, Q4_K_XL, UD-Q4_K_M with its DFlash2 drafter, pi and pi-Arc-tuned, Swift 1.5, Qwen3.6 IQ4_XS, Dirk and Tiel-Coder 35B), which takes `/models` from 82% to 66% used; the switch presets for them are gone too (84 of 105 removed), so `bun run switch:list` now lists only Signal Terse Coder, Qwen4-35B-A3B (llama UD-IQ4_XS and Strata UD-Q4_K_XL) and the TTS model. Historical results in `content/results.md` are unchanged, and `content/models.md` / `content/recommendations.md` say which files are no longer installed.
+- Renamed the generated-output folder `data/` to `dist/` and gitignored the whole directory: switches write `dist/vscode.json` and `dist/pi.json`, and the image-style selection lives in `dist/image-style.json`.
 
-- `bun run switch:coding` now asks in three steps: first the engine (llama.cpp, Strata, Xenithium), then the model for that engine, then the context size. The context menu marks the recommended size and the maximum size, and the hardware line is detected on the server over SSH (GPU model and VRAM from `lspci`, system RAM from `/proc/meminfo`) instead of hardcoding the B60, so the menu also works on machines with more RAM or several Intel GPUs. The reported GPU memory is the BAR size from `lspci` (32 GB on the B60, whose VRAM is 24 GB).
+- The switch context ladder is now only 32,768, 65,536, 131,072 and 262,144 tokens. Every llama preset offers all four sizes (`:ctx256k` variants are new and untested), the former 49,152/57,344 presets and menu entries are gone, and their defaults moved to 65,536. Inkling stops at an untested 65,536 (131K+ still cannot fit), Xenithium gets an explicit `--context` since the runner default left the ladder, and the TTS preset keeps its fixed 4,096-token context. Docs and the AGENTS evaluation rule follow (at least 65,536 allocated).
+
+- The server helper `llama-model-switch` now refuses any context outside the ladder for llama.cpp,
+  Strata ctx tags and Xenithium (including its runner default), with an error naming the allowed
+  sizes; the re-copied unit matches the repo file.
+
+- New `server/` folder mirrors every server-side file at its real absolute path (the root helper as
+  `server/usr/local/sbin/llama-model-switch` — no `.py` suffix, it moved out of `scripts/model--switch/`,
+  four systemd unit baselines, the sudoers fragment) with `server/README.md` explaining what is
+  deliberately absent. `bun run install:server` reports drift for the files that must stay in sync
+  (helper, sudoers); `-- --apply` installs changes without restarting anything. Unit baselines are
+  listed but never compared or applied because switches rewrite them.
+
+
+- Every preset GGUF now has a sampling entry in `scripts/model--switch/sampling.json` with the model card's thinking-mode recommendation (Qwen3.8 family and derivatives 1.0/0.95/20, Qwen3.6 the same, Signal Terse Coder 0.6/0.95/20/repeat 1.05 per its author's card), so `bun run switch` starts llama.cpp with each model's own settings instead of bare defaults; `content/models.md#recommended-sampling-per-model` lists the values and sources.
+
+- Removed Tiel-Coder 35B-A3B MTP as a deprecated model: its presets and sampling entry are gone from the switch scripts and it no longer appears in the model shortlists. The recorded speed-test numbers stay in the results log marked historical.
+
 
 ### Fixed
 
-- Added `.gitattributes` with `* text=auto eol=lf` and normalised the files that were checked out with CRLF. Copying `scripts/model--switch/llama-model-switch.py` from a Windows worktree produced `#!/usr/bin/env python3\r`, which made the installed helper fail with `env: 'python3\r': No such file or directory`; the file now stores and checks out as LF everywhere.
 
-- `content/setup.md` was not valid UTF-8: two em dashes and one ellipsis had been written as Windows-1252 bytes (`0x97`, `0x94`), so the file failed to decode on any UTF-8 tool or Linux editor. Rewritten as proper UTF-8; the rest of the repository already decodes cleanly.
+- `bun run switch:coding` now asks in three steps: first the engine (llama.cpp, Strata, arc-lab), then the model for that engine, then the context size. The context menu marks the recommended size and the maximum size, and the hardware line is detected on the server over SSH (GPU model and VRAM from `lspci`, system RAM from `/proc/meminfo`) instead of hardcoding the B60, so the menu also works on machines with more RAM or several Intel GPUs. The reported GPU memory is the BAR size from `lspci` (32 GB on the B60, whose VRAM is 24 GB).
+
+### Fixed
 
 - Strata switching no longer offers 131,072 context for Inkling-2-Mini SQ-20: its 14.62 GiB of experts leave no room for the 131K KV cache on the 24 GB B60, so the engine exited before it was ready and the switch left the server without a model. The menu now caps Inkling at 57,344, a direct `--context` above the cap is refused before anything is touched, and the broken 131K variant files were removed from the server.
 
@@ -93,7 +120,7 @@
 
 - Renamed npm scripts: `quality` is now `test:model:quality` and `test` is now `test:model:speed`; docs and script usage notes updated to match.
 
-- Tested all six fantasy style LoRAs on the B60 using the Kyra ComfyUI workflows and recorded timings and visual observations.
+- Tested all six fantasy style LoRAs on the B60 using the ComfyUI style workflows and recorded timings and visual observations.
 
 - Updated the B60 server's Strata checkout to 0.2.23 and built SYCL engine 0.1.70 for `bmg-g21`; documented the runtime path migration and distinguished the old Coder shard's baseline results.
 - Installed Inkling SQ-20 and verified a short coding response at 57K context; downloaded and prepared the updated Coder shard.
@@ -109,7 +136,7 @@
 - The smallest coding-model context is now 49,152 tokens: `:ctx32k` presets became `:ctx49k` (duplicates of existing `:ctx49k` presets were removed).
 - Tested the Greatjedi Qwen3.8-27B-pi Arc-tuned Q4_K quality tasks on the B60 (basic and complex at low and medium; the high pass and long tasks returned empty server responses and need a rerun) and recorded the results.
 - `content/results.md` now opens with cross-model comparison tables (basic 10, complex 5, long context) and the Qwen3.8-27B retest and Strata IQ2_XS sections use tables instead of prose.
-- Compared four models on two project tasks and a 45K-input check; selected Strata Flash-Next Coder as the Kyra and Pi default at the user's request.
+- Compared four models on two project tasks and a 45K-input check; selected Strata Flash-Next Coder as the Pi default at the user's request.
 - `bun run pi` now updates Pi's default model as well as its provider configuration.
 - Download the Hunyuan3D paint configuration files alongside its weights, and record the current Intel paint-loader failures.
 - Tested Qwen3.8-27B-pi on the B60, renamed its coding command to include `27b`, and recorded its JavaScript and context results.

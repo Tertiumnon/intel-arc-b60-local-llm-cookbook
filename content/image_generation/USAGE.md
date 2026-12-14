@@ -19,7 +19,7 @@ bun run image "an elf archer on a moonlit cliff" --size=768x1344
 Images are saved in `images/` (git-ignored). `--size` is `WIDTHxHEIGHT`, both multiples of 32.
 Run `bun run switch:image` to choose Qwen, an installed base checkpoint, or a fantasy style for `bun run image` and
 `bun run image:test`; `bun run switch:image --list` lists choices without changing them.
-The selection is local to this computer, persists in `data/image-style.json`, and defaults
+The selection is local to this computer, persists in `dist/image-style.json`, and defaults
 to Qwen-Image 2.1 Turbo until changed. Start ComfyUI separately with `bun run image:start`.
 Z-Image has no script yet; open the ComfyUI template `image_z_image_turbo` in the web UI.
 

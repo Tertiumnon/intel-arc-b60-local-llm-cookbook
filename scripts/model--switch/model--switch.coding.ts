@@ -42,13 +42,14 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       max: maxOf(fullLadder),
     },
     {
-      // 131,072 does not fit: the engine loads 14.62 GiB of experts and the 131K KV cache pushes the
-      // allocation past the 22.7 GiB B60, so the engine exits before it is ready (Dec 6, 11:03).
+      // 131,072 and 262,144 do not fit: the engine loads 14.62 GiB of experts and the 131K KV cache pushes the
+      // allocation past the 22.7 GiB B60, so the engine exits before it is ready (Dec 6, 11:03). 57,344 was the
+      // last tested size; on the new ladder only 32,768 stays below it, and 65,536 is offered untested.
       label: "strata-engine/Inkling-2-Mini-Strata (SQ-20)",
       args: ["--service=strata", "--model=inkling-2-mini:SQ-20"],
-      contexts: [32768, 49152, 57344],
-      recommended: 57344,
-      max: 57344,
+      contexts: [32768, 65536],
+      recommended: 32768,
+      max: 65536,
     },
     {
       label: "unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL)",
@@ -58,23 +59,23 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       max: maxOf(fullLadder),
     },
   ];
-  // The arc-lab DFlash2 engine was removed on 2026-12-14 together with the Qwen3.8 UD-Q4_K_M weights and its
-  // drafter; reinstalling it needs the unit file back from /root on the server and a preset for the GGUF.
+  // The arc-lab DFlash2 engine was removed on 2026-12-14 with the Qwen3.8 UD-Q4_K_M weights and its drafter; see
+  // content/code_generation/INSTALL.md for what a reinstall would take.
   // No model has been measured on this B60 yet, so the engine stays last in the menu and its runner has to be
   // installed by hand first (content/setup.md). The switch refuses a context that runner does not serve.
   const xenithium: CodingModel[] = [
     {
       label: "dbirks/Qwen3.8-27B-W4A16-AutoRound (18.1 GiB)",
-      args: ["--service=xenithium", "--model=qwen38-27b-w4a16"],
-      // The switch passes the choice to the runner as an argument; it refuses sizes above XEN_MAX_CONTEXT.
-      // 49,152 is the runner's own default and the only size measured to load and serve on this B60.
+      // The runner's own default of 49,152 is no longer a supported ladder size, so the switch always passes
+      // --context explicitly; it refuses sizes above XEN_MAX_CONTEXT. Nothing has been re-measured since.
+      args: ["--service=xenithium", "--model=qwen38-27b-w4a16", "--context=32768"],
       contexts: fullLadder,
-      recommended: 49152,
+      recommended: 32768,
       max: maxOf(fullLadder),
     },
   ];
   // llama.cpp models come from the presets: one entry per model + MTP setting, offering only the
-  // contexts that exist as presets, e.g. Qwen4-35B has 32k/64k/128k but no 49k/57k.
+  // contexts that exist as presets, which is now every ladder size for each model.
   const llama: CodingModel[] = [];
   const seen = new Set<string>();
   for (const [name, preset] of Object.entries(presets)) {
@@ -107,9 +108,9 @@ export const codingModels = (presets: Record<string, Preset | string>): CodingMo
 export const codingArgs = (model: CodingModel, context: number): string[] => {
   if (!model.contexts.includes(context)) throw new Error("Choose a listed context size");
   if (context === model.recommended) return model.args;
-  const suffix: Record<number, string> = { 32768: "32k", 49152: "49k", 57344: "57k", 65536: "64k", 131072: "128k" };
+  const suffix: Record<number, string> = { 32768: "32k", 65536: "64k", 131072: "128k", 262144: "256k" };
   if (model.args[0].startsWith("--preset=")) return [`${model.args[0]}:ctx${suffix[context]}`];
-  return [...model.args, `--context=${context}`];
+  return [...model.args.filter((arg) => !arg.startsWith("--context=")), `--context=${context}`];
 };
 
 const contextLabels = (model: CodingModel, hardware: string): string[] =>

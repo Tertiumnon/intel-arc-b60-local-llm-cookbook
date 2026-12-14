@@ -36,9 +36,9 @@ the running model service; restart it with a `switch:*` command.
 ## 3. Install the service (once)
 
 ```bash
-scp scripts/model--switch/llama-model-switch.py ai-b60:/tmp/llama-model-switch.py
-scp scripts/comfyui.service ai-b60:/tmp/comfyui.service
-ssh -t ai-b60 'sudo install -m 755 /tmp/llama-model-switch.py /usr/local/sbin/llama-model-switch'
+scp server/usr/local/sbin/llama-model-switch ai-b60:/tmp/llama-model-switch
+scp server/etc/systemd/system/comfyui.service ai-b60:/tmp/comfyui.service
+ssh -t ai-b60 'sudo install -m 755 /tmp/llama-model-switch /usr/local/sbin/llama-model-switch'
 ssh -t ai-b60 'sudo install -m 644 /tmp/comfyui.service /etc/systemd/system/comfyui.service && sudo systemctl daemon-reload'
 ssh -t ai-b60 'sudo mkdir -p /models/comfyui/models /models/comfyui/input /models/comfyui/output /models/comfyui/user && sudo chown -R "$USER" /models/comfyui'
 ssh ai-b60 'docker pull intel/llm-scaler-omni:0.2.0-b2'

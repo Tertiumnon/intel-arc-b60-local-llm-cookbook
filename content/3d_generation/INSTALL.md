@@ -21,9 +21,9 @@ root helper, `/models/comfyui` folders).
 The 3D image is a different ComfyUI than the one for images, so it has its own unit:
 
 ```bash
-scp scripts/model--switch/llama-model-switch.py ai-b60:/tmp/llama-model-switch.py
-scp scripts/comfyui-3d.service ai-b60:/tmp/comfyui-3d.service
-ssh -t ai-b60 'sudo install -m 755 /tmp/llama-model-switch.py /usr/local/sbin/llama-model-switch'
+scp server/usr/local/sbin/llama-model-switch ai-b60:/tmp/llama-model-switch
+scp server/etc/systemd/system/comfyui-3d.service ai-b60:/tmp/comfyui-3d.service
+ssh -t ai-b60 'sudo install -m 755 /tmp/llama-model-switch /usr/local/sbin/llama-model-switch'
 ssh -t ai-b60 'sudo install -m 644 /tmp/comfyui-3d.service /etc/systemd/system/comfyui-3d.service && sudo systemctl daemon-reload'
 ssh ai-b60 'docker pull intel/llm-scaler-omni:0.1.0-b8'
 ```
@@ -41,7 +41,7 @@ bun run 3d:download:trellis2
 The TRELLIS.2 command downloads the official ComfyUI BF16 and INT8 checkpoints, image encoder,
 and shape and texture VAEs (MIT). The installed `0.1.0-b8` 3D container does not have TRELLIS.2
 nodes; `0.2.0-b2` contains the native nodes but its end-to-end 3D workflow has not been tested
-on this B60. TRELLIS.2 is not yet available in Kyra.
+on this B60.
 
 Files from `tencent/Hunyuan3D-2.1` go to `/models/comfyui/models/hunyuan3d/`:
 `hunyuan3d-dit-v2-1` (shape, 7.4 GB), `hunyuan3d-vae-v2-1` (0.7 GB) and `hunyuan3d-paintpbr-v2-1` (texture, ~6.9 GB).

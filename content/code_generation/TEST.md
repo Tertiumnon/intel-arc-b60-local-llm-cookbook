@@ -6,6 +6,8 @@ On November 26, 2026, the 49,152-token switches for arc-lab Qwen3.8, Strata Flas
 
 ## Experimental arc-llm-lab engine (removed 2026-12-14)
 
+The engine and both GGUF files are gone from this server; everything below records what was measured while it was installed.
+
 On November 26, 2026, the patched Vulkan build and DFlash2 loaded at 65,536 context on this B60. A short Python request completed at 23.94 generated tokens/s with 209 of 312 draft tokens accepted. The project speed test, three short JavaScript requests after warm-up, averaged 23.86 generated tokens/s and measured 330.65 prefill tokens/s for a 1,333-token prompt.
 
 A later speed run and manual review of basic, complex, and approximately 54.5K-input tasks are recorded in [results.md](../results.md#arc-llm-lab-qwen38-dflash2-november-26-2026). Generated code was not executed; the pricing answer omitted a required definition and the TTL cache mishandled expired entries.

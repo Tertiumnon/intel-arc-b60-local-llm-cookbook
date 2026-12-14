@@ -46,7 +46,7 @@ Status: the goblin image generated successfully and was inspected; the other sev
 
 ## Fantasy style LoRA test: November 28, 2026
 
-The six Kyra workflows each generated one 1024×1024 PNG on the B60 using seed
+The six style workflows each generated one 1024×1024 PNG on the B60 using seed
 42, 20 Euler/simple steps, LoRA strength 1.0, and the same goblin merchant
 prompt plus each style's trigger. FLUX used CFG 1 and guidance 3.5; SDXL used
 CFG 7. Time is submission to PNG retrieval, including model loading and polling.
@@ -63,7 +63,7 @@ reloaded it after SDXL. Other FLUX samples used a warm checkpoint.
 | Boris Vallejo Fantasy Art | FLUX.1-dev FP8 | 45.3 s | Painterly goblin portrait; market is less apparent. |
 
 All six completed without a reported ComfyUI error. These are single samples,
-not a full quality comparison: hands, text, larger sizes and Kyra's complete
+not a full quality comparison: hands, text, larger sizes and the complete
 ticket/worker/attachment flow were not tested. The painting and Frazetta
 entries are the alternatives identified in [USAGE.md](./USAGE.md). Generated
 PNGs and timing records are in the gitignored
@@ -81,8 +81,8 @@ and a goblin merchant prompt. These timings include model loading and polling:
 | Fantasy Concept Flux | FLUX.1-dev FP8 | 107.2 s | Dark character in a detailed fantasy street. |
 | Cosmic Dark Fantasy | FLUX.1-dev FP8 | 48.6 s | Detailed market street; no obvious goblin. |
 
-All six produced an image using Kyra's ComfyUI submission code. Results are in
-`test-results/images/styles-2026-11-28T18-43-09-264Z/`; Kyra's complete job
+All six produced an image using the ComfyUI submission code. Results are in
+`test-results/images/styles-2026-11-28T18-43-09-264Z/`; the complete job
 and attachment flow was not tested for these styles.
 
 ## Harry Potter book/cartoon comparison: November 28, 2026

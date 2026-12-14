@@ -142,13 +142,13 @@ For a quick personal comparison, send the same ordinary chat prompt to each mode
 compare answer quality, latency, and how much context you need. The [Usage
 guide](./setup.md) covers download and selection on SYCL.
 
-### Better for coding
+### What is on the server
 
-> **What is on the server (2026-12-14).** `/models/gguf` holds [Signal + Terse-Coder](https://huggingface.co/mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF),
-> [Qwen4-35B-A3B](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) (two shards) and a text-embedding model; 144 GiB of other
-> weights were deleted, including Qwen3.8-27B UD-Q4_K_M with the DFlash2 drafter, which also retired the experimental
-> arc-lab service and its presets. The rows below stay as historical measurements — re-download a model from its link and re-add a preset
-> (`scripts/model--switch/presets.json`) before switching to it.
+On 2026-12-14 the B60 was cleaned down to four files in `/models/gguf`: Signal Terse Coder i1-Q4_K_M, Qwen4-35B-A3B
+UD-IQ4_XS (two parts), and the Qwen3-Embedding-0.6B. Candidates that are no longer installed stay listed here for
+re-download, and their measurements are kept as history; only [results.md](./results.md) keeps the numbers.
+
+### Better for coding
 
 | Model | B60 option | Fit and starting point | Assessment | Quality /5 | Speed /5 | Balance /5 | Arena user rating* |
 |---|---|---|---|---:|---:|---:|---|
@@ -188,8 +188,7 @@ moved here from the chat, coding, and image shortlists above.
 
 | Model | B60 option | Fit and starting point | Notes | Quality /5 | Speed /5 | Balance /5 | Arena user rating* |
 |---|---|---|---|---:|---:|---:|---|
-| **[Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)** | Strata UD-Q4_K_XL (~33.8 GB: 23.0 GB trunk + 10.7 GB PLE) is installed; llama.cpp has UD-IQ4_XS (19.1 GB shard 1 + 10.7 GB PLE) | Strata serves up to 131,072 through config variants; the llama presets are 32,768 / 65,536 / 131,072 and need `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU` (untested here) | First `qwen4exp` model; native 1M context, an MTP head in every Unsloth quant. Quality and speed unmeasured on this B60 — see `plans/add-more-effective-approach.md`. | — | — | — | Not listed |
-| [Tiel-Coder 35B-A3B MTP](https://huggingface.co/peculiar-ragdoll/Tiel-Coder-35B-A3B-GGUF-MTP) | GGUF UD-Q4_K_XL ~22.7 GB + MTP head; **removed from the server 2026-12-14** | Served at 57,344 context while installed; process RAM peak 22,329 MiB | Measured 49.3 tok/s on a short prompt with thinking on. Quality not rated here. | — | — | — | Not listed |
+| **[Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)** | GGUF UD-Q4_K_XL ~36.2 GB (llama) or Strata UD-Q4_K_XL | 32,768 context on llama; 65,536 on Strata (the trunk is 24.7 GB, the PLE table stays in shard 2) | First `qwen4exp` model; native 1M context. New architecture, quality and speed unmeasured on this B60. | — | — | — | Not listed |
 | **Qwen3-VL 30B-A3B Instruct** | GGUF Q4_K_M ~18.6 GB + Q8_0 mmproj ~712 MB | Tight; start at 4K | Vision specialist; the image shortlist rates it 5/3/4. | **4** | **3** | **3** | Not listed |
 | [Kimi-VL-A3B-Thinking-2506](https://huggingface.co/moonshotai/Kimi-VL-A3B-Thinking-2506) | [GGUF Q4_K_M](https://huggingface.co/ggml-org/Kimi-VL-A3B-Thinking-2506-GGUF/tree/main) ~10.5 GB + Q8_0 mmproj ~0.62 GB | Start at 16K; increase only after a B60 image request succeeds | Image reasoning; its thinking markers need a client check before use as a VS Code agent. The text config specifies 131,072 positions; the processor's `in_token_limit=16384` only limits image preprocessing. Not tested on this B60. | **3** | **4** | **4** | Not listed |
 | [Kimi-Linear-48B-A3B-Instruct](https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct) | [IQ3_XS imatrix GGUF](https://huggingface.co/mradermacher/Kimi-Linear-48B-A3B-Instruct-i1-GGUF/tree/main) ~20.2 GB | Tight; start at 4K; B60 Vulkan untested | Long-context linear-attention MoE experiment; lower-bit weights make quality checks essential. | **4** | **4** | **3** | Not listed |
@@ -225,6 +224,10 @@ actually loads on the Intel SYCL service. This is one tested example:
 |---:|---:|---:|---:|---:|
 | **57,344** | **45,056** | **8,192** | 53,248 | 4,096 |
 
+57,344 is a historical size: the switch ladder is now 32,768 / 65,536 / 131,072 / 262,144, so derive
+client limits from the nearest allocation instead — 65,536 gives 53,248 input plus 8,192 output
+and 4,096 headroom with the same formula.
+
 [VS Code defines](https://code.visualstudio.com/docs/agent-customization/language-models#model-configuration-reference)
 its client context window as input plus output. The input includes agent
 instructions, tools, history, and repository content; thinking consumes the
@@ -240,6 +243,39 @@ these limits. Historical context tests are in
 Use the [Usage guide](./setup.md) to download and select a GGUF
 on the current Intel SYCL service. Model cards publish native context lengths;
 those are not verified B60 server settings.
+
+## Recommended sampling per model
+
+How the values are provided:
+
+- **llama.cpp via the switch:** [scripts/model--switch/sampling.json](../scripts/model--switch/sampling.json)
+  maps each GGUF basename to flags the switch helper writes into `llama-cpp.service`
+  (`--temp`, `--top-p`, `--top-k`, `--min-p`, `--presence-penalty`, `--repeat-penalty`).
+  Clients can still override them per request.
+- **Strata:** its config files carry their own sampling (temperature 1.0, top_p 0.95,
+  top_k 20, repeat_penalty 1.05, repeat_last_n 256), patched in by the switch setup script.
+
+Values below are the **thinking-mode** recommendations from each model card, checked
+December 2026 and not measured on this B60. Non-thinking mode differs per family
+(Qwen3.8/Qwen4: temperature 0.7, top_p 0.8, presence_penalty 1.5).
+
+| Model | temp | top_p | top_k | min_p | presence | repeat | Source |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Qwen3.8-27B family (Unsloth UD-Q4_K_M/XL, IQ3_M imatrix, ThinkingCap, Dirk, Swift 1.5) | 1.0 | 0.95 | 20 | 0.0 | 0.0 | 1.0 | [Qwen3.8-27B card](https://huggingface.co/Qwen/Qwen3.8-27B); ThinkingCap benchmarks with these unchanged; Dirk's author says temperature "should always be 1.0" for Qwen3.8 |
+| Qwen3.8-27B-pi (bytkim) and the Intel Arc Tuned variant | 1.0 | 0.95 | 20 | 0.0 | 0.0 | 1.0 | bytkim's `generation_config.json` sets the same thinking values; the Arc Tuned card publishes none |
+| Qwen3.6-27B | 1.0 | 0.95 | 20 | 0.0 | 0.0 | 1.0 | [GGUF metadata](https://huggingface.co/unsloth/Qwen3.6-27B-MTP-GGUF) and [Unsloth docs](https://unsloth.ai/docs/models/qwen3.6); presence stays off by default |
+| Qwen4-35B-A3B | 1.0 | 0.95 | 20 | 0.0 | 0.0 | 1.0 | [vLLM recipe](https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B) thinking mode |
+| Signal 3.8 27B Terse Coder | 0.6 | 0.95 | 20 | – | – | 1.05 | [Terse-Coder author's card](https://huggingface.co/Shockem/Qwen3.8-27b-Terse-Coder): "Recommended sampling (mirrors testing): temp 0.6, top_k 20, top_p 0.95, repetition_penalty 1.05"; the card also says never send `min_p` (vLLM rejects it under MTP spec decode), so min_p and presence_penalty stay unset |
+
+Two notes, both untested here:
+
+- The upstream [Signal card](https://huggingface.co/agentionai/Signal-3.8-27B-GGUF) recommends
+  min_p 0.05 and presence_penalty 1.0 for long generations, and says recent mainline llama.cpp MTP
+  needs `--no-spec-draft-backend-sampling`, which the switch helper does not pass yet. The
+  Terse-Coder fine-tune we serve follows its own author's smaller set instead.
+- Strata's `repeat_penalty` 1.05 matches the Terse-Coder author but is above the Qwen-family
+  recommendation of 1.0.
+
 ### Why other famous families are absent
 
 Quantization does not make every current flagship a single-B60 model. DeepSeek's

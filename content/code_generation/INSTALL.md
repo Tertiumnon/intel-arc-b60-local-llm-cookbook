@@ -10,7 +10,7 @@ Do [text_generation/INSTALL.md](../text_generation/INSTALL.md) first: server, `.
 root helper. Strata needs `strata.service` as well:
 
 ```bash
-scp scripts/strata.service ai-b60:/tmp/strata.service
+scp server/etc/systemd/system/strata.service ai-b60:/tmp/strata.service
 ssh -t ai-b60 'sudo install -m 644 /tmp/strata.service /etc/systemd/system/strata.service && sudo systemctl daemon-reload'
 ```
 
@@ -39,7 +39,7 @@ A request's own values override these defaults. Avoid `high` on long prompts.
 
 - **VS Code Chat:** the switch writes the `Arc B60 (strata)` provider; manual steps are in [clients.md](../clients.md).
 - **Pi agent:** `bun run pi`, then `pi`. Repeat setup after switching the served model.
-- **Pi on the AI server:** the `ai` user's Pi profile points to Strata Flash-Next Coder IQ1_M. Its model ID and context are a snapshot; update `~/.pi/agent/models.json` and `settings.json` after changing the served model. This interactive profile is separate from the unprivileged Kyra worker account.
+- **Pi on the AI server:** the `ai` user's Pi profile points to Strata Flash-Next Coder IQ1_M. Its model ID and context are a snapshot; update `~/.pi/agent/models.json` and `settings.json` after changing the served model.
 - **Other:** `AI_API_URL` and `AI_API_KEY` from `.env`.
 
 Next: [TEST.md](./TEST.md), [USAGE.md](./USAGE.md).
@@ -52,10 +52,15 @@ measurement exists on this server yet, so every context it offers is untested. I
 
 ## Removed: the experimental arc-llm-lab setup (2026-12-14)
 
-The patched Vulkan engine with DFlash2 is gone from this server: `arc-llm-lab.service` was moved to
-`/root/arc-llm-lab.service.removed-20261214`, the service key was dropped from
-`/usr/local/sbin/llama-model-switch`, and its two weights (`unsloth__Qwen3.8-27B-UD-Q4_K_M.gguf`,
-`incoai__Qwen3.8-27B-DFlash2-Q4_K_M.gguf`, 16.4 GiB together) were deleted. `scripts/arc-llm-lab.service` and
-`scripts/arc-llm-lab.Dockerfile` are no longer in the tree; restore them from the commit before this one, then
-reinstall the unit, re-copy the helper and download both GGUFs into `/models/gguf` under those exact names if you want
-the engine back. The measurements in [TEST.md](./TEST.md) and [results.md](../results.md) stay valid history.
+The patched Vulkan engine, `arc-llm-lab.service` and both GGUF files (`unsloth/Qwen3.8-27B-GGUF` UD-Q4_K_M and
+`incoai/Qwen3.8-27B-DFlash2-GGUF`) were deleted from the server on 2026-12-14, together with the Dockerfile, the unit
+under `server/etc/systemd/system/`, and the helper's `arc-lab` service key. Its measurements stay in
+[results.md](../results.md) as history; they cannot be reproduced here any more.
+
+To put it back: rebuild the image from the pinned [arc-llm-lab](https://github.com/edagher92-coder/arc-llm-lab)
+patches on llama.cpp b11524 (`-DGGML_VULKAN=ON`, `-DLLAMA_BUILD_NUMBER=11524`), place both GGUFs in `/models/gguf` as
+`unsloth__Qwen3.8-27B-UD-Q4_K_M.gguf` and `incoai__Qwen3.8-27B-DFlash2-Q4_K_M.gguf`, reinstall the unit to
+`/etc/systemd/system/`, add the service back to the helper's `SERVICES` map, run `sudo systemctl daemon-reload`, and
+re-add the menu entry in `scripts/model--switch/model--switch.coding.ts`. None of that is measured on this box any
+more, so treat a reinstall as untested. Leftover server state: the Docker image `arc-llm-lab-experiment:local`
+(2.3 GB) and `/models/arc-llm-lab-experiment` (708 MB).

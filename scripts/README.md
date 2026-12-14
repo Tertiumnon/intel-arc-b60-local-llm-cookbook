@@ -46,8 +46,8 @@ Host ai-b60
 Install the helper and allow only that command without a password:
 
 ```powershell
-scp scripts/model--switch/llama-model-switch.py ai-b60:/tmp/llama-model-switch.py
-ssh -t ai-b60 'sudo install -o root -g root -m 755 /tmp/llama-model-switch.py /usr/local/sbin/llama-model-switch'
+scp server/usr/local/sbin/llama-model-switch ai-b60:/tmp/llama-model-switch
+ssh -t ai-b60 'sudo install -o root -g root -m 755 /tmp/llama-model-switch /usr/local/sbin/llama-model-switch'
 ssh -t ai-b60 'printf "%s ALL=(root) NOPASSWD: /usr/local/sbin/llama-model-switch\n" "$USER" | sudo tee /etc/sudoers.d/llama-model-switch >/dev/null && sudo chmod 440 /etc/sudoers.d/llama-model-switch && sudo visudo -cf /etc/sudoers.d/llama-model-switch'
 ssh -o BatchMode=yes ai-b60 id -un
 ```
@@ -57,9 +57,7 @@ Set `AI_SSH_HOST=ai-b60` in `.env`.
 ## switch
 
 Presets are in [model--switch/presets.json](./model--switch/presets.json): model file,
-context, MTP on or off, and whether the exact setting was tested. There is one entry group per model
-that is actually installed on the server; `bun run delete` lists what that is (21 presets as of
-2026-12-14). Add an entry when you add a model, and remove it with the weights when you delete them.
+context, MTP on or off, and whether the exact setting was tested.
 
 ```bash
 bun run switch --preset=NAME             # run a llama preset by name
@@ -75,7 +73,7 @@ GPU; install and set up Xenithium by hand first, see
 A preset sets only context, MTP, and the model. KV cache type and sampling stay
 as the server's unit file has them. For a new model, add an entry to `presets.json`.
 
-Each switch also writes `data/vscode.json` (the VS Code provider) and `data/pi.json`
+Each switch also writes `dist/vscode.json` (the VS Code provider) and `dist/pi.json`
 (for the Pi coding agent). Both have a placeholder key.
 
 ## pi
@@ -135,22 +133,23 @@ Suite version 3 records explicit sampling settings and strengthens the checks an
 scores are not directly comparable to earlier results. Functional checks cannot
 prove the TTL cache's required O(1) complexity. The tracked
 [agent benchmark fixtures](./model--quality/model--quality.agent.json) contain
-the earlier Pi batch and Kyra board prompts, starting files, and separate hidden
+the earlier Pi batch and board prompts, starting files, and separate hidden
 checks; keep hidden checks outside the agent workspace and execute generated code
 only in an appropriately isolated environment.
 
 ## Comparing coding models
 
-Run the same five complex checks across the coding choices (including Strata, llama.cpp and
-A3B choices):
+Run the same five complex checks across the coding choices still on the server (Strata Qwen4 UD-Q4_K_XL, llama.cpp
+Terse Coder and Qwen4, A3B choices):
 
 ```bash
-bun run test:quality:ctx49k:complex:all-models
-bun run test:quality:ctx57k:complex:all-models
 bun run test:quality:ctx64k:complex:all-models
 bun run test:quality:ctx64k:complex:all-models --limit=1 --models=qwen4
 bun run test:quality:ctx64k:complex:all-models --effort=medium --temperature=0.6
 ```
+
+`--allocation=49152` and `--allocation=57344` still exist as scripts, but the served ladder is 32K/64K/128K/256K, so
+they only work against a preset that serves at least that much.
 
 The allocation is the whole model window, not the input length. The input-content
 targets are respectively 32,768, 40,960, and 49,152 tokens, leaving room for an

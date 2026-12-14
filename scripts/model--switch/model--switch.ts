@@ -120,8 +120,8 @@ async function updateVsCode(modelId: string, context: number, vision: boolean, s
   await writeFile(file, `${JSON.stringify(providers, null, 2)}\n`);
   // Copies for the repo. The API key is replaced with a placeholder; the server does not check it.
   const current = providers.filter((entry) => String(entry.name ?? "").startsWith("Arc B60 (")).map((entry) => ({ ...entry, apiKey: "local" }));
-  await mkdir(path.join(root, "data"), { recursive: true });
-  await writeFile(path.join(root, "data", "vscode.json"), `${JSON.stringify(current, null, 2)}\n`);
+  await mkdir(path.join(root, "dist"), { recursive: true });
+  await writeFile(path.join(root, "dist", "vscode.json"), `${JSON.stringify(current, null, 2)}\n`);
   const baseUrl = url.replace(/\/chat\/completions$/, "");
   const piConfig = {
     $schema: "https://pi.dev/schemas/models.schema.json",
@@ -134,7 +134,7 @@ async function updateVsCode(modelId: string, context: number, vision: boolean, s
       },
     },
   };
-  await writeFile(path.join(root, "data", "pi.json"), `${JSON.stringify(piConfig, null, 2)}\n`);
+  await writeFile(path.join(root, "dist", "pi.json"), `${JSON.stringify(piConfig, null, 2)}\n`);
   console.log(`VS Code: ${file}`);
   console.log(JSON.stringify(model, null, 2));
 }
@@ -262,7 +262,9 @@ async function main() {
     }
     const model = modelSpec("HF_MODEL_REPO", "HF_MODEL_FILE");
     context = Number(required("MODEL_CONTEXT_TOKENS"));
-    if (!Number.isInteger(context) || context < 512 || context > 262144) throw new Error("MODEL_CONTEXT_TOKENS must be 512–262144");
+    if (!(contextSizes as readonly number[]).includes(context)) {
+      throw new Error(`MODEL_CONTEXT_TOKENS must be one of ${contextSizes.join(", ")}`);
+    }
     const mtp = Bun.env.MODEL_MTP || "0";
     if (mtp !== "0" && mtp !== "1") throw new Error("MODEL_MTP must be 0 or 1");
     // Keep .env in step with the served settings, so a later plain switch uses the same values.
@@ -299,7 +301,7 @@ async function main() {
     if ((match[1] === "qwen4") !== (match[2] === "UD-Q4_K_XL")) throw new Error("Qwen4 requires --model=qwen4:UD-Q4_K_XL; use a Qwen quant for the other families");
     // The 131K KV cache does not fit beside Inkling's 14.62 GiB of experts on the 24 GB B60, so the
     // engine exits before it is ready (Dec 6, 11:03). Refuse instead of leaving the server without a model.
-    const strataMaxContext: Record<string, number> = { "inkling-2-mini": 57344 };
+    const strataMaxContext: Record<string, number> = { "inkling-2-mini": 65536 };
     if (contextArg) {
       const max = strataMaxContext[match[1]];
       if (max && Number(contextArg) > max) throw new Error(`Strata ${match[1]} cannot run context ${contextArg} on this hardware; the maximum is ${max}. Use: bun run switch --service=strata --model=${selected} --context=${max}`);

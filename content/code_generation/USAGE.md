@@ -1,24 +1,23 @@
 # Code generation: usage
 
 The experimental arc-llm-lab engine was removed from the server on 2026-12-14 together with its weights; its
-measurements below are history, and [INSTALL.md](./INSTALL.md) says how it would come back.
+measurements are history, and [INSTALL.md](./INSTALL.md) says what a reinstall would take.
 
 ## Choose a model
 
 | Task | Model | Command |
 |---|---|---|
-| Kyra and interactive Pi coding (default) | Strata Flash-Next Coder IQ1_M, 131K | `bun run switch --service=strata --model=coder:IQ1_M` |
+| Interactive Pi coding (default) | Strata Flash-Next Coder IQ1_M, 131K | `bun run switch --service=strata --model=coder:IQ1_M` |
 | Faster long-repository work | Strata Coder IQ1_M, 131K | `bun run switch --service=strata --model=coder:IQ1_M` |
 | Full-expert Flash-Next | Strata Qwen IQ2_XS, 131K | `bun run switch --service=strata --model=qwen:IQ2_XS` |
 | Qwen4 (new architecture) | Strata Qwen4-35B-A3B UD-Q4_K_XL, 64K | `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL` |
-| Qwen4 on llama.cpp SYCL | Qwen4-35B-A3B UD-IQ4_XS, 32K/64K/128K | `bun run switch --preset=qwen4-35b:ctx64k` (flags in [plans](../../plans) — untested here) |
-| Hard algorithmic task | Strata Qwen4-35B-A3B, 49K | `bun run switch --preset=qwen4-strata:ctx49k` |
+| Qwen4 on llama.cpp SYCL | Qwen4-35B-A3B UD-IQ4_XS, 32K/64K/128K/256K | `bun run switch --preset=qwen4-35b:ctx64k` (the llama flags it needs are in `plans/` — untested here) |
 | Backup | Signal + Terse-Coder Q4_K_M, 131K | `bun run switch --preset=terse` |
 
-Qwen3.8-27B UD-Q4_K_M and the DFlash2 Vulkan engine are no longer installed here. Earlier comparisons had the SYCL
-configuration about twice as slow on short tasks and about five times slower on a 27K prompt, while the experimental
-Vulkan build was faster on one matched 30K prefill check ([results.md](../results.md)) — neither number can be
-reproduced on this server any more. See [models.md](../models.md) for what is left.
+Qwen3.8-27B UD-Q4_K_M, Qwen3.8-pi and the DFlash2 Vulkan engine are no longer installed here. Earlier comparisons had
+the SYCL configuration about twice as slow on short tasks and about five times slower on a 27K prompt, while the
+experimental Vulkan build was faster on one matched 30K prefill check ([results.md](../results.md)) — none of those
+numbers can be reproduced on this server any more. See [models.md](../models.md) for what is left.
 
 ## Switch
 
@@ -27,23 +26,28 @@ bun run switch:coding           # choose engine, model, then context (recommende
 bun run switch:list             # all llama presets and their test status
 ```
 
-Only the models still on the server have presets since the 2026-12-14 cleanup: Signal +
-Terse-Coder, Qwen4-35B-A3B (llama UD-IQ4_XS and Strata UD-Q4_K_XL), Qwen3.8 UD-Q4_K_M and the TTS model.
-The default contexts are 131,072 tokens for both Flash-Next Strata models, Signal and Qwen3.8 UD-Q4_K_M; 65,536 for
-Qwen4; and 32,768/65,536/131,072 for the llama Qwen4 preset. `bun run switch:list` shows which exact llama
-settings were tested. IQ2_XS has
-started at 131K and passed two ~27K-input checks. Context includes input and output;
-the VS Code input limit reserves room for output and headroom. Signal was slow on long prompts.
-The menu offers 32,768, 49,152, 57,344, and 65,536 tokens, plus the existing default where different. Strata context variants use separate config and runner files. Inkling tops out at 57,344: its 14.62 GiB of experts leave no room for the 131K KV cache on the 24 GB B60, and the engine exits before it is ready, so the menu does not offer more. Except for previously recorded settings and the 49K service checks, context variants are untested on the B60 and may not fit in VRAM. For coding evaluation, use at least 49K allocated context.
+The context ladder is fixed to four sizes — 32,768, 65,536, 131,072 and 262,144 tokens — and every
+coding service offers them. `bun run switch:list` shows which exact llama settings were tested.
+Default contexts: 131,072 for both Flash-Next Strata models, Signal Terse Coder and Qwen3.8
+UD-Q4_K_M; 65,536 for Qwen3.8 IQ3_M and UD-Q4_K_XL (Unsloth), Qwen3.6 27B, Swift 1.5, Dirk, Pi,
+Arc-tuned, ThinkingCap and Qwen4 on Strata; 32,768 for the Qwen4 35B GGUF and Xenithium. Dirk and
+ThinkingCap are untested at their 64K default. IQ2_XS has started at 131K and passed two ~27K-input
+checks. Context includes input and output; the VS Code input limit reserves room for output and
+headroom. Signal was slow on long prompts. Strata context variants use separate config and runner
+files. Inkling cannot take 131,072 or 262,144: its 14.62 GiB of experts leave no room for the KV
+cache on the 24 GB B60, so its menu stops at 65,536, which is untested (the last tested size was
+the former 57,344). Everything else besides previously recorded settings and the 64K service checks
+is untested on the B60 and may not fit in VRAM — 262,144 has never been run here. For coding
+evaluation, use at least 65,536 allocated tokens.
 
-After a switch the VS Code provider and `data/pi.json` match the served model. Run `bun run pi` to
+After a switch the VS Code provider and `dist/pi.json` match the served model. Run `bun run pi` to
 update Pi's model and default selection while preserving its thinking level and other settings.
 Reload the VS Code model picker if it still shows the old one.
 
 ## Add a new coding model
 
 1. Read its Hugging Face card, license and file list; do not guess file names.
-2. Try it: `MODEL_CONTEXT_TOKENS=49152 bun run switch --service=llama --model=OWNER/REPO/FILE.gguf`.
+2. Try it: `MODEL_CONTEXT_TOKENS=65536 bun run switch --service=llama --model=OWNER/REPO/FILE.gguf`.
 3. Run `bun run test:model:speed` and `bun run test:model:quality`.
 4. Add a preset to [presets.json](../../scripts/model--switch/presets.json), mark `"tested": true`
    only for the exact context you ran, and record the decision at the top of [recommendations.md](../recommendations.md).
