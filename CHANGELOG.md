@@ -37,6 +37,15 @@
 
 ### Changed
 
+- **Quality runs now know which reasoning levels a model actually has.** The new
+  `scripts/model--quality/model--quality.reasoning.ts` records the chat-template levels verified for each served model:
+  Signal Terse Coder accepts none/low/medium (from the 2026-11-27 suite), while Qwen4-35B-A3B, the Qwen3.8 builds and
+  Inkling have **no verified level**. A level a model does not have is no longer sent as `reasoning_effort`; for an
+  unverified model the suite runs once with the parameter omitted and says so on stdout and in `test-results/runs.jsonl`
+  (`reasoningEffort: "unspecified"`). `test:quality:*:all-models` skips a model that cannot take the requested level
+  instead of switching to it and measuring nothing. Requesting a level nothing accepts fails before any switch, naming
+  the accepted list. **The table's unknowns are still unknown** — verifying a template is a manual step.
+
 - **128K is the recommended context everywhere.** Every real task on this server is large, so `bun run switch:coding`
   marks the 131,072 rung as the pick for llama.cpp and Strata (Strata Qwen4 UD-Q4_K_XL and Xenithium joined it), and
   the llama preset family now puts its base name at 128K with `:ctx32k` variants next to `:ctx64k` and `:ctx256k`, the

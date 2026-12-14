@@ -2,6 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 
 import { ask, countTokens } from "./model--quality.api";
 import { sampling } from "./model--quality.constants";
+import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
 import { updateComparisonPage } from "./model--quality.report";
 import type { Comparison, ComparisonRow } from "./model--quality.types";
 import type { Task } from "./model--quality.types";
@@ -80,6 +81,35 @@ test("sampling parameters are sent explicitly to the model", async () => {
   expect(request.top_p).toBe(0.95);
   expect(request.top_k).toBe(20);
   expect(request.seed).toBe(42);
+  expect(request.reasoning_effort).toBe("low");
+});
+
+test("a null effort leaves reasoning_effort out of the request", async () => {
+  let request: Record<string, unknown> = {};
+  spyOn(globalThis, "fetch").mockImplementation(Object.assign(async (_url: string | URL | Request, options?: RequestInit): Promise<Response> => {
+    request = JSON.parse(String(options?.body)) as Record<string, unknown>;
+    return new Response('data: {"choices":[{"finish_reason":"stop","delta":{"content":"ok"}}],"usage":{"completion_tokens":1,"prompt_tokens":2}}\n\ndata: [DONE]\n\n');
+  }, { preconnect: originalFetch.preconnect }) as typeof fetch);
+  const reply = await ask({ api: { base: "http://example.test/v1", key: "local", model: "test", strata: false }, prompt: "test", effort: null, maxTokens: 8192 });
+  expect(Object.hasOwn(request, "reasoning_effort")).toBe(false);
+  expect(reply.text).toBe("ok");
+});
+
+test("only levels the chat template is known to accept are requested", () => {
+  // Terse Coder has verified low and medium; a Qwen4 label has none, so the suite runs once without an effort.
+  const terse = resolveEfforts(["low", "medium", "high"], "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf");
+  expect(terse.efforts).toEqual(["low", "medium"]);
+  expect(terse.sendEffort).toBe(true);
+  expect(terse.note).toContain("skipped high");
+  const qwen4 = resolveEfforts(["low", "medium"], "qwen4-35b-a3b-ud-q4_k_xl");
+  expect(qwen4.efforts).toEqual(["unspecified"]);
+  expect(qwen4.sendEffort).toBe(false);
+  expect(qwen4.note).toContain("no reasoning_effort");
+  // Nothing in the table for an unfamiliar model: same treatment, and the note says what to do about it.
+  expect(resolveEfforts(["medium"], "some-untried-model").sendEffort).toBe(false);
+  expect(reasoningSupportFor("ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF").source).toContain("model cards");
+  // A specific quant wins over its family when both have an entry.
+  expect(reasoningSupportFor("Signal-3.8-27B-Terse-Coder").efforts).toEqual(["none", "low", "medium"]);
 });
 
 test("comparison rejects unsupported allocations and task counts before switching models", async () => {

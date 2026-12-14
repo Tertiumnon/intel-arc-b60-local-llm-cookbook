@@ -48,7 +48,15 @@ export type QualityOptions = {
   group?: "basic" | "complex" | "long";
 };
 
+/** What the served model's chat template accepts; see model--quality.reasoning.ts. */
+export type EffortPlan = {
+  efforts: string[];
+  sendEffort: boolean;
+  note: string;
+};
+
 export type QualityRun = {
+  effortPlan: EffortPlan;
   api: QualityApi;
   host: string;
   context: number;

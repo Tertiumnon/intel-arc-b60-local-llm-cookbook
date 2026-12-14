@@ -4,6 +4,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { contextHeadroom, defaultMaxTokens, sampling } from "./model--quality.constants";
+import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
 import { updateComparisonPage } from "./model--quality.report";
 import type { Comparison, ComparisonRow, Task } from "./model--quality.types";
 import { codingArgs, codingModels } from "../model--switch/model--switch.coding";
@@ -80,8 +81,24 @@ const main = async (): Promise<void> => {
   process.stdout.write(`Comparing ${choices.length} approaches: allocation ${allocation}, prompt target ${inputs[allocation]}, ${limit} tasks, ${effort}, temperature ${temperature}. Client config is unchanged; restore your model after the run.\n`);
   for (const choice of choices) {
     process.stdout.write(`\n${choice.label}\n`);
+    const plan = resolveEfforts([effort], choice.label);
     const row: ComparisonRow = { model: choice.label, switchExit: null, qualityExit: null, resultFile: "", passed: 0, failed: 0, incomplete: 0, errors: 0, seconds: 0, completionTokens: 0, inputMin: null, inputMax: null, note: "" };
     rows.push(row);
+    // Ask for a level the chat template does not have and the run measures nothing; skip the model instead of
+    // switching to it. Verify the template and update model--quality.reasoning.ts before comparing at that level.
+    if (!plan.efforts.length) {
+      row.note = `skipped: ${plan.note}`;
+      process.stdout.write(`${row.note}
+Its template is only known to accept ${(reasoningSupportFor(choice.label).efforts ?? []).join(", ") || "no verified level"}.
+`);
+      await save();
+      continue;
+    }
+    if (plan.note) {
+      row.note = plan.note;
+      process.stdout.write(`${plan.note} The suite runs once without reasoning_effort, so this row is not comparable at ${effort}.
+`);
+    }
     await save();
     const switched = await run(["scripts/model--switch/model--switch.ts", ...codingArgs(choice, allocation), "--benchmark"]);
     row.switchExit = switched.code;
@@ -97,7 +114,7 @@ const main = async (): Promise<void> => {
         await save();
         continue;
       }
-      const quality = await run(["scripts/model--quality/model--quality.ts", "--group=complex", `--context=${inputs[allocation]}`, `--efforts=${effort}`, `--limit=${limit}`, `--temperature=${temperature}`, `--seed=${seed}`, `--max-tokens=${maxTokens}`]);
+      const quality = await run(["scripts/model--quality/model--quality.ts", "--group=complex", `--context=${inputs[allocation]}`, `--efforts=${plan.efforts.join(",")}`, `--limit=${limit}`, `--temperature=${temperature}`, `--seed=${seed}`, `--max-tokens=${maxTokens}`]);
       row.qualityExit = quality.code;
       row.resultFile = /Saved: (.+)/.exec(quality.output)?.[1]?.trim() ?? "";
       if (row.resultFile) {

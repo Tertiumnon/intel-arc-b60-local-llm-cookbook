@@ -1,0 +1,74 @@
+// Which reasoning levels each served model is known to accept on this B60.
+//
+// A `null` list means nobody has verified the model's chat template here yet, so the suite sends no
+// `reasoning_effort` at all instead of a level the runtime may silently ignore or reject. Sending a level a model
+// does not have makes a "medium" row indistinguishable from a non-thinking answer, which is worse than saying
+// nothing was requested. Verify one short completion per level, then replace `null` with the accepted list and
+// record what the check showed. Nothing below was measured except where the source says so.
+//
+// Keys are matched case-insensitively against the served model id or menu label; the longest match wins, so a
+// specific quant can override its family.
+
+export const reasoningLevels = ["none", "low", "medium", "high", "xhigh"] as const;
+
+export type ReasoningSupport = { efforts: readonly string[] | null; source: string };
+
+export const reasoningTable: Readonly<Record<string, ReasoningSupport>> = {
+  "signal-3.8-27b-terse-coder": {
+    efforts: ["none", "low", "medium"],
+    source: "the 2026-11-27 llama.cpp SYCL suite requested low and medium at 57,344 context and both completed (content/results.md); whether each level changed behaviour was not checked and high/xhigh were never tried",
+  },
+  "qwen4-35b-a3b": {
+    efforts: null,
+    source: "no reasoning-level support confirmed for this chat template on the B60, on either runtime",
+  },
+  "qwen3.8": {
+    efforts: null,
+    source: "model cards recommend xhigh/medium/low for thinking mode, but no served GGUF's template was verified here",
+  },
+  inkling: {
+    efforts: null,
+    source: "no reasoning documentation checked for the SQ-20 build",
+  },
+};
+
+export const undeclaredReasoning: ReasoningSupport = {
+  efforts: null,
+  source: "there is no entry for it in scripts/model--quality/model--quality.reasoning.ts yet",
+};
+
+const supportFor = (model: string): ReasoningSupport => {
+  const needle = model.toLowerCase();
+  const matches = Object.keys(reasoningTable).filter((key) => needle.includes(key));
+  if (!matches.length) return undeclaredReasoning;
+  return reasoningTable[matches.sort((left, right) => right.length - left.length)[0]!] ?? undeclaredReasoning;
+};
+
+export type EffortPlan = {
+  /** Levels to run. A single `unspecified` level means the suite runs once without asking for a level. */
+  efforts: string[];
+  /** False when the request must omit `reasoning_effort`. */
+  sendEffort: boolean;
+  note: string;
+};
+
+/** The table entry that matches `model`, or the undeclared one. */
+export const reasoningSupportFor = (model: string): ReasoningSupport => supportFor(model);
+
+/** Resolve the requested levels against what `model` is known to accept. */
+export const resolveEfforts = (requested: readonly string[], model: string): EffortPlan => {
+  const support = supportFor(model);
+  if (!support.efforts) {
+    return {
+      efforts: requested.length ? ["unspecified"] : [],
+      sendEffort: false,
+      note: `${model}: no verified reasoning levels (${support.source}). Requests carry no reasoning_effort and every task runs once at the template default.`,
+    };
+  }
+  const accepted = support.efforts.filter((level): level is string => (requested as readonly string[]).includes(level));
+  return {
+    efforts: accepted,
+    sendEffort: true,
+    note: accepted.length === requested.length ? "" : `${model}: skipped ${requested.filter((level) => !accepted.includes(level)).join(", ")} - its chat template is only known to accept ${support.efforts.join(", ")} (${support.source}).`,
+  };
+};

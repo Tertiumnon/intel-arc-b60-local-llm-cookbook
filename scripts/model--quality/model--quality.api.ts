@@ -15,14 +15,15 @@ export const countTokens = async (api: QualityApi, text: string): Promise<number
   return count;
 };
 
+/** Send one task. A `null` effort omits `reasoning_effort` entirely - see model--quality.reasoning.ts. */
 export const ask = async (options: {
-  api: QualityApi; prompt: string; effort: string; maxTokens: number; temperature?: number; seed?: number;
+  api: QualityApi; prompt: string; effort: string | null; maxTokens: number; temperature?: number; seed?: number;
 }): Promise<QualityReply> => {
   const { api, prompt, effort, maxTokens } = options;
   const started = performance.now();
   const response = await fetch(`${api.base}/chat/completions`, {
     method: "POST", headers: { Authorization: `Bearer ${api.key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ ...sampling, temperature: options.temperature === undefined ? sampling.temperature : options.temperature, seed: options.seed === undefined ? sampling.seed : options.seed, model: api.model, messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, reasoning_effort: effort, stream: true, stream_options: { include_usage: true } }),
+    body: JSON.stringify({ ...sampling, temperature: options.temperature === undefined ? sampling.temperature : options.temperature, seed: options.seed === undefined ? sampling.seed : options.seed, model: api.model, messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, ...(effort === null ? {} : { reasoning_effort: effort }), stream: true, stream_options: { include_usage: true } }),
     signal: AbortSignal.timeout(3600000),
   });
   if (!response.ok) {

@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { ask, countTokens } from "./model--quality.api";
 import { contextHeadroom, sampling } from "./model--quality.constants";
+import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
 import { checkSandbox } from "./model--quality.sandbox";
 import type { QualityResult, QualityRun, Task } from "./model--quality.types";
 import { checkCommit, extractCode, hasForbiddenEvaluation, longPrompt, looping, orderTasks, parseOptions } from "./model--quality.utils";
@@ -87,7 +88,7 @@ const judge = async (run: QualityRun, task: Task, result: QualityResult): Promis
 const evaluate = async (run: QualityRun, task: Task, result: QualityResult): Promise<void> => {
   const started = performance.now();
   try {
-    const reply = await ask({ api: run.api, prompt: await promptFor(run, task), effort: result.effort, maxTokens: run.options.maxTokens, temperature: run.options.temperature, seed: run.options.seed });
+    const reply = await ask({ api: run.api, prompt: await promptFor(run, task), effort: run.effortPlan.sendEffort ? result.effort : null, maxTokens: run.options.maxTokens, temperature: run.options.temperature, seed: run.options.seed });
     Object.assign(result, reply, { seconds: Math.round(reply.seconds * 10) / 10, repeatedLines: looping(reply.text + reply.reasoning) });
   } catch (error) {
     result.status = "error";
@@ -109,10 +110,10 @@ const runTasks = async (run: QualityRun, tasks: Task[]): Promise<void> => {
   hasher.update(JSON.stringify({ tasks, fixtures: run.fixtures, agent: await Bun.file(path.join(import.meta.dir, "model--quality.agent.json")).text() }));
   const suiteHash = hasher.digest("hex");
   const save = async (): Promise<void> => {
-    await writeFile(`${outFile}.tmp`, JSON.stringify({ suiteVersion: 3, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, options, results }, null, 2) + "\n");
+    await writeFile(`${outFile}.tmp`, JSON.stringify({ suiteVersion: 3, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, reasoning: run.effortPlan, options, results }, null, 2) + "\n");
     await rename(`${outFile}.tmp`, outFile);
   };
-  for (const effort of options.efforts) {
+  for (const effort of run.effortPlan.efforts) {
     for (const task of tasks) {
       const result: QualityResult = { task: task.id, effort, status: "running", pass: null, finish: "", completionTokens: null, promptTokens: null, seconds: 0, repeatedLines: false, note: "", text: "", reasoning: "" };
       results.push(result);
@@ -120,16 +121,21 @@ const runTasks = async (run: QualityRun, tasks: Task[]): Promise<void> => {
       await evaluate(run, task, result);
       await save();
       const { text: _text, reasoning: _reasoning, ...summary } = result;
-      await appendFile(path.join(root, "test-results", "runs.jsonl"), JSON.stringify({ time: new Date().toISOString(), test: "quality", suiteVersion: 3, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, maxTokens: options.maxTokens, temperature: options.temperature, topP: sampling.top_p, topK: sampling.top_k, minP: sampling.min_p, seed: options.seed, group: task.group ?? "basic", contextTokens: task.group === "long" || (task.group === "complex" && options.padded) ? options.contextTokens : null, depth: task.group === "long" ? options.depth : null, rep: options.rep, reasoningEffort: effort, ...summary }) + "\n");
+      await appendFile(path.join(root, "test-results", "runs.jsonl"), JSON.stringify({ time: new Date().toISOString(), test: "quality", suiteVersion: 3, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, maxTokens: options.maxTokens, temperature: options.temperature, topP: sampling.top_p, topK: sampling.top_k, minP: sampling.min_p, seed: options.seed, group: task.group ?? "basic", contextTokens: task.group === "long" || (task.group === "complex" && options.padded) ? options.contextTokens : null, depth: task.group === "long" ? options.depth : null, rep: options.rep, reasoningEffort: run.effortPlan.sendEffort ? effort : "unspecified", ...summary }) + "\n");
       process.stdout.write(`${effort.padEnd(6)} ${task.id.padEnd(24)} ${result.status.toUpperCase()} tokens=${result.completionTokens} secs=${result.seconds} finish=${result.finish}${result.repeatedLines ? " repeated-lines" : ""} ${result.note}\n`);
     }
   }
-  for (const effort of options.efforts) {
+  for (const effort of run.effortPlan.efforts) {
     const rows = results.filter((result) => result.effort === effort);
     process.stdout.write(`${effort}: ${rows.filter((result) => result.status === "pass").length} pass, ${rows.filter((result) => result.status === "fail").length} fail, ${rows.filter((result) => result.status === "incomplete").length} incomplete, ${rows.filter((result) => result.status === "error").length} error\n`);
   }
   process.stdout.write(`Saved: ${outFile}\n`);
   if (results.some((result) => result.status === "error" || result.status === "incomplete")) process.exitCode = 1;
+};
+
+const supportedHint = (model: string): string => {
+  const support = reasoningSupportFor(model);
+  return support.efforts ? support.efforts.join("|") : "none";
 };
 
 const main = async (): Promise<void> => {
@@ -143,6 +149,12 @@ const main = async (): Promise<void> => {
   const tasks = options.group === "complex" ? selected.slice(0, options.limit) : selected;
   if (!tasks.length) throw new Error("No quality tasks match --group - check tasks.json");
   if (tasks.some((task) => task.group === "long" || (task.group === "complex" && options.padded)) && options.contextTokens + options.maxTokens + contextHeadroom > context) throw new Error("--context plus --max-tokens and template headroom exceeds the server context - reduce one of them");
+  const effortPlan = resolveEfforts(options.efforts, api.model);
+  if (!effortPlan.efforts.length) {
+    throw new Error(`The served model ${api.model} accepts none of the requested reasoning levels - ${effortPlan.note}. Pass --efforts=${supportedHint(api.model)} or verify the chat template and update scripts/model--quality/model--quality.reasoning.ts`);
+  }
+  if (effortPlan.note) process.stdout.write(`${effortPlan.note}
+`);
   const fixtures = {
     "./pricing/rules.js": await Bun.file(path.join(import.meta.dir, "context/pricing-current.js")).text(),
     "./pricing/rules.legacy.js": await Bun.file(path.join(import.meta.dir, "context/pricing-legacy.js")).text(),
@@ -155,7 +167,7 @@ const main = async (): Promise<void> => {
     const check = await checkSandbox({ host, task: sample, code: "function sortUnique(nums) { return [...new Set(nums)].sort((a, b) => a - b); }", fixtures });
     if (!check.pass) throw new Error(`Quality sandbox self-check failed: ${check.note}`);
   }
-  await runTasks({ api, context, host, options, fixtures, prompts: new Map() }, tasks);
+  await runTasks({ effortPlan, api, context, host, options, fixtures, prompts: new Map() }, tasks);
 };
 
 await main().catch((error: Error) => {

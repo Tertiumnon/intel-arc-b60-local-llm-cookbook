@@ -11,7 +11,7 @@ the root `.env` (copy `.env.example`).
 | `switch --service=strata --model=inkling-2-mini:SQ-20` | Switch to installed Inkling SQ-20 on Strata (65K is the only installed context) |
 | `switch --service=xenithium --model=RUNNER_TAG` | Switch to an installed Xenithium runner (experimental, unmeasured) |
 | `test:model:speed` | Speed test on the served model |
-| `test:model:quality` | Quality tasks at low and medium reasoning |
+| `test:model:quality` | Quality tasks at the reasoning levels this model is known to accept (low + medium for Terse Coder; one pass without an effort level elsewhere) |
 | `image:download:qwen`, `image:download:z-image` | Download image models to the server |
 | `image:start` | Start ComfyUI for image generation (stops the language model) |
 | `3d:download`, `3d:start` | Download Hunyuan3D 2.1 and start its ComfyUI |
@@ -162,7 +162,13 @@ bun run test:model:quality --group=long --context=30000 --max-tokens=8192
 Use a coding model with at least 49,152 allocated context tokens. `--context` is
 the long prompt content target, measured with the selected backend tokenizer;
 the runner reserves additional chat-template space and checks the output cap.
-Choose only reasoning levels supported by the model's chat template. Pass, fail,
+Reasoning levels are checked against [`model--quality.reasoning.ts`](./model--quality/model--quality.reasoning.ts),
+which lists what each served model's chat template is **known** to accept on this B60. A level a model does not have
+is never sent: Terse Coder runs at low and medium, while Qwen4-35B-A3B, the Qwen3.8 builds and Inkling have no
+verified level, so their run collapses to a single pass with `reasoning_effort` left out entirely (recorded as
+`unspecified`). That avoids the worst outcome — a "medium" row that was really a non-thinking answer. Ask for a level
+nothing accepts and the run fails before switching anything, naming the accepted list. Verify a template by hand, then
+move that entry from `null` to its levels. Pass, fail,
 incomplete and request/sandbox error are reported separately. Responses and
 reasoning are saved in a uniquely named, gitignored `test-results/quality/` file;
 partial runs retain their current task. Avoid sharing these files without review.
