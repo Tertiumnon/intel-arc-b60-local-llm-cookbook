@@ -57,6 +57,41 @@ before trying another. Defaults are quoted from ggml-org/llama.cpp `docs/backend
 
 Run the helper's tests after changing its knob table: `python3 scripts/engine--tune/engine--tune.test.py`.
 
+## The whole evening in one command (`suite`)
+
+`bun run suite` does the update, the switches and the measurements in order and saves everything. The plan is data:
+`scripts/benchmark--suite/matrix.json`, one entry per configuration.
+
+```bash
+bun run suite:dry                                  # print the plan, touch nothing
+bun run suite                                      # confirm, update engines, then every entry
+bun run suite -- --only=qwen4-baseline,qwen4-mmid   # a subset
+bun run suite -- --no-updates                       # measure only
+bun run suite -- --matrix=plans/mine.json           # your own plan
+bun run suite -- --keep-going                       # survive a failing entry
+```
+
+Per entry the runner: clears every SYCL switch, sets the ones the entry names (skipped for Strata and Xenithium, which
+do not read `GGML_SYCL_*`), switches to the preset with `model--switch.ts`, runs the speed test with
+`SPEED_TEST_MODEL` emptied so it measures whatever just came up instead of a stale `.env` value, then the quality
+suite if the entry asks for it. Each entry's appended `test-results/runs.jsonl` lines are folded into that row.
+
+Results land in `test-results/suite/<timestamp>/`: `results.md` (one table row per configuration: decode tok/s, TTFT,
+prefill, quality pass count, status), `results.json` (the same plus every raw run line and each command's exit code)
+and `plan.json`. The sub-commands keep their own copies under `test-results/`.
+
+Guards, in the order they fire:
+
+- every matrix entry is checked against `presets.json` before anything runs — an unknown preset, a context that does not
+  match the preset, a knob name outside the helper's table or an entry that measures nothing stops the run at once;
+- `install:server` must report no drift, because a stale root helper does not know the current knob names;
+- it will not ask you in a non-interactive shell, so pipe it or pass `--yes`;
+- a failing measure step ends the run unless `--keep-going`; update failures are recorded and the measurements continue,
+  since the versions snapshots show what actually moved.
+
+Nothing here is measured yet: the shipped matrix is the plan from [plans/todo.md](../plans/todo.md), and its first real
+run is what fills `content/results.md`. Tests for the plan handling: `bun test scripts/benchmark--suite`.
+
 ## Engine versions and updates
 
 `bun run versions` only reads: git tags on the server, the Strata CLI and its signed update feed,

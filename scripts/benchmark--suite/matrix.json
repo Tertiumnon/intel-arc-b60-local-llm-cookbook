@@ -1,0 +1,96 @@
+{
+  "_comment": "Plan for `bun run suite`. Every entry is one switch-plus-measure step: clear the SYCL switches, set the ones listed here, switch to the preset (its context must match), then measure. Nothing in this file has been measured on the B60 yet - the first run fills these rows in. Preset names come from scripts/model--switch/presets.json; knob names come from scripts/engine--tune/engine--tune.knobs.ts.",
+  "entries": [
+    {
+      "name": "terse-baseline",
+      "preset": "terse",
+      "context": 131072,
+      "knobs": [],
+      "measure": ["speed"],
+      "iterations": 3,
+      "noReasoning": true,
+      "note": "Signal Terse Coder MTP at 128K with no SYCL switches: the control every other llama.cpp row here is compared against"
+    },
+    {
+      "name": "qwen4-baseline",
+      "preset": "qwen4-35b",
+      "context": 131072,
+      "knobs": [],
+      "measure": ["speed", "quality"],
+      "iterations": 3,
+      "noReasoning": true,
+      "quality": { "group": "basic" },
+      "note": "Qwen4-35B-A3B UD-IQ4_XS at 128K, no MTP, qwen4 profile (mmap + lazy + token embeddings on CPU)"
+    },
+    {
+      "name": "qwen4-mtp",
+      "preset": "qwen4-35b-mtp",
+      "context": 131072,
+      "knobs": [],
+      "measure": ["speed"],
+      "iterations": 3,
+      "noReasoning": true,
+      "note": "Same model with the MTP head as a draft: decode should rise if the draft layer earns its VRAM"
+    },
+    {
+      "name": "qwen4-moe-cache",
+      "preset": "qwen4-35b-moe",
+      "context": 131072,
+      "knobs": [],
+      "measure": ["speed"],
+      "iterations": 3,
+      "noReasoning": true,
+      "note": "--moe-cache-mib 4096, still an unmeasured guess from Unsloth's guidance"
+    },
+    {
+      "name": "qwen4-sparsefa",
+      "preset": "qwen4-35b",
+      "context": 131072,
+      "knobs": ["sparsefa"],
+      "measure": ["speed"],
+      "iterations": 3,
+      "noReasoning": true,
+      "note": "GGML_SYCL_SPARSE_FA=1; Qwen4 uses full_attention_interval 4, so this is the switch most likely to matter here"
+    },
+    {
+      "name": "qwen4-mmid",
+      "preset": "qwen4-35b",
+      "context": 131072,
+      "knobs": ["mmid-schedule"],
+      "measure": ["speed"],
+      "iterations": 3,
+      "noReasoning": true,
+      "note": "GGML_SYCL_MMID_SCHED=3; drops the heuristic that pushes batches over 64 routed rows per expert to the library GEMM"
+    },
+    {
+      "name": "qwen4-gather-off",
+      "preset": "qwen4-35b",
+      "context": 131072,
+      "knobs": ["xmx-gather-types"],
+      "measure": ["speed"],
+      "iterations": 3,
+      "noReasoning": true,
+      "note": "GGML_SYCL_XMX_GATHER_TYPES=0; if clearing it costs nothing, our quant or build is not using those paths"
+    },
+    {
+      "name": "qwen4-esimd-off",
+      "preset": "qwen4-35b",
+      "context": 131072,
+      "knobs": ["xmx-esimd"],
+      "measure": ["speed"],
+      "iterations": 3,
+      "noReasoning": true,
+      "note": "GGML_SYCL_ENABLE_XMX_ESIMD=0; it mostly helps MTP and short prompts, so flat here is expected"
+    },
+    {
+      "name": "strata-qwen4-baseline",
+      "preset": "qwen4-strata:ctx128k",
+      "context": 131072,
+      "knobs": [],
+      "measure": ["speed"],
+      "iterations": 3,
+      "noReasoning": true,
+      "note": "Strata's own Qwen4 UD-Q4_K_XL engine at the same allocation, as the control beside every llama.cpp row (SYCL switches do not apply to Strata)"
+    }
+  ]
+}

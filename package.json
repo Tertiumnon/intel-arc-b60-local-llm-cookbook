@@ -28,6 +28,8 @@
     "install:server": "bun scripts/server--install/server--install.ts",
     "versions": "bun scripts/engine--versions/engine--versions.ts",
     "tune:list": "bun scripts/engine--tune/engine--tune.ts",
+    "suite": "bun scripts/benchmark--suite/benchmark--suite.ts",
+    "suite:dry": "bun scripts/benchmark--suite/benchmark--suite.ts --dry-run",
     "tune:sparsefa": "bun scripts/engine--tune/engine--tune.ts sparsefa",
     "tune:mmid": "bun scripts/engine--tune/engine--tune.ts mmid-schedule",
     "tune:gather": "bun scripts/engine--tune/engine--tune.ts xmx-gather-types",

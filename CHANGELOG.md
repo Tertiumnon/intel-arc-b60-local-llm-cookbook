@@ -17,6 +17,15 @@
 
 ### Added
 
+- **The whole evaluation in one command**: `bun run suite` (and `bun run suite:dry`) updates Strata, llama.cpp and
+  Xenithium, then works through `scripts/benchmark--suite/matrix.json` - clear the SYCL switches, set the ones an entry
+  names, switch to its preset, run the speed test and the quality suite, save a row per configuration to
+  `test-results/suite/<timestamp>/results.md` and `results.json`. Entries are validated against `presets.json` and the
+  helper's knob table before anything on the server is touched, drift in `server/` stops the run, and a non-interactive
+  shell has to pass `--yes`. The shipped matrix is Qwen4, Terse Coder and Strata at 131,072 with each SYCL switch on its
+  own; **nothing in it has been measured on this B60 yet**, so `content/results.md` still has no Qwen4 row. Only
+  `bun run suite:dry` was exercised here.
+
 - **One command per Intel SYCL switch, reversible in one more**: `tune:list`, `tune:sparsefa`, `tune:mmid`,
   `tune:gather`, `tune:esimd`, `tune:graph`, `tune:set`, `tune:unset` and `tune:reset` put `-e NAME=VALUE` on the Docker
   command inside `llama-cpp.service` through `llama-model-switch --sycl`, which owns the names and the values it accepts
