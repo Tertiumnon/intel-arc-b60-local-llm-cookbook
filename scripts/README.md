@@ -186,7 +186,8 @@ bun run test:quality:ctx64k:complex:all-models --limit=1 --models=qwen4
 bun run test:quality:ctx64k:complex:all-models --effort=medium --temperature=0.6
 ```
 
-The served ladder is 32K/64K/128K/256K and each allocation needs its prompt target:
+The served ladder is 32K/64K/128K/256K; the menu marks **128K as the recommended rung** because every real task
+here is large, and the smaller rungs exist to find where a model stops loading. Each allocation needs its prompt target:
 
 ```bash
 bun run test:quality:ctx64k:complex:all-models      # allocation 65536,  49,152 prompt tokens

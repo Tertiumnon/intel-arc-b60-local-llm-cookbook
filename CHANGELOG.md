@@ -37,6 +37,14 @@
 
 ### Changed
 
+- **128K is the recommended context everywhere.** Every real task on this server is large, so `bun run switch:coding`
+  marks the 131,072 rung as the pick for llama.cpp and Strata (Strata Qwen4 UD-Q4_K_XL and Xenithium joined it), and
+  the llama preset family now puts its base name at 128K with `:ctx32k` variants next to `:ctx64k` and `:ctx256k`, the
+  same shape the Terse Coder presets already had. Smaller rungs stay selectable but are documented as diagnostics for
+  finding where a model stops loading, not as benchmarks; `AGENTS.md` now asks for measurements at 131,072. Xenithium's
+  ladder stops at 131,072 too, which is what its installed runner serves (`XEN_MAX_CONTEXT`) — offering 262,144 could
+  only ever be refused. **The 128K Qwen4 presets are untested**; nothing here was measured on the B60.
+
 - The Strata menu now offers only contexts that have both a config and a runner on the server (checked read-only):
   Coder IQ1_M 32K/64K/128K, Qwen IQ2_XS 64K/128K, Inkling SQ-20 65K only, Qwen4 UD-Q4_K_XL 64K/128K. The dead
   `qwen4-strata:ctx32k` and `qwen4-strata:ctx256k` presets are gone, so no menu choice fails with a missing file.

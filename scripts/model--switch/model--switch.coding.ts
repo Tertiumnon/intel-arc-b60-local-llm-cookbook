@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
-import { contextSizes } from "./model--switch.constants";
+import { contextSizes, preferredContext } from "./model--switch.constants";
 import { detectHardware, describeHardware } from "./model--switch.hardware";
 
 type Preset = { service: string; model: string; context: number; mtp: boolean; profile?: string; tts?: boolean };
@@ -22,7 +22,8 @@ type CodingEngine = {
 
 const sortedContexts = (contexts: Iterable<number>): number[] => [...new Set(contexts)].sort((a, b) => a - b);
 const contextText = (size: number): string => `${size.toLocaleString("en-US")} tokens`;
-const fullLadder = sortedContexts(contextSizes);
+// Xenithium's installed runner caps XEN_MAX_CONTEXT at 131,072, so it never reaches the top rung.
+const xenithiumContexts = sortedContexts([32768, 65536, 131072]);
 const maxOf = (contexts: readonly number[]): number => Math.max(...contexts);
 
 export const codingEngines = (presets: Record<string, Preset | string>): CodingEngine[] => {
@@ -58,7 +59,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       label: "unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL)",
       args: ["--service=strata", "--model=qwen4:UD-Q4_K_XL"],
       contexts: [65536, 131072],
-      recommended: 65536,
+      recommended: preferredContext,
       max: 131072,
     },
   ];
@@ -70,11 +71,12 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     {
       label: "dbirks/Qwen3.8-27B-W4A16-AutoRound (18.1 GiB)",
       // The runner's own default of 49,152 is no longer a supported ladder size, so the switch always passes
-      // --context explicitly; it refuses sizes above XEN_MAX_CONTEXT. Nothing has been re-measured since.
-      args: ["--service=xenithium", "--model=qwen38-27b-w4a16", "--context=32768"],
-      contexts: fullLadder,
-      recommended: 32768,
-      max: maxOf(fullLadder),
+      // --context explicitly; it refuses sizes above XEN_MAX_CONTEXT (131,072 here). Nothing on this engine has been
+      // measured at any size since the cleanup, so the pick follows the large-task default and is untested.
+      args: ["--service=xenithium", "--model=qwen38-27b-w4a16", `--context=${preferredContext}`],
+      contexts: xenithiumContexts,
+      recommended: preferredContext,
+      max: maxOf(xenithiumContexts),
     },
   ];
   // llama.cpp models come from the presets: one entry per model + MTP setting, offering only the
@@ -95,7 +97,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       label: `${preset.model} (MTP ${preset.mtp ? "on" : "off"}${preset.profile ? `, profile ${preset.profile}` : ""})`,
       args: [`--preset=${name}`],
       contexts,
-      recommended: preset.context,
+      recommended: Math.min(maxOf(contexts), preferredContext),
       max: maxOf(contexts),
     });
   }

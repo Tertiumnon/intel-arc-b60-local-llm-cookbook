@@ -104,11 +104,14 @@ The GGUF ships its parameter-learning/engram table as a second shard and keeps m
 24 GB card a plain `llama-server` line is not enough. Two presets groups carry a helper **profile** that adds the
 flags; nothing else about the unit changes.
 
+The unprefixed preset is the 128K one, because that is the size real work runs at; `:ctx32k`, `:ctx64k` and
+`:ctx256k` are variants for the other rungs of the ladder.
+
 ```bash
-bun run switch --preset=qwen4-35b            # MTP off, profile qwen4       (32K)
-bun run switch --preset=qwen4-35b:ctx128k    # MTP off, profile qwen4      (128K)
-bun run switch --preset=qwen4-35b-mtp        # MTP draft head on            (32K)
-bun run switch --preset=qwen4-35b-moe        # profile qwen4-moe-cache      (32K)
+bun run switch --preset=qwen4-35b            # MTP off, profile qwen4      (128K, the recommended pick)
+bun run switch --preset=qwen4-35b:ctx32k     # MTP off, profile qwen4       (32K, to find a load limit)
+bun run switch --preset=qwen4-35b-mtp        # MTP draft head on           (128K)
+bun run switch --preset=qwen4-35b-moe        # profile qwen4-moe-cache     (128K)
 bun run switch --service=llama --model=unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf \
   --context=65536 --profile=qwen4-moe-cache  # any preset plus any other profile by hand
 ```
@@ -122,8 +125,9 @@ bun run switch --service=llama --model=unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-
 | `qwen4-moe-cache` | the above plus `--moe-cache-mib 4096` | hold streamed experts in a GPU cache; Unsloth measured roughly 2x decode with it, 4,096 MiB is a first guess and the first thing to tune |
 
 None of these settings has been measured on this B60: treat every number as unknown until
-[`content/results.md`](./results.md) carries a row. Compare MTP off against MTP on, then try
-`--profile=qwen4-moe-cache` if there is headroom after the KV cache.
+[`content/results.md`](./results.md) carries a row. Measure at 128K — 32K and 64K runs only tell you where the
+load stops fitting, which is a diagnostic and not a benchmark. Once it loads, compare MTP off against MTP on,
+then try `--profile=qwen4-moe-cache` if there is headroom after the KV cache.
 
 ## 4. Check the service
 
@@ -272,11 +276,12 @@ OpenAI-compatible `/v1` API. The switch supports it (`--service=xenithium`), but
 this B60**, so it stays out of [results](./results.md) and its presets stay `untested`. Do not switch to it while
 another session is using the GPU: switching stops whichever service holds port 8080.
 
-`bun run switch:coding` offers Xenithium the standard ladder (32k, 64k, 128k, 256k) and passes the choice
-to the runner as an explicit `--context` argument. The runner serves up to its `XEN_MAX_CONTEXT`, 131,072 here,
-whose plan fits with 1.8 GiB spare (table below), and refuses anything above it. **32,768 is recommended**; the
-runner's own default of 49,152 left the ladder, and 49,152 was the only size ever measured to load and serve on
-this B60, so every selectable size now needs a re-measurement.
+`bun run switch:coding` offers Xenithium 32k, 64k and 128k, stopping where the installed runner stops:
+`XEN_MAX_CONTEXT` is 131,072 here and its plan fits with 1.8 GiB spare (table below). The choice reaches the
+runner as an explicit `--context` argument. **131,072 is the recommended pick**, because every real task here is
+large; smaller rungs exist for finding a load limit, not for benchmarking. The runner's own default of 49,152 left
+the ladder, and 49,152 was the only size ever measured to load and serve on this B60, so every selectable size
+now needs a re-measurement.
 
 ### Install (once, on an idle server)
 

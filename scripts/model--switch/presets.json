@@ -56,7 +56,7 @@
     "mtp": true,
     "tested": false
   },
-  "qwen4-35b": {
+  "qwen4-35b:ctx32k": {
     "service": "llama",
     "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 32768,
@@ -72,7 +72,7 @@
     "tested": false,
     "profile": "qwen4"
   },
-  "qwen4-35b:ctx128k": {
+  "qwen4-35b": {
     "service": "llama",
     "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 131072,
@@ -88,7 +88,7 @@
     "tested": false,
     "profile": "qwen4"
   },
-  "qwen4-35b-mtp": {
+  "qwen4-35b-mtp:ctx32k": {
     "service": "llama",
     "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 32768,
@@ -104,7 +104,7 @@
     "tested": false,
     "profile": "qwen4"
   },
-  "qwen4-35b-mtp:ctx128k": {
+  "qwen4-35b-mtp": {
     "service": "llama",
     "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 131072,
@@ -120,7 +120,7 @@
     "tested": false,
     "profile": "qwen4"
   },
-  "qwen4-35b-moe": {
+  "qwen4-35b-moe:ctx32k": {
     "service": "llama",
     "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 32768,
@@ -136,7 +136,7 @@
     "tested": false,
     "profile": "qwen4-moe-cache"
   },
-  "qwen4-35b-moe:ctx128k": {
+  "qwen4-35b-moe": {
     "service": "llama",
     "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 131072,
