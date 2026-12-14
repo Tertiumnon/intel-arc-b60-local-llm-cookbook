@@ -1,8 +1,7 @@
 # Code generation: usage
 
-## Experimental arc-llm-lab engine
-
-Run `bun run switch:coding` and select Qwen3.8-27B with the arc-lab approach to use DFlash2 and the patched Vulkan engine. This is a separate, text-only service. See [INSTALL.md](./INSTALL.md) for setup and [TEST.md](./TEST.md) for the measured limitations.
+The experimental arc-llm-lab engine was removed from the server on 2026-12-14 together with its weights; its
+measurements below are history, and [INSTALL.md](./INSTALL.md) says how it would come back.
 
 ## Choose a model
 
@@ -12,11 +11,14 @@ Run `bun run switch:coding` and select Qwen3.8-27B with the arc-lab approach to 
 | Faster long-repository work | Strata Coder IQ1_M, 131K | `bun run switch --service=strata --model=coder:IQ1_M` |
 | Full-expert Flash-Next | Strata Qwen IQ2_XS, 131K | `bun run switch --service=strata --model=qwen:IQ2_XS` |
 | Qwen4 (new architecture) | Strata Qwen4-35B-A3B UD-Q4_K_XL, 64K | `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL` |
-| Hard algorithmic task | Qwen3.8-27B UD-Q4_K_M, 131K | `bun run switch --preset=qwen38-27b-unsloth` |
+| Qwen4 on llama.cpp SYCL | Qwen4-35B-A3B UD-IQ4_XS, 32K/64K/128K | `bun run switch --preset=qwen4-35b:ctx64k` (flags in [plans](../../plans) — untested here) |
+| Hard algorithmic task | Strata Qwen4-35B-A3B, 49K | `bun run switch --preset=qwen4-strata:ctx49k` |
 | Backup | Signal + Terse-Coder Q4_K_M, 131K | `bun run switch --preset=terse` |
-| Pi coding agent tuned | Qwen3.8-27B-pi, 64K | `bun run switch --preset=qwen38-pi` |
 
-The existing Qwen3.8 UD-Q4_K_M SYCL configuration was about twice as slow on short tasks and about five times slower on a 27K prompt in an earlier comparison. The experimental Vulkan configuration is faster on one matched 30K prefill check; see [results.md](../results.md#arc-llm-lab-qwen38-dflash2-november-26-2026). See [models.md](../models.md) for the other candidates.
+Qwen3.8-27B UD-Q4_K_M and the DFlash2 Vulkan engine are no longer installed here. Earlier comparisons had the SYCL
+configuration about twice as slow on short tasks and about five times slower on a 27K prompt, while the experimental
+Vulkan build was faster on one matched 30K prefill check ([results.md](../results.md)) — neither number can be
+reproduced on this server any more. See [models.md](../models.md) for what is left.
 
 ## Switch
 
@@ -25,10 +27,11 @@ bun run switch:coding           # choose engine, model, then context (recommende
 bun run switch:list             # all llama presets and their test status
 ```
 
-The default contexts are 131,072 tokens for both Flash-Next Strata models, Signal and Qwen3.8 UD-Q4_K_M;
-65,536 for Qwen4 (llama and Strata), Qwen3.8 IQ3_M, Q4_K_XL, Dirk, Pi and ThinkingCap; 57,344 for Qwen3.6 27B
-and Tiel-Coder; and 49,152 for Swift 1.5. `bun run switch:list` shows which exact llama
-settings were tested. Dirk and ThinkingCap are untested at 64K. IQ2_XS has
+Only the models still on the server have presets since the 2026-12-14 cleanup: Signal +
+Terse-Coder, Qwen4-35B-A3B (llama UD-IQ4_XS and Strata UD-Q4_K_XL), Qwen3.8 UD-Q4_K_M and the TTS model.
+The default contexts are 131,072 tokens for both Flash-Next Strata models, Signal and Qwen3.8 UD-Q4_K_M; 65,536 for
+Qwen4; and 32,768/65,536/131,072 for the llama Qwen4 preset. `bun run switch:list` shows which exact llama
+settings were tested. IQ2_XS has
 started at 131K and passed two ~27K-input checks. Context includes input and output;
 the VS Code input limit reserves room for output and headroom. Signal was slow on long prompts.
 The menu offers 32,768, 49,152, 57,344, and 65,536 tokens, plus the existing default where different. Strata context variants use separate config and runner files. Inkling tops out at 57,344: its 14.62 GiB of experts leave no room for the 131K KV cache on the 24 GB B60, and the engine exits before it is ready, so the menu does not offer more. Except for previously recorded settings and the 49K service checks, context variants are untested on the B60 and may not fit in VRAM. For coding evaluation, use at least 49K allocated context.

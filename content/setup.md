@@ -225,8 +225,8 @@ this B60**, so it stays out of [results](./results.md) and its presets stay `unt
 another session is using the GPU: switching stops whichever service holds port 8080.
 
 `bun run switch:coding` offers Xenithium the usual ladder (32k, 49k, 57k, 64k, 128k) and passes the choice to the
-runner as an argument. The runner serves up to its `XEN_MAX_CONTEXT` — 131,072 here, whose plan fits with 1.8 GiB
-spare (table below) — and refuses anything above it. **49,152 is recommended** because it is the only size measured
+runner as an argument. The runner serves up to its `XEN_MAX_CONTEXT` â€” 131,072 here, whose plan fits with 1.8 GiB
+spare (table below) â€” and refuses anything above it. **49,152 is recommended** because it is the only size measured
 to load and serve on this B60; the larger ones are planned, not run.
 
 ### Install (once, on an idle server)
@@ -386,7 +386,7 @@ it a matching tag rather than passing a larger `--context`. Larger allocations a
 until something is measured. Return to the main service with `bun run switch --preset=terse`.
 
 The menu lists Xenithium before anything is installed on the server, so expect these errors and finish the steps
-above: `service must be llama, arc-lab, strata, ...` means `/usr/local/sbin/llama-model-switch` is still an older
+above: `service must be llama, strata, ...` means `/usr/local/sbin/llama-model-switch` is still an older
 copy; `.../xenithium.service is missing` or `has no runner ExecStart` means the unit was never installed; and
 `run-<tag>.sh is missing` means the runner or checkpoint is not in place.
 

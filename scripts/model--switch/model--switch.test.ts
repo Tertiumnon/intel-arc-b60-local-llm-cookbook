@@ -6,7 +6,7 @@ import { describeHardware } from "./model--switch.hardware";
 test("coding engines group models by engine with recommended and max contexts", async () => {
   const presets = await Bun.file("scripts/model--switch/presets.json").json() as Parameters<typeof codingEngines>[0];
   const engines = codingEngines(presets);
-  expect(engines.map((engine) => engine.label)).toEqual(["llama.cpp", "Strata", "arc-lab (DFlash2, Vulkan)", "Xenithium (SYCL, experimental)"]);
+  expect(engines.map((engine) => engine.label)).toEqual(["llama.cpp", "Strata", "Xenithium (SYCL, experimental)"]);
   for (const engine of engines) {
     expect(engine.models.length).toBeGreaterThan(0);
     for (const model of engine.models) {
@@ -26,7 +26,12 @@ test("coding engines group models by engine with recommended and max contexts", 
   }
   const llama = engines[0].models;
   expect(llama.some((model) => model.label.includes("Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf (MTP on)"))).toBe(true);
-  expect(llama.filter((model) => model.label.startsWith("unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_XL.gguf"))).toHaveLength(1);
+  // Only the models still on the server have presets: Terse Coder, Qwen4-35B-A3B and the TTS model.
+  expect(llama.map((model) => model.label).sort()).toEqual([
+    "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf (MTP off)",
+    "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf (MTP on)",
+    "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf (MTP off)",
+  ]);
   expect(llama.some((model) => model.label.includes("TTS"))).toBe(false);
   const noMtp = llama.find((model) => model.args.includes("--preset=terse:no-mtp"));
   expect(noMtp).toBeDefined();
@@ -45,11 +50,8 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(coder.max).toBe(131072);
   expect(codingArgs(coder, 57344)).toEqual(["--service=strata", "--model=coder:IQ1_M", "--context=57344"]);
   expect(codingArgs(coder, 131072)).toEqual(["--service=strata", "--model=coder:IQ1_M"]);
-  const arcLab = engines[2].models[0];
-  expect(arcLab.recommended).toBe(65536);
-  expect(arcLab.max).toBe(131072);
-  expect(codingArgs(arcLab, 49152)).toEqual(["--service=arc-lab", "--context=49152"]);
-  const xenithium = engines[3].models;
+  expect(llama.some((model) => model.args.includes("--service=arc-lab"))).toBe(false);
+  const xenithium = engines[2].models;
   expect(xenithium).toHaveLength(1);
   expect(xenithium[0]?.contexts).toEqual([32768, 49152, 57344, 65536, 131072]);
   expect(xenithium[0]?.recommended).toBe(49152);

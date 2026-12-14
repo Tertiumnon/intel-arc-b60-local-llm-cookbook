@@ -2,11 +2,21 @@
 
 ## [Unreleased]
 
+### Removed
+
+- The experimental arc-lab engine (patched llama.cpp Vulkan build with DFlash2). `scripts/arc-llm-lab.service` and `scripts/arc-llm-lab.Dockerfile` are deleted, `--service=arc-lab` is refused by both the switch CLI and `/usr/local/sbin/llama-model-switch`, and `switch:coding` no longer offers it. On the server the unit is disabled and moved to `/root/arc-llm-lab.service.removed-20261214`; its 16.4 GiB of weights were deleted. Reinstall steps and the November 2026 measurements stay in `content/code_generation/INSTALL.md` and `TEST.md`.
+
 ### Changed
 
-- `bun run switch:coding` now asks in three steps: first the engine (llama.cpp, Strata, arc-lab), then the model for that engine, then the context size. The context menu marks the recommended size and the maximum size, and the hardware line is detected on the server over SSH (GPU model and VRAM from `lspci`, system RAM from `/proc/meminfo`) instead of hardcoding the B60, so the menu also works on machines with more RAM or several Intel GPUs. The reported GPU memory is the BAR size from `lspci` (32 GB on the B60, whose VRAM is 24 GB).
+- Removed 144 GiB of unused coding weights from `/models` (Qwen3.8 IQ3_M, Q4_K_XL, UD-Q4_K_M with its DFlash2 drafter, pi and pi-Arc-tuned, Swift 1.5, Qwen3.6 IQ4_XS, Dirk and Tiel-Coder 35B), which takes `/models` from 82% to 66% used; the switch presets for them are gone too (84 of 105 removed), so `bun run switch:list` now lists only Signal Terse Coder, Qwen4-35B-A3B (llama UD-IQ4_XS and Strata UD-Q4_K_XL) and the TTS model. Historical results in `content/results.md` are unchanged, and `content/models.md` / `content/recommendations.md` say which files are no longer installed.
+
+- `bun run switch:coding` now asks in three steps: first the engine (llama.cpp, Strata, Xenithium), then the model for that engine, then the context size. The context menu marks the recommended size and the maximum size, and the hardware line is detected on the server over SSH (GPU model and VRAM from `lspci`, system RAM from `/proc/meminfo`) instead of hardcoding the B60, so the menu also works on machines with more RAM or several Intel GPUs. The reported GPU memory is the BAR size from `lspci` (32 GB on the B60, whose VRAM is 24 GB).
 
 ### Fixed
+
+- Added `.gitattributes` with `* text=auto eol=lf` and normalised the files that were checked out with CRLF. Copying `scripts/model--switch/llama-model-switch.py` from a Windows worktree produced `#!/usr/bin/env python3\r`, which made the installed helper fail with `env: 'python3\r': No such file or directory`; the file now stores and checks out as LF everywhere.
+
+- `content/setup.md` was not valid UTF-8: two em dashes and one ellipsis had been written as Windows-1252 bytes (`0x97`, `0x94`), so the file failed to decode on any UTF-8 tool or Linux editor. Rewritten as proper UTF-8; the rest of the repository already decodes cleanly.
 
 - Strata switching no longer offers 131,072 context for Inkling-2-Mini SQ-20: its 14.62 GiB of experts leave no room for the 131K KV cache on the 24 GB B60, so the engine exited before it was ready and the switch left the server without a model. The menu now caps Inkling at 57,344, a direct `--context` above the cap is refused before anything is touched, and the broken 131K variant files were removed from the server.
 

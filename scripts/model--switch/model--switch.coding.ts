@@ -58,13 +58,8 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       max: maxOf(fullLadder),
     },
   ];
-  const arcLab: CodingModel = {
-    label: "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf (DFlash2, experimental)",
-    args: ["--service=arc-lab"],
-    contexts: fullLadder,
-    recommended: 65536,
-    max: maxOf(fullLadder),
-  };
+  // The arc-lab DFlash2 engine was removed on 2026-12-14 together with the Qwen3.8 UD-Q4_K_M weights and its
+  // drafter; reinstalling it needs the unit file back from /root on the server and a preset for the GGUF.
   // No model has been measured on this B60 yet, so the engine stays last in the menu and its runner has to be
   // installed by hand first (content/setup.md). The switch refuses a context that runner does not serve.
   const xenithium: CodingModel[] = [
@@ -102,7 +97,6 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
   return [
     { label: "llama.cpp", models: llama },
     { label: "Strata", models: strata },
-    { label: "arc-lab (DFlash2, Vulkan)", models: [arcLab] },
     { label: "Xenithium (SYCL, experimental)", models: xenithium },
   ];
 };

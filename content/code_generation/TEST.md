@@ -4,7 +4,7 @@ Signal Terse Coder at 57K was tested on November 27: low and medium completed th
 
 On November 26, 2026, the 49,152-token switches for arc-lab Qwen3.8, Strata Flash-Next Coder IQ1_M, and llama Signal Terse Coder started on the B60 and passed their response checks. This is a startup check, not a quality benchmark. Other newly added context variants are untested unless listed in the presets or results.
 
-## Experimental arc-llm-lab engine
+## Experimental arc-llm-lab engine (removed 2026-12-14)
 
 On November 26, 2026, the patched Vulkan build and DFlash2 loaded at 65,536 context on this B60. A short Python request completed at 23.94 generated tokens/s with 209 of 312 draft tokens accepted. The project speed test, three short JavaScript requests after warm-up, averaged 23.86 generated tokens/s and measured 330.65 prefill tokens/s for a 1,333-token prompt.
 

@@ -97,12 +97,14 @@ class XenithiumSwitchTest(ServerPathsTest):
             self.run_select(["../../etc/passwd"])
 
 
-class ReadinessTest(unittest.TestCase):
-    def test_arc_lab_accepts_a_health_response_without_a_loaded_flag(self):
-        responses = [BytesIO(b'{"data":[{"id":"arc-lab-qwen38"}]}'), BytesIO(b'{"status":"ok"}')]
-        with patch.object(switch, "unit_state", return_value=True), patch.object(switch, "urlopen", side_effect=responses):
-            self.assertEqual(switch.wait_service("arc-lab", "arc-lab-qwen38", 5), "arc-lab-qwen38")
+class ServiceMapTest(unittest.TestCase):
+    def test_the_removed_arc_lab_engine_is_not_in_the_service_map(self):
+        # Its unit and weights were deleted on 2026-12-14; a stale key would restart a unit that is gone.
+        self.assertNotIn("arc-lab", switch.SERVICES)
+        self.assertNotIn("arc-llm-lab.service", switch.SERVICES.values())
 
+
+class ReadinessTest(unittest.TestCase):
     def test_xenithium_is_ready_once_its_model_list_names_it(self):
         # Its /health is a bare 200 with no body; a second urlopen call would exhaust this one-element list.
         with patch.object(switch, "unit_state", return_value=True), patch.object(

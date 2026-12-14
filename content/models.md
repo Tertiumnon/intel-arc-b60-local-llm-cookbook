@@ -144,6 +144,12 @@ guide](./setup.md) covers download and selection on SYCL.
 
 ### Better for coding
 
+> **What is on the server (2026-12-14).** `/models/gguf` holds [Signal + Terse-Coder](https://huggingface.co/mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF),
+> [Qwen4-35B-A3B](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) (two shards) and a text-embedding model; 144 GiB of other
+> weights were deleted, including Qwen3.8-27B UD-Q4_K_M with the DFlash2 drafter, which also retired the experimental
+> arc-lab service and its presets. The rows below stay as historical measurements — re-download a model from its link and re-add a preset
+> (`scripts/model--switch/presets.json`) before switching to it.
+
 | Model | B60 option | Fit and starting point | Assessment | Quality /5 | Speed /5 | Balance /5 | Arena user rating* |
 |---|---|---|---|---:|---:|---:|---|
 | [Swift 1.5 Qwen3.8-27B](https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GGUF) | Q4_K_M GGUF (~17.4 GB) | Previously served at 49,152 context; long input verified ([results](./results.md#long-input-and-prefill)) | Coding fine-tune of Qwen3.8-27B. Publisher coding scores are in the [results](./results.md#published-coding-benchmark-scores); local GGUF coding quality is unmeasured. | **5** | **2** | **3** | Not listed |
@@ -182,8 +188,8 @@ moved here from the chat, coding, and image shortlists above.
 
 | Model | B60 option | Fit and starting point | Notes | Quality /5 | Speed /5 | Balance /5 | Arena user rating* |
 |---|---|---|---|---:|---:|---:|---|
-| **[Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)** | GGUF UD-Q4_K_XL ~36.2 GB (llama) or Strata UD-Q4_K_XL | 32,768 context on llama; 65,536 on Strata (the trunk is 24.7 GB, the PLE table stays in shard 2) | First `qwen4exp` model; native 1M context. New architecture, quality and speed unmeasured on this B60. | — | — | — | Not listed |
-| [Tiel-Coder 35B-A3B MTP](https://huggingface.co/peculiar-ragdoll/Tiel-Coder-35B-A3B-GGUF-MTP) | GGUF UD-Q4_K_XL ~22.7 GB + MTP head | Served at 57,344 context; process RAM peak 22,329 MiB | Measured 49.3 tok/s on a short prompt with thinking on. Quality not rated here. | — | — | — | Not listed |
+| **[Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)** | Strata UD-Q4_K_XL (~33.8 GB: 23.0 GB trunk + 10.7 GB PLE) is installed; llama.cpp has UD-IQ4_XS (19.1 GB shard 1 + 10.7 GB PLE) | Strata serves up to 131,072 through config variants; the llama presets are 32,768 / 65,536 / 131,072 and need `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU` (untested here) | First `qwen4exp` model; native 1M context, an MTP head in every Unsloth quant. Quality and speed unmeasured on this B60 — see `plans/add-more-effective-approach.md`. | — | — | — | Not listed |
+| [Tiel-Coder 35B-A3B MTP](https://huggingface.co/peculiar-ragdoll/Tiel-Coder-35B-A3B-GGUF-MTP) | GGUF UD-Q4_K_XL ~22.7 GB + MTP head; **removed from the server 2026-12-14** | Served at 57,344 context while installed; process RAM peak 22,329 MiB | Measured 49.3 tok/s on a short prompt with thinking on. Quality not rated here. | — | — | — | Not listed |
 | **Qwen3-VL 30B-A3B Instruct** | GGUF Q4_K_M ~18.6 GB + Q8_0 mmproj ~712 MB | Tight; start at 4K | Vision specialist; the image shortlist rates it 5/3/4. | **4** | **3** | **3** | Not listed |
 | [Kimi-VL-A3B-Thinking-2506](https://huggingface.co/moonshotai/Kimi-VL-A3B-Thinking-2506) | [GGUF Q4_K_M](https://huggingface.co/ggml-org/Kimi-VL-A3B-Thinking-2506-GGUF/tree/main) ~10.5 GB + Q8_0 mmproj ~0.62 GB | Start at 16K; increase only after a B60 image request succeeds | Image reasoning; its thinking markers need a client check before use as a VS Code agent. The text config specifies 131,072 positions; the processor's `in_token_limit=16384` only limits image preprocessing. Not tested on this B60. | **3** | **4** | **4** | Not listed |
 | [Kimi-Linear-48B-A3B-Instruct](https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct) | [IQ3_XS imatrix GGUF](https://huggingface.co/mradermacher/Kimi-Linear-48B-A3B-Instruct-i1-GGUF/tree/main) ~20.2 GB | Tight; start at 4K; B60 Vulkan untested | Long-context linear-attention MoE experiment; lower-bit weights make quality checks essential. | **4** | **4** | **3** | Not listed |

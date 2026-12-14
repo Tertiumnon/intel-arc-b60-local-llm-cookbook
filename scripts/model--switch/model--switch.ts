@@ -236,8 +236,8 @@ async function main() {
   const modelArg = preset?.model ?? options.find((arg) => arg.startsWith("--model="))?.slice(8);
   const allowed = (arg: string) => arg === "--benchmark" || arg.startsWith("--service=") || arg.startsWith("--model=") || arg.startsWith("--preset=") || arg.startsWith("--context=");
   const knownContext = contextSizes.some((size) => String(size) === contextArg);
-  if (options.some((arg) => !allowed(arg)) || !["llama", "arc-lab", "strata", "xenithium", "openvino"].includes(service) || (modelArg !== undefined && !modelArg) || (service === "arc-lab" && modelArg !== undefined) || (contextArg !== undefined && (service === "openvino" || !knownContext))) {
-    throw new Error(`Usage: --preset=NAME | --service=llama|arc-lab|strata|xenithium|openvino [--model=MODEL] [--context=${contextSizes.join("|")} (not for openvino)] | --list-presets`);
+  if (options.some((arg) => !allowed(arg)) || !["llama", "strata", "xenithium", "openvino"].includes(service) || (modelArg !== undefined && !modelArg) || (contextArg !== undefined && (service === "openvino" || !knownContext))) {
+    throw new Error(`Usage: --preset=NAME | --service=llama|strata|xenithium|openvino [--model=MODEL] [--context=${contextSizes.join("|")} (not for openvino)] | --list-presets`);
   }
   if (contextArg && service === "llama") Bun.env.MODEL_CONTEXT_TOKENS = contextArg;
   const sshHost = required("AI_SSH_HOST");
@@ -282,12 +282,6 @@ async function main() {
     description = `${model.repo}/${model.file}`;
     vision = Boolean(projector);
     details = `; MTP: ${mtp}; projector: ${projector?.local ?? "none"}`;
-  } else if (service === "arc-lab") {
-    const result = await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "arc-lab", ...(contextArg ? [contextArg] : [])]);
-    id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
-    context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
-    if (!id || !context) throw new Error("arc-lab helper did not report model ID and context");
-    description = "Qwen3.8-27B DFlash2 (experimental)";
   } else if (service === "xenithium") {
     // No default: the runner tags installed on the server are unknown until a model is downloaded.
     if (!modelArg) throw new Error("xenithium requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/Xenithium/run-*.sh");

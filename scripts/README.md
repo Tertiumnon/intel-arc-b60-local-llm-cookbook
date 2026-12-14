@@ -57,7 +57,9 @@ Set `AI_SSH_HOST=ai-b60` in `.env`.
 ## switch
 
 Presets are in [model--switch/presets.json](./model--switch/presets.json): model file,
-context, MTP on or off, and whether the exact setting was tested.
+context, MTP on or off, and whether the exact setting was tested. There is one entry group per model
+that is actually installed on the server; `bun run delete` lists what that is (21 presets as of
+2026-12-14). Add an entry when you add a model, and remove it with the weights when you delete them.
 
 ```bash
 bun run switch --preset=NAME             # run a llama preset by name
@@ -139,14 +141,14 @@ only in an appropriately isolated environment.
 
 ## Comparing coding models
 
-Run the same five complex checks across the coding choices (including Strata,
-arc-lab, llama.cpp, and A3B choices):
+Run the same five complex checks across the coding choices (including Strata, llama.cpp and
+A3B choices):
 
 ```bash
 bun run test:quality:ctx49k:complex:all-models
 bun run test:quality:ctx57k:complex:all-models
 bun run test:quality:ctx64k:complex:all-models
-bun run test:quality:ctx64k:complex:all-models --limit=1 --models=arc-lab
+bun run test:quality:ctx64k:complex:all-models --limit=1 --models=qwen4
 bun run test:quality:ctx64k:complex:all-models --effort=medium --temperature=0.6
 ```
 
