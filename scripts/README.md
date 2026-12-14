@@ -183,7 +183,11 @@ GPU; install and set up Xenithium by hand first, see
 A preset sets context, MTP, the model and optionally a helper `profile`. KV cache type and sampling stay as the
 server's unit file has them. A profile is a fixed flag set defined in the root helper (`PROFILES`); presets name one
 with `"profile": "qwen4"`, and `--profile=NAME` overrides it on the command line. The helper rejects any name it does
-define, so a client cannot widen what a switch injects. For a new model, add an entry to `presets.json`.
+define, so a client cannot widen what a switch injects. A switch clears the previous profile's flags before adding its
+own, so a preset without a profile really starts from the plain unit — otherwise `--moe-cache-mib` from a Qwen4
+measurement would break the next non-MoE model. If a switched-to server crash-loops, the helper reports the journal's
+last error lines and rolls back instead of waiting out its 360 second readiness timeout. For a new model, add an entry
+to `presets.json`.
 
 Each switch also writes `dist/vscode.json` (the VS Code provider) and `dist/pi.json`
 (for the Pi coding agent). Both have a placeholder key.

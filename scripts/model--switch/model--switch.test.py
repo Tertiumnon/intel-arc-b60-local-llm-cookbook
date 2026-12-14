@@ -163,6 +163,15 @@ class LlamaProfileTest(unittest.TestCase):
         self.assertNotIn("--moe-cache-mib", updated)
         self.assertIn("--spec-type draft-mtp --spec-draft-n-max 1", updated)
 
+    def test_a_preset_without_a_profile_clears_an_earlier_profiles_flags(self):
+        # 2026-12-14: --moe-cache-mib survived a switch away from qwen4-moe-cache and Terse Coder then died with
+        # "MoE cache requires a MoE model", crash-looping until the readiness wait timed out.
+        staged = switch.replace_unit(self.UNIT, "unsloth__Qwen4.gguf", 65536, False, None, "", "qwen4-moe-cache")
+        self.assertIn("--moe-cache-mib 4096", staged)
+        updated = switch.replace_unit(staged, "signal-terse.gguf", 131072, False, None, "", "")
+        for flag in ("--load-mode", "--lazy-mode", "--moe-cache-mib", "-ot ", "--spec-type"):
+            self.assertNotIn(flag, updated, flag)
+
     def test_no_profile_leaves_the_command_without_extra_flags(self):
         updated = switch.replace_unit(self.UNIT, "old.gguf", 32768, False, None, "-")
         self.assertNotIn("--load-mode", updated)

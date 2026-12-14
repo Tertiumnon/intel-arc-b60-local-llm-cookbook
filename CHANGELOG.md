@@ -109,6 +109,11 @@
   - the runner passed every element of a command through `path.join(root, "scripts", …)`, so `tune:reset` reached
     `engine--tune.ts` as an absolute path and the suite stopped at the first entry. Only the script name is resolved now
     (`commandLine`, with a test that arguments survive untouched).
+- Fixed: a llama.cpp switch now always drops the previous profile's flags (`--load-mode`, `--lazy-mode`, `-ot`,
+  `--moe-cache-mib`). After measuring `qwen4-35b-moe-cache` the 4096 MiB expert cache stayed in `llama-cpp.service`, so
+  the next preset (`terse`) crash-looped with *"MoE cache requires a MoE model"* until the readiness wait ran out. The
+  root helper also stops waiting when the unit has already failed: it reports the journal's last error lines at once and
+  rolls back instead of timing out after 360 seconds. Untested against a real switch until the next `bun run suite`.
 - Added `bun run suite -- --resume[=<folder>]`, which continues an interrupted run: finished rows are copied into a new
   report (`resumedFrom` names the source folder) and only the configurations still missing are measured. A row is reused
   only when its preset, context and SYCL switches match the matrix entry exactly and its status is `done`, so failed or

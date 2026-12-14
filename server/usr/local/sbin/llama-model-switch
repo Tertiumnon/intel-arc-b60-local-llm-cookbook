@@ -103,7 +103,10 @@ def replace_unit(unit: str, model: str, context: int, mtp: bool, projector: str 
     command, count = re.subn(r"(?<!\S)-p[ \t]+\d+:8000", "-p 8080:8000", command)
     if count != 1:
         raise ValueError("expected one Docker port mapping in llama-cpp.service")
-    strip = [*(PROFILE_FLAGS if profile else ()), "--spec-type", "--spec-draft-n-max", "--mmproj",
+    # Profile flags are stripped unconditionally: the unit must carry the requested profile and nothing from an earlier
+    # one. Leaving --moe-cache-mib behind made a later non-MoE preset fail with "MoE cache requires a MoE model" and
+    # crash-loop until the readiness wait ran out (2026-12-14, Terse Coder after qwen4-moe-cache).
+    strip = [*PROFILE_FLAGS, "--spec-type", "--spec-draft-n-max", "--mmproj",
              *(spec[0] for spec in SAMPLING.values())]
     for flag in strip:
         command = re.sub(rf"[ \t]+{re.escape(flag)}[ \t]+[^\s\\]+", "", command)
@@ -212,6 +215,19 @@ def service(*args: str) -> None:
     subprocess.run(("systemctl", *args), check=True)
 
 
+def service_failures(limit: int = 60) -> str:
+    """The error lines of the last unit attempts, so a switch that cannot start says why instead of only timing out."""
+    try:
+        log = subprocess.run(
+            ("journalctl", "-u", "llama-cpp.service", "--no-pager", "-n", str(limit)),
+            capture_output=True, text=True, check=False,
+        ).stdout
+    except OSError:
+        return ""
+    errors = [line for line in log.splitlines() if re.search(r"\sE\s|error|failed", line, re.IGNORECASE)]
+    return "\n".join(errors[-6:]) or "(no error lines in the journal)"
+
+
 def wait_ready(model: str, seconds: int = 360) -> None:
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
@@ -225,6 +241,14 @@ def wait_ready(model: str, seconds: int = 360) -> None:
                 return
         except (OSError, ValueError):
             pass
+        # A crash-looping server never becomes ready. Report the reason at once: waiting the whole timeout for a unit
+        # that exited on the first attempt costs minutes and tells the operator nothing.
+        state = subprocess.run(("systemctl", "is-failed", "llama-cpp.service"), capture_output=True, text=True).stdout.strip()
+        if state == "failed":
+            raise RuntimeError(
+                f"llama-cpp.service failed while loading /models/{model}; last errors from the journal:\n{service_failures()}\n"
+                "Check what this preset needs; the unit was rolled back to its previous contents."
+            )
         time.sleep(5)
     raise TimeoutError(f"model {model} did not become ready in {seconds}s")
 
