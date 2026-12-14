@@ -1,0 +1,109 @@
+import { RELEASE_API } from "./engine--update.constants";
+import type { GitHubRelease, RemoteResult, StrataUpdateCheck, VersionRow } from "./engine--update.types";
+
+export const required = (name: string): string => {
+  const value = Bun.env[name]?.trim();
+  if (!value) throw new Error(`Set ${name} in the root .env (copy .env.example to .env)`);
+  return value;
+};
+
+export const sshHostOrThrow = (): string => {
+  const host = required("AI_SSH_HOST");
+  if (!/^[A-Za-z0-9._-]+$/.test(host)) throw new Error(`AI_SSH_HOST must be an SSH config alias, got "${host}"`);
+  return host;
+};
+
+// Commands stop at the first problem and print what to do about it, not a stack trace.
+export const cli = async (main: () => Promise<void>): Promise<void> => {
+  try {
+    await main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+};
+
+export const runOnServer = async (host: string, script: string): Promise<RemoteResult> => {
+  const child = Bun.spawn(["ssh", "-o", "BatchMode=yes", host, "bash", "-s"], {
+    stdin: new TextEncoder().encode(script),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+  const code = await child.exited;
+  return { code, output: `${out}${err}`.trimEnd() };
+};
+
+export const requireSuccess = (host: string, result: RemoteResult): string => {
+  if (result.code !== 0) throw new Error(`Command failed on ${host} (exit ${result.code}):\n${result.output}`);
+  return result.output;
+};
+
+export const latestRelease = async (repo: string): Promise<GitHubRelease> => {
+  const response = await fetch(RELEASE_API(repo), { headers: { Accept: "application/vnd.github+json" } });
+  if (!response.ok) throw new Error(`GitHub returned ${response.status} for the latest release of ${repo}; check the tag by hand`);
+  const release = (await response.json()) as Partial<GitHubRelease>;
+  if (!release.tag_name || !release.published_at) throw new Error(`GitHub sent no tag for ${repo}; the release lookup is broken`);
+  return release as GitHubRelease;
+};
+
+const DOTTED_VERSION = /^\d+(?:\.\d+)+$/;
+
+export const isNewerVersion = (candidate: string, installed: string): boolean => {
+  const next = candidate.split(".").map(Number);
+  const current = installed.split(".").map(Number);
+  if ([...next, ...current].some((part) => !Number.isInteger(part))) {
+    throw new Error(`Cannot compare versions "${candidate}" and "${installed}"; expected dot-separated numbers`);
+  }
+  for (let index = 0; index < Math.max(next.length, current.length); index += 1) {
+    const left = next[index] ?? 0;
+    const right = current[index] ?? 0;
+    if (left !== right) return left > right;
+  }
+  return false;
+};
+
+// Moves a source checkout to a release tag. Fetching first means the tag does not have to exist
+// locally, and the verify step turns a typo into a readable error instead of a Git stack.
+export const checkoutTag = async (host: string, dir: string, tag: string): Promise<void> => {
+  const script = [
+    "set -euo pipefail",
+    `cd ${dir}`,
+    "git fetch --tags origin",
+    `git rev-parse -q --verify "${tag}^{commit}" > /dev/null || { echo "No Git tag ${tag} in ${dir}; list them with: git -C ${dir} tag --list" >&2; exit 3; }`,
+    `git checkout --detach "${tag}"`,
+  ].join("\n");
+  requireSuccess(host, await runOnServer(host, script));
+};
+
+// A component whose installed version the feed cannot tell us about is left alone: printing
+// "UPDATE" for it would be a guess.
+export const isStale = (installed: string, newest: string): boolean =>
+  DOTTED_VERSION.test(installed) && DOTTED_VERSION.test(newest) && isNewerVersion(newest, installed);
+
+// The CLI banner carries two versions: "strata 0.2.28 (build 0.1.75.0; python 3.14.4 at /usr/bin/python3)".
+// The build number is the Control component, which has its own version from the update feed.
+export const STRATA_APP_PATTERN = "^strata (\\d+(?:\\.\\d+)+)";
+export const STRATA_CONTROL_PATTERN = "build (\\d+(?:\\.\\d+)+)";
+
+export const parseStrataVersion = (pattern: string, output: string): string => {
+  const match = new RegExp(pattern, "m").exec(output);
+  if (!match) throw new Error(`Could not read a version from "${output}"; check it with "bun run versions"`);
+  return match[1];
+};
+
+export const strataRows = (check: StrataUpdateCheck, installed: { app: string; control: string }): VersionRow[] => {
+  if (!check.ok) throw new Error("Strata reported an unsuccessful update check; run `strata update --check` by hand");
+  const draft: Array<Omit<VersionRow, "fresh">> = [
+    { component: "app + source", installed: installed.app, newest: check.app.offered ?? installed.app },
+    { component: "Control", installed: installed.control, newest: check.control.offered ?? installed.control },
+  ];
+  for (const engine of check.shape_engines) {
+    draft.push({
+      component: `${engine.shape} engine`,
+      installed: engine.installed ?? "not installed",
+      newest: engine.offered ?? "not offered",
+    });
+  }
+  return draft.map((entry) => ({ ...entry, fresh: !isStale(entry.installed, entry.newest) }));
+};

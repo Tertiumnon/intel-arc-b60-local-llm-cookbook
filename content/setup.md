@@ -11,6 +11,7 @@ The Ubuntu 26.04 host runs one model service at a time on port `8080`:
 | ComfyUI (Intel XPU) | ComfyUI API | Image generation, see [image_generation](./image_generation/INSTALL.md) |
 
 Models are in [models.md](./models.md). Measurements are in [results.md](./results.md).
+Which engine version each service runs, and what is newest upstream, is a read-only `bun run versions`.
 VS Code and other clients are in [clients.md](./clients.md).
 
 ## 1. Host checks
@@ -70,6 +71,11 @@ WantedBy=multi-user.target
 
 Then `sudo systemctl daemon-reload && sudo systemctl enable --now llama-cpp.service`.
 After pulling a new image, restart the service; a running container keeps the old image.
+
+`bun run update:llama` re-tags the image that is on the server as `ghcr.io/ggml-org/llama.cpp:previous-server-intel`,
+pulls `:server-intel` and leaves the running container alone; the next switch uses the new build.
+`bun run rollback:llama` puts the previous tag back. Only one generation of "previous" is kept.
+Both commands are untested on this host as of 2026-12-14 (they had not been run there yet).
 
 GGUF files live in `/models/gguf` on the host and are mounted read-only at `/models`.
 
@@ -155,6 +161,19 @@ to 64K (Inkling 57K). No images.
 
 Strata's [Intel Arc notes](https://github.com/Niko1221/Strata/blob/main/docs/INTEL_ARC.md)
 cover build details.
+
+### Updating Strata with one command
+
+`/models/Strata` is a Git clone, so `bun run update:strata` fetches tags, checks out the release the
+signed feed offers and runs `./setup.sh --update`. Before that it saves the current tag, the installed
+engine list and every `strata-*.json` / `run-*.sh` into `/models/Strata/.cookbook-rollback/<timestamp>/`;
+`bun run rollback:strata` restores exactly that and then switches the engine back with
+`strata components rollback`. Neither command restarts a service, and neither touches
+`llama-cpp.service` or the model-switch helper.
+
+While a model serves port 8080, Strata declines to change its engine (exit 7) and says so. Pass
+`-- --stop-model` to let it stop the model, swap the engine and start it again. Check what is stale
+first with the read-only `bun run versions`.
 
 ### November 28 Strata update on the single B60
 
@@ -273,6 +292,9 @@ The checkout has no weights and the engine has no release binaries ("the tag's m
 built"). Install `huggingface_hub` for the `hf` command (`pipx install huggingface_hub`) if you can: without it,
 `download-model.sh` falls back to `git clone`, which needs about twice the checkpoint size on disk while
 `.git/lfs` holds the LFS objects.
+
+To move to a newer release later, `bun run update:xenithium [-- --tag=vX.Y.Z]` checks out the tag; the image
+still has to be rebuilt by hand.
 
 Build in Docker (`XEN_BUILD_REV=$(git -C /models/Xenithium/source describe --always) scripts/docker.sh build`).
 The host route (`scripts/install-deps.sh` + `build-host.sh`) also exists, but `install-deps.sh` pins apt packages and

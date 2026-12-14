@@ -20,9 +20,45 @@ the root `.env` (copy `.env.example`).
 | `image:test` | One timed image per fantasy prompt, logged to `test-results/image-runs.jsonl` |
 | `pi` | Point the Pi coding agent at the served model |
 | `delete` | List or delete model files on the server (dry run by default) |
+| `versions` | Read-only: what each engine has installed and what is newest upstream |
+| `update:strata`, `rollback:strata` | Move Strata to the newest release, or put back the previous one |
+| `update:llama`, `rollback:llama` | Pull the newest llama.cpp SYCL image, or restore the one before it |
+| `update:xenithium` | Move the Xenithium checkout to a newer release tag |
 
 Every run logs to `test-results/runs.jsonl`, one line per test, with the endpoint,
 model, context, output cap, and reasoning level.
+
+## Engine versions and updates
+
+`bun run versions` only reads: git tags on the server, the Strata CLI and its signed update feed,
+Docker image metadata, and GitHub release pages. It changes nothing and touches no service.
+
+```
+Strata source checkout v0.2.28 at /models/Strata
+Strata      app + source     0.2.28 -> 0.2.31   UPDATE
+Strata      Control          0.1.75.0 -> 0.1.80   UPDATE
+Strata      inkling2 engine  0.1.70 -> 0.1.73   UPDATE
+Strata      q4_lite engine   0.1.74 -> 0.1.79   UPDATE
+llama.cpp   image       built 2026-12-05; newest upstream v1.1.1 (2026-12-04)
+Xenithium   source      b088533 2026-12-08; origin/master is 58d83c2; newest release v0.2.0 (2026-12-14)   UPDATE
+```
+
+**Strata.** `/models/Strata` is a Git clone, so `update:strata` fetches tags, checks out the release
+the feed offers and runs `./setup.sh --update`. Before that it copies the current tag, the installed
+engine list and every `strata-*.json` / `run-*.sh` into
+`/models/Strata/.cookbook-rollback/<timestamp>/`; `rollback:strata` restores exactly that and then
+runs `strata components rollback` to switch the engine back. Neither command restarts a service: with
+a model on port 8080 the engine step stops at Strata's own refusal (exit 7) unless you pass
+`-- --stop-model`, which also starts the model again afterwards.
+
+**llama.cpp.** The unit runs `ghcr.io/ggml-org/llama.cpp:server-intel` by tag. `update:llama`
+re-tags the current image as `:previous-server-intel` and pulls the new one; a running container is
+untouched, and the new build is used at the next `switch:coding`. `rollback:llama` puts the previous
+tag back. Only one generation of "previous" is kept.
+
+**Xenithium.** There is no prebuilt binary, so `update:xenithium` only moves the checkout and prints
+the throttled image rebuild from [content/setup.md](../content/setup.md#8-xenithium-experimental).
+Pass `-- --tag=v0.2.0` to pin a specific release instead of the newest.
 
 ## Switch setup (once)
 

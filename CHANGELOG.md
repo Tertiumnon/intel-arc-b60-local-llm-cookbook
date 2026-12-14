@@ -17,6 +17,16 @@
 
 ### Added
 
+- **One command per engine, with a way back.** `bun run versions` reports installed vs newest upstream for all three
+  engines without changing anything; `update:strata` / `rollback:strata`, `update:llama` / `rollback:llama` and
+  `update:xenithium` move each engine forward. Strata is a Git clone on the server, so the update checks out the release
+  tag the signed feed offers and runs `./setup.sh --update`; before that it copies the current tag, the installed engine
+  list and every `strata-*.json` / `run-*.sh` into `/models/Strata/.cookbook-rollback/<timestamp>/`, which the rollback
+  restores together with `strata components rollback`. The llama.cpp image is re-tagged as `:previous-server-intel`
+  before the pull, so `rollback:llama` puts it back. Neither command restarts a service: Strata refuses to touch an
+  engine while a model serves port 8080 unless you pass `-- --stop-model`. Xenithium has no prebuilt binary, so its
+  command moves the checkout and prints the throttled image rebuild.
+
 - Qwen4-35B-A3B can now be served by llama.cpp straight from `bun run switch:coding`: three preset groups
   (`qwen4-35b` MTP off, `qwen4-35b-mtp` with the MTP draft head, `qwen4-35b-moe` for the expert cache), each at
   32K/64K/128K/256K, plus an optional `--profile=NAME` flag on `bun run switch` that overrides the preset's own

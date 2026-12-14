@@ -47,6 +47,10 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 | `bun run switch:tts` / `tts "text"` | Serve Qwen3-TTS via llama.cpp, speak text into `audio/` |
 | `bun run image "prompt" [--size=WxH]` | Generate a fantasy image into `images/` |
 | `bun run image:test [--only=a,b] [--size=WxH]` | One timed image per fantasy prompt (`scripts/image--test/prompts.json`) into `test-results/` |
+| `bun run versions` | Read-only: installed vs newest upstream for Strata, llama.cpp and Xenithium |
+| `bun run update:strata` / `rollback:strata` | Move Strata to the newest release (or back); keeps a running service alone unless `-- --stop-model` |
+| `bun run update:llama` / `rollback:llama` | Pull the newest llama.cpp SYCL image, or restore the previous one by tag |
+| `bun run update:xenithium [-- --tag=vX.Y.Z]` | Move the Xenithium checkout to a newer release; image rebuild stays manual |
 | `bun run install:server` / `-- --apply` | Drift-check or install the `server/` mirror on the host |
 | `bun run typecheck` | `tsc --noEmit` (run `bun install` first) |
 
