@@ -105,9 +105,12 @@ if (changed.length === 0) {
 // Stage every changed file under one directory, then install from there so a failure partway
 // through leaves no half-written destination behind more often than one atomic `install` per file can.
 for (const file of changed) {
-  // visudo rejects files without a final line terminator, and shells reject shebang lines mid-token.
-  if (!(await readFile(join(SOURCE, file.rel))).toString("utf8").endsWith("\n")) {
-    throw new Error(`${file.rel} does not end with a newline; add one before installing`);
+  // visudo rejects files without a final line terminator, shells reject shebang lines mid-token, and the root helper
+  // is run by its own shebang, where a CR turns into "env: python3\\r: No such file or directory" on the server.
+  const text = (await readFile(join(SOURCE, file.rel))).toString("utf8");
+  if (!text.endsWith("\n")) throw new Error(`${file.rel} does not end with a newline; add one before installing`);
+  if (text.includes("\r")) {
+    throw new Error(`${file.rel} has CRLF line endings; convert it to LF (it runs on Linux) before installing`);
   }
 }
 

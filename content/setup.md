@@ -77,6 +77,28 @@ pulls `:server-intel` and leaves the running container alone; the next switch us
 `bun run rollback:llama` puts the previous tag back. Only one generation of "previous" is kept.
 Both commands are untested on this host as of 2026-12-14 (they had not been run there yet).
 
+### SYCL switches (`tune:*`)
+
+`bun run tune:list` shows every Intel SYCL switch this cookbook can set, what `llama-cpp.service` passes right now and
+the value upstream uses when nothing is set. One command per switch, one to clear them all:
+
+```bash
+bun run tune:sparsefa          # GGML_SYCL_SPARSE_FA=1        (upstream default 0)
+bun run tune:mmid              # GGML_SYCL_MMID_SCHED=3       (upstream default 1)
+bun run tune:gather            # GGML_SYCL_XMX_GATHER_TYPES=0 (upstream sets every bit)
+bun run tune:esimd             # GGML_SYCL_ENABLE_XMX_ESIMD=0 (upstream default 1)
+bun run tune:graph             # GGML_SYCL_ENABLE_GRAPH=1     (experimental upstream)
+bun run tune:set -- sparsefa=1 # any knob, a value the helper allows
+bun run tune:unset -- sparsefa # back to the default for that one
+bun run tune:reset             # remove all of them
+```
+
+The switches become `-e NAME=VALUE` on the Docker command in the unit, written only by the root helper, so a
+non-root config cannot widen the list. Nothing is restarted here: pick the model again with `bun run switch:coding`
+and it comes up with the switches still in place, because a model switch does not strip them. **None of them has been
+measured on this B60** - defaults are quoted from llama.cpp v1.1.1 `docs/backend/SYCL.md`, read 2026-12-14, and every
+one is still a hypothesis to measure at 131,072 context, not a setting to keep.
+
 GGUF files live in `/models/gguf` on the host and are mounted read-only at `/models`.
 
 ## 3. Switch models

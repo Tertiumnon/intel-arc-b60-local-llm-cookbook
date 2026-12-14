@@ -17,6 +17,15 @@
 
 ### Added
 
+- **One command per Intel SYCL switch, reversible in one more**: `tune:list`, `tune:sparsefa`, `tune:mmid`,
+  `tune:gather`, `tune:esimd`, `tune:graph`, `tune:set`, `tune:unset` and `tune:reset` put `-e NAME=VALUE` on the Docker
+  command inside `llama-cpp.service` through `llama-model-switch --sycl`, which owns the names and the values it accepts
+  (`scripts/engine--tune/`). A model switch keeps the switches on the unit, nothing is restarted, and every write takes a
+  timestamped backup with rollback if the install step fails. Defaults come from llama.cpp v1.1.1
+  `docs/backend/SYCL.md`; **no switch has been measured on this B60**, so each stays a hypothesis to test rather than a
+  setting to keep. Only `tune:list` was run against the live server, and it changed nothing. `bun run install:server
+  --apply` now refuses files with CRLF line endings, which had broken an installed copy's shebang while writing this.
+
 - **One command per engine, with a way back.** `bun run versions` reports installed vs newest upstream for all three
   engines without changing anything; `update:strata` / `rollback:strata`, `update:llama` / `rollback:llama` and
   `update:xenithium` move each engine forward. Strata is a Git clone on the server, so the update checks out the release

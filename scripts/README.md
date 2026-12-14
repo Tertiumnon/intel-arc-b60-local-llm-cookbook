@@ -28,6 +28,35 @@ the root `.env` (copy `.env.example`).
 Every run logs to `test-results/runs.jsonl`, one line per test, with the endpoint,
 model, context, output cap, and reasoning level.
 
+## SYCL tuning (`tune:*`)
+
+`bun run tune:list` prints every Intel SYCL switch, what the live `llama-cpp.service` passes right now, and the value
+upstream builds with when nothing is set. Each knob then has its own command:
+
+| Command | Sets | Upstream default |
+|---|---|---|
+| `bun run tune:sparsefa` | `GGML_SYCL_SPARSE_FA=1` | `0` |
+| `bun run tune:mmid` | `GGML_SYCL_MMID_SCHED=3` | `1` |
+| `bun run tune:gather` | `GGML_SYCL_XMX_GATHER_TYPES=0` | every bit set |
+| `bun run tune:esimd` | `GGML_SYCL_ENABLE_XMX_ESIMD=0` | `1` |
+| `bun run tune:graph` | `GGML_SYCL_ENABLE_GRAPH=1` | `0`, experimental |
+| `bun run tune:set -- sparsefa=1` | any knob at a value the helper allows | — |
+| `bun run tune:unset -- sparsefa` | back to the upstream default for one knob | — |
+| `bun run tune:reset` | remove all of them | — |
+
+The switches become `-e NAME=VALUE` arguments on the Docker command inside `llama-cpp.service`, written only by
+`/usr/local/sbin/llama-model-switch --sycl ...`. The client cannot add a switch or a value the helper's table does not
+allow, so `tune:set` fails with the valid names instead of touching the unit. Every write takes a timestamped backup
+next to the unit and restores it if the install step fails; `bun run install:server --apply` refuses files with CRLF
+line endings, which would break the helper's shebang on Linux.
+
+Nothing is restarted and no model is loaded: the running server keeps what it has, and the next `switch:coding` picks
+the unit up again with the switches still on it, because a model switch never strips them. **None of these switches has
+been measured on this B60**, so treat each as a hypothesis - set one, measure at 131,072 context, then `tune:reset`
+before trying another. Defaults are quoted from ggml-org/llama.cpp `docs/backend/SYCL.md`, read on 2026-12-14 at v1.1.1.
+
+Run the helper's tests after changing its knob table: `python3 scripts/engine--tune/engine--tune.test.py`.
+
 ## Engine versions and updates
 
 `bun run versions` only reads: git tags on the server, the Strata CLI and its signed update feed,

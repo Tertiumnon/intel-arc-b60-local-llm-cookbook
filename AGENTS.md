@@ -51,6 +51,9 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 | `bun run update:strata` / `rollback:strata` | Move Strata to the newest release (or back); keeps a running service alone unless `-- --stop-model` |
 | `bun run update:llama` / `rollback:llama` | Pull the newest llama.cpp SYCL image, or restore the previous one by tag |
 | `bun run update:xenithium [-- --tag=vX.Y.Z]` | Move the Xenithium checkout to a newer release; image rebuild stays manual |
+| `bun run tune:list` | Read-only: Intel SYCL switches, what the unit passes now and their upstream defaults |
+| `bun run tune:sparsefa` / `tune:mmid` / `tune:gather` / `tune:esimd` / `tune:graph` | Turn one SYCL switch on in `llama-cpp.service` |
+| `bun run tune:set` / `tune:unset` / `tune:reset` | Set a value the helper allows, drop one switch, or clear all of them |
 | `bun run install:server` / `-- --apply` | Drift-check or install the `server/` mirror on the host |
 | `bun run typecheck` | `tsc --noEmit` (run `bun install` first) |
 
@@ -66,5 +69,7 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 - Mark anything not run on the real server as untested in the docs.
 - For coding-model evaluations, use the existing `bun run test:model:speed` and `bun run test:model:quality` scripts. Measure at the **131,072** allocation: real tasks here are large, so 32,768 and 65,536 runs are diagnostics for finding where a model stops loading, never benchmarks. The ladder is 32,768, 65,536, 131,072 or 262,144. Record the actual input length.
 - Use Conventional Commits. Stay on the checked-out branch; do not push unless asked.
+- SYCL tuning goes through `bun run tune:*` only. The names and accepted values live in the root helper's table;
+  never hand-edit `-e GGML_SYCL_*` into the unit and never add a knob to the client without adding it there.
 - Prefer llama.cpp for every model type it supports (text, code, vision, speech); use ComfyUI only where it does not (images, 3D).
 - Update `CHANGELOG.md` (`[Unreleased]`) for user-visible changes.

@@ -35,6 +35,26 @@ PROFILES = {
 }
 PROFILE_FLAGS = ("--load-mode", "--lazy-mode", "--moe-cache-mib", "-ot")
 
+# Root policy for the Intel SYCL backend switches. These are the only GGML_SYCL_* environment variables a client may
+# put into llama-cpp.service, each with the values it accepts and the value upstream builds with when nothing is set.
+# Nothing here is measured on this B60; they exist so one command can turn one switch on and another can take every
+# one back out. Defaults come from ggml-org/llama.cpp docs/backend/SYCL.md, read 2026-12-14 at v1.1.1.
+SYCL_KNOBS = {
+    # Sparse Flash-attention; Qwen4 uses full_attention_interval 4, so this is the one that matters for it.
+    "sparsefa": ("GGML_SYCL_SPARSE_FA", r"[01]", "0", "sparse flash-attention"),
+    # 1 already is the device-side MoE schedule; 3 also drops the heuristic that sends batches averaging more than 64
+    # routed rows per expert to the library GEMM, which is what large prompts hit.
+    "mmid-schedule": ("GGML_SYCL_MMID_SCHED", r"[0-3]", "1", "GPU-built MoE routing and tile schedule"),
+    # Upstream sets every bit, so the experiment here is clearing them: 0 turns the XMX dequant-GEMM paths off.
+    "xmx-gather-types": ("GGML_SYCL_XMX_GATHER_TYPES", r"[0-9]+", "every bit set", "weight formats on the XMX path"),
+    # Upstream enables it, so 0 measures what it contributes with MTP and short prompt batches.
+    "xmx-esimd": ("GGML_SYCL_ENABLE_XMX_ESIMD", r"[01]", "1", "XMX multi-column mat-vec kernels"),
+    # Recorded SYCL graphs are still in development upstream and model dependent, so this one stays unmeasured.
+    "graph": ("GGML_SYCL_ENABLE_GRAPH", r"[01]", "0", "SYCL Graphs (experimental upstream)"),
+}
+SYCL_ENV = re.compile(r"(?<!\S)-e (GGML_SYCL_[A-Z0-9_]+)=([^ \t\\]+)")
+SYCL_PORT = re.compile(r"(?<!\S)-p[ \t]+\d+:8000")
+
 
 # Root policy, not data: these flags and ranges are the only sampling that may be injected into
 # system units, so a config writable by non-root users can never widen them. The per-model
@@ -100,6 +120,92 @@ def replace_unit(unit: str, model: str, context: int, mtp: bool, projector: str 
         extras.append(sampling)
     command = command.replace("--jinja", " ".join((*extras, "--jinja")), 1)
     return unit[: match.start()] + command + unit[match.end() :]
+
+
+def sycl_state(unit: str) -> dict[str, str]:
+    """The GGML_SYCL_* variables the unit currently passes to the container."""
+    return {name: value for name, value in SYCL_ENV.findall(command_of(unit))}
+
+
+def command_of(unit: str) -> str:
+    match = re.search(r"(?m)^ExecStart=(?:[^\n]*\\\n)*[^\n]*", unit)
+    if not match:
+        raise ValueError("llama-cpp.service has no ExecStart")
+    return match.group()
+
+
+def apply_sycl(unit: str, knob: str | None, value: str | None) -> str:
+    """Add or replace one SYCL switch, drop one, or clear all of them when knob is None."""
+    command = command_of(unit)
+    if knob is None:
+        updated = SYCL_ENV.sub("", command)
+    else:
+        spec = SYCL_KNOBS.get(knob)
+        if not spec:
+            raise ValueError(f"SYCL knob must be one of {', '.join(sorted(SYCL_KNOBS))}")
+        name, pattern, _default, _why = spec
+        updated = SYCL_ENV.sub(lambda match: "" if match.group(1) == name else match.group(), command)
+        if value is not None:
+            if not re.fullmatch(pattern, value):
+                raise ValueError(f"{knob} takes a value matching {pattern} (asked for {value})")
+            if SYCL_PORT.search(updated) is None:
+                raise ValueError("llama-cpp.service has no Docker port mapping to anchor the switch on")
+            updated = SYCL_PORT.sub(lambda match: f"{match.group()} -e {name}={value}", updated, count=1)
+    # A removed switch leaves its gap behind, so collapse runs of spaces back to one before writing.
+    tidy = lambda text: re.sub(r"[ 	]{2,}", " ", text)
+    without_switches = lambda text: tidy(SYCL_ENV.sub("", text))
+    if updated != command and without_switches(updated) != without_switches(command):
+        raise ValueError("the ExecStart rewrite changed something other than the SYCL switches")
+    return set_command(unit, tidy(updated))
+
+
+def set_command(unit: str, command: str) -> str:
+    match = re.search(r"(?m)^ExecStart=(?:[^\n]*\\\n)*[^\n]*", unit)
+    if not match:
+        raise ValueError("llama-cpp.service has no ExecStart")
+    return unit[: match.start()] + command + unit[match.end():]
+
+
+def sycl_list() -> None:
+    """Print every knob with its upstream default and what the live unit passes right now."""
+    current = sycl_state(UNIT.read_text())
+    for knob, (name, _pattern, default, why) in SYCL_KNOBS.items():
+        state = current.get(name)
+        print(f"{knob:<16} {name}={state if state else '(not set)'}  upstream default {default}  {why}", flush=True)
+
+
+def tune_sycl(argv: list[str]) -> None:
+    """Rewrite the llama.cpp unit's SYCL switches without touching the model or restarting anything."""
+    before = UNIT.read_text()
+    action = argv[0] if argv else "list"
+    if action == "list":
+        sycl_list()
+        return
+    knob, value = None, None
+    if action == "reset":
+        pass
+    elif action.startswith("set="):
+        knob, _, value = action[4:].partition("=")
+        value = value or None
+    elif action.startswith("unset="):
+        knob = action[6:]
+    else:
+        raise ValueError("SYCL tuning takes list, reset, set=KNOB[=VALUE] or unset=KNOB")
+    updated = apply_sycl(before, knob, value)
+    if updated == before:
+        print("Nothing to change; the unit already matches", flush=True)
+        return
+    backup = UNIT.with_name(f"{UNIT.name}.before-sycl-tune-{time.strftime('%Y%m%d-%H%M%S')}")
+    shutil.copy2(UNIT, backup)
+    try:
+        install_unit(UNIT, updated)
+    except Exception:
+        shutil.copy2(backup, UNIT)
+        service("daemon-reload")
+        raise
+    hint = ("It is running, so nothing changed for the live model yet: pick it again with `bun run switch:coding`, "
+            "which reloads these switches, or restart llama-cpp.service yourself.") if unit_state("is-active", SERVICES["llama"]) else "Nothing is running, so the next start picks them up."
+    print(f"Unit updated (backup {backup.name}). {hint}", flush=True)
 
 
 def service(*args: str) -> None:
@@ -372,7 +478,9 @@ def llama_profile(argv: list[str]) -> list[str]:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:3] == ["--service", "llama"]:
+    if sys.argv[1:2] == ["--sycl"]:
+        tune_sycl(sys.argv[2:])
+    elif sys.argv[1:3] == ["--service", "llama"]:
         select("llama", llama_profile(sys.argv[3:]))
     elif len(sys.argv) >= 3 and sys.argv[1] == "--service":
         select(sys.argv[2], sys.argv[3:])
