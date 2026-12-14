@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 import { contextSizes } from "./model--switch.constants";
 import { detectHardware, describeHardware } from "./model--switch.hardware";
 
-type Preset = { service: string; model: string; context: number; mtp: boolean; tts?: boolean };
+type Preset = { service: string; model: string; context: number; mtp: boolean; profile?: string; tts?: boolean };
 
 type CodingModel = {
   label: string;
@@ -26,37 +26,40 @@ const fullLadder = sortedContexts(contextSizes);
 const maxOf = (contexts: readonly number[]): number => Math.max(...contexts);
 
 export const codingEngines = (presets: Record<string, Preset | string>): CodingEngine[] => {
+  // Strata contexts are the ones with an installed config and runner on the B60 (verified read-only on
+  // 2026-12-14: /models/Strata/strata-*.json and run-*.sh). A ladder size without both files makes the helper fail,
+  // so the menus below only offer what exists; regenerate them after any `strata` update that adds a variant.
   const strata: CodingModel[] = [
     {
       label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF (IQ1_M)",
       args: ["--service=strata", "--model=coder:IQ1_M"],
-      contexts: fullLadder,
+      contexts: [32768, 65536, 131072],
       recommended: 131072,
-      max: maxOf(fullLadder),
+      max: 131072,
     },
     {
       label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (IQ2_XS)",
       args: ["--service=strata", "--model=qwen:IQ2_XS"],
-      contexts: fullLadder,
+      contexts: [65536, 131072],
       recommended: 131072,
-      max: maxOf(fullLadder),
+      max: 131072,
     },
     {
       // 131,072 and 262,144 do not fit: the engine loads 14.62 GiB of experts and the 131K KV cache pushes the
-      // allocation past the 22.7 GiB B60, so the engine exits before it is ready (Dec 6, 11:03). 57,344 was the
-      // last tested size; on the new ladder only 32,768 stays below it, and 65,536 is offered untested.
+      // allocation past the 22.7 GiB B60, so the engine exits before it is ready (Dec 6, 11:03). The installed
+      // variants are 57,344 (the base config, no longer a ladder size) and 65,536.
       label: "strata-engine/Inkling-2-Mini-Strata (SQ-20)",
       args: ["--service=strata", "--model=inkling-2-mini:SQ-20"],
-      contexts: [32768, 65536],
-      recommended: 32768,
+      contexts: [65536],
+      recommended: 65536,
       max: 65536,
     },
     {
       label: "unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL)",
       args: ["--service=strata", "--model=qwen4:UD-Q4_K_XL"],
-      contexts: fullLadder,
+      contexts: [65536, 131072],
       recommended: 65536,
-      max: maxOf(fullLadder),
+      max: 131072,
     },
   ];
   // The arc-lab DFlash2 engine was removed on 2026-12-14 with the Qwen3.8 UD-Q4_K_M weights and its drafter; see
@@ -75,12 +78,13 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     },
   ];
   // llama.cpp models come from the presets: one entry per model + MTP setting, offering only the
-  // contexts that exist as presets, which is now every ladder size for each model.
+  // contexts that exist as presets. A preset may name a helper `profile` (the Qwen4 flags); it is passed through
+  // so the switch can rebuild the unit with them.
   const llama: CodingModel[] = [];
   const seen = new Set<string>();
   for (const [name, preset] of Object.entries(presets)) {
     if (typeof preset === "string" || preset.service !== "llama" || preset.tts || name.includes(":ctx")) continue;
-    const key = `${preset.model}/${preset.mtp}`;
+    const key = `${preset.model}/${preset.mtp}/${preset.profile ?? ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const contexts = sortedContexts(
@@ -88,7 +92,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
         typeof value !== "string" && (variant === name || variant.startsWith(`${name}:ctx`)) ? [value.context] : []),
     );
     llama.push({
-      label: `${preset.model} (MTP ${preset.mtp ? "on" : "off"})`,
+      label: `${preset.model} (MTP ${preset.mtp ? "on" : "off"}${preset.profile ? `, profile ${preset.profile}` : ""})`,
       args: [`--preset=${name}`],
       contexts,
       recommended: preset.context,

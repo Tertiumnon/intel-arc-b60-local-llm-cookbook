@@ -1,5 +1,33 @@
 {
   "_comment": "Switch presets for bun run switch --preset=NAME. context is the server context in tokens; tested indicates whether the exact setting was run on the B60.",
+  "terse:no-mtp:ctx32k": {
+    "service": "llama",
+    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
+    "context": 32768,
+    "mtp": false,
+    "tested": false
+  },
+  "terse:ctx32k": {
+    "service": "llama",
+    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
+    "context": 32768,
+    "mtp": true,
+    "tested": false
+  },
+  "terse:no-mtp:ctx64k": {
+    "service": "llama",
+    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
+    "context": 65536,
+    "mtp": false,
+    "tested": false
+  },
+  "terse:ctx64k": {
+    "service": "llama",
+    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
+    "context": 65536,
+    "mtp": true,
+    "tested": false
+  },
   "terse": {
     "service": "llama",
     "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
@@ -14,26 +42,115 @@
     "mtp": false,
     "tested": false
   },
+  "terse:no-mtp:ctx256k": {
+    "service": "llama",
+    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
+    "context": 262144,
+    "mtp": false,
+    "tested": false
+  },
+  "terse:ctx256k": {
+    "service": "llama",
+    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
+    "context": 262144,
+    "mtp": true,
+    "tested": false
+  },
   "qwen4-35b": {
     "service": "llama",
     "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 32768,
     "mtp": false,
-    "tested": false
+    "tested": false,
+    "profile": "qwen4"
   },
   "qwen4-35b:ctx64k": {
     "service": "llama",
     "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 65536,
     "mtp": false,
-    "tested": false
+    "tested": false,
+    "profile": "qwen4"
   },
   "qwen4-35b:ctx128k": {
     "service": "llama",
     "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 131072,
     "mtp": false,
-    "tested": false
+    "tested": false,
+    "profile": "qwen4"
+  },
+  "qwen4-35b:ctx256k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 262144,
+    "mtp": false,
+    "tested": false,
+    "profile": "qwen4"
+  },
+  "qwen4-35b-mtp": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 32768,
+    "mtp": true,
+    "tested": false,
+    "profile": "qwen4"
+  },
+  "qwen4-35b-mtp:ctx64k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 65536,
+    "mtp": true,
+    "tested": false,
+    "profile": "qwen4"
+  },
+  "qwen4-35b-mtp:ctx128k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 131072,
+    "mtp": true,
+    "tested": false,
+    "profile": "qwen4"
+  },
+  "qwen4-35b-mtp:ctx256k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 262144,
+    "mtp": true,
+    "tested": false,
+    "profile": "qwen4"
+  },
+  "qwen4-35b-moe": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 32768,
+    "mtp": false,
+    "tested": false,
+    "profile": "qwen4-moe-cache"
+  },
+  "qwen4-35b-moe:ctx64k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 65536,
+    "mtp": false,
+    "tested": false,
+    "profile": "qwen4-moe-cache"
+  },
+  "qwen4-35b-moe:ctx128k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 131072,
+    "mtp": false,
+    "tested": false,
+    "profile": "qwen4-moe-cache"
+  },
+  "qwen4-35b-moe:ctx256k": {
+    "service": "llama",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "context": 262144,
+    "mtp": false,
+    "tested": false,
+    "profile": "qwen4-moe-cache"
   },
   "qwen4-strata": {
     "service": "strata",
@@ -42,10 +159,10 @@
     "mtp": false,
     "tested": false
   },
-  "qwen4-strata:ctx32k": {
+  "qwen4-strata:ctx128k": {
     "service": "strata",
     "model": "qwen4:UD-Q4_K_XL",
-    "context": 32768,
+    "context": 131072,
     "mtp": false,
     "tested": false
   },
@@ -57,68 +174,5 @@
     "mtp": false,
     "tested": false,
     "tts": true
-  },
-  "terse:ctx32k": {
-    "service": "llama",
-    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
-    "context": 32768,
-    "mtp": true,
-    "tested": false
-  },
-  "terse:ctx64k": {
-    "service": "llama",
-    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
-    "context": 65536,
-    "mtp": true,
-    "tested": false
-  },
-  "terse:no-mtp:ctx32k": {
-    "service": "llama",
-    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
-    "context": 32768,
-    "mtp": false,
-    "tested": false
-  },
-  "terse:no-mtp:ctx64k": {
-    "service": "llama",
-    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
-    "context": 65536,
-    "mtp": false,
-    "tested": false
-  },
-  "terse:ctx256k": {
-    "service": "llama",
-    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
-    "context": 262144,
-    "mtp": true,
-    "tested": false
-  },
-  "terse:no-mtp:ctx256k": {
-    "service": "llama",
-    "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
-    "context": 262144,
-    "mtp": false,
-    "tested": false
-  },
-  "qwen4-35b:ctx256k": {
-    "service": "llama",
-    "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
-    "context": 262144,
-    "mtp": false,
-    "tested": false
-  },
-  "qwen4-strata:ctx128k": {
-    "service": "strata",
-    "model": "qwen4:UD-Q4_K_XL",
-    "context": 131072,
-    "mtp": false,
-    "tested": false
-  },
-  "qwen4-strata:ctx256k": {
-    "service": "strata",
-    "model": "qwen4:UD-Q4_K_XL",
-    "context": 262144,
-    "mtp": false,
-    "tested": false
   }
 }

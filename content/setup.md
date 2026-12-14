@@ -88,7 +88,36 @@ The switch stops the other services, starts the chosen one, waits for the model,
 checks health and one reply, and updates `.env` and the VS Code provider.
 If the new model fails to load, the previous unit is restored.
 
-Presets are in [scripts/model--switch/presets.json](../scripts/model--switch/presets.json).
+Presets are in [scripts/model--switch/presets.json](../scripts/model--switch/presets.json). `bun run switch:coding`
+offers the same choices as an interactive menu: engine, then model, then context. The Strata list only offers a
+context that has both a config and a runner installed on the host (`/models/Strata/strata-*.json` and `run-*.sh`).
+
+### Qwen4-35B-A3B on llama.cpp (prepared, untested)
+
+The GGUF ships its parameter-learning/engram table as a second shard and keeps most experts in system RAM, so on a
+24 GB card a plain `llama-server` line is not enough. Two presets groups carry a helper **profile** that adds the
+flags; nothing else about the unit changes.
+
+```bash
+bun run switch --preset=qwen4-35b            # MTP off, profile qwen4       (32K)
+bun run switch --preset=qwen4-35b:ctx128k    # MTP off, profile qwen4      (128K)
+bun run switch --preset=qwen4-35b-mtp        # MTP draft head on            (32K)
+bun run switch --preset=qwen4-35b-moe        # profile qwen4-moe-cache      (32K)
+bun run switch --service=llama --model=unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf \
+  --context=65536 --profile=qwen4-moe-cache  # any preset plus any other profile by hand
+```
+
+`bun run switch:coding` lists the same models (MTP off, MTP on, and the MoE-cache variant) under **llama.cpp**.
+`--profile=` wins over the preset's own profile, so `--preset=qwen4-35b-mtp --profile=qwen4-moe-cache` tests both at once.
+
+| Profile | Flags added to `ExecStart` | Why |
+|---|---|---|
+| `qwen4` | `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU` | map the 30 GiB of weights lazily and keep the engram table out of VRAM (Unsloth's documented recipe for a 24 GB card) |
+| `qwen4-moe-cache` | the above plus `--moe-cache-mib 4096` | hold streamed experts in a GPU cache; Unsloth measured roughly 2x decode with it, 4,096 MiB is a first guess and the first thing to tune |
+
+None of these settings has been measured on this B60: treat every number as unknown until
+[`content/results.md`](./results.md) carries a row. Compare MTP off against MTP on, then try
+`--profile=qwen4-moe-cache` if there is headroom after the KV cache.
 
 ## 4. Check the service
 
@@ -378,13 +407,16 @@ Do not `systemctl enable --now` it while another service is serving.
 ### Switch
 
 ```bash
-bun run switch --service=xenithium --model=qwen38-27b-w4a16
+bun run switch --service=xenithium --model=qwen38-27b-w4a16 --context=65536
 ssh your-ssh-alias 'ls /models/Xenithium/run-*.sh'    # installed runner tags
 ```
 
-The switch refuses a context the installed runner does not serve, so change `XEN_CONTEXT` in the runner and give
-it a matching tag rather than passing a larger `--context`. Larger allocations are likely to fail on one 24 GB card
-until something is measured. Return to the main service with `bun run switch --preset=terse`.
+Always pass `--context`: the only installed runner defaults to `XEN_CONTEXT=49152`, which is no longer on the served
+ladder (32K/64K/128K/256K), and the helper now refuses an off-ladder size for llama.cpp, Strata ctx tags and
+Xenithium alike. The switch also refuses a context the installed runner does not serve, so change `XEN_CONTEXT` in the
+runner and give it a matching tag rather than passing a larger `--context`. **Only ~49K has ever been measured here**;
+expect 262,144 to fail on one 24 GB card until something says otherwise. Return to the main service with
+`bun run switch --preset=terse`.
 
 The menu lists Xenithium before anything is installed on the server, so expect these errors and finish the steps
 above: `service must be llama, strata, ...` means `/usr/local/sbin/llama-model-switch` is still an older

@@ -8,7 +8,7 @@ the root `.env` (copy `.env.example`).
 | `switch:list` | List llama presets |
 | `switch:coding` | Choose a coding model, approach, and context |
 | `switch --service=strata --model=coder:IQ1_M` | Switch to Strata |
-| `switch --service=strata --model=inkling-2-mini:SQ-20` | Switch to installed Inkling SQ-20 on Strata (57K default) |
+| `switch --service=strata --model=inkling-2-mini:SQ-20` | Switch to installed Inkling SQ-20 on Strata (65K is the only installed context) |
 | `switch --service=xenithium --model=RUNNER_TAG` | Switch to an installed Xenithium runner (experimental, unmeasured) |
 | `test:model:speed` | Speed test on the served model |
 | `test:model:quality` | Quality tasks at low and medium reasoning |
@@ -70,8 +70,10 @@ A switch stops the service that currently holds port 8080. Never run it while an
 GPU; install and set up Xenithium by hand first, see
 [content/setup.md](../content/setup.md#8-xenithium-experimental).
 
-A preset sets only context, MTP, and the model. KV cache type and sampling stay
-as the server's unit file has them. For a new model, add an entry to `presets.json`.
+A preset sets context, MTP, the model and optionally a helper `profile`. KV cache type and sampling stay as the
+server's unit file has them. A profile is a fixed flag set defined in the root helper (`PROFILES`); presets name one
+with `"profile": "qwen4"`, and `--profile=NAME` overrides it on the command line. The helper rejects any name it does
+define, so a client cannot widen what a switch injects. For a new model, add an entry to `presets.json`.
 
 Each switch also writes `dist/vscode.json` (the VS Code provider) and `dist/pi.json`
 (for the Pi coding agent). Both have a placeholder key.
@@ -148,11 +150,17 @@ bun run test:quality:ctx64k:complex:all-models --limit=1 --models=qwen4
 bun run test:quality:ctx64k:complex:all-models --effort=medium --temperature=0.6
 ```
 
-`--allocation=49152` and `--allocation=57344` still exist as scripts, but the served ladder is 32K/64K/128K/256K, so
-they only work against a preset that serves at least that much.
+The served ladder is 32K/64K/128K/256K and each allocation needs its prompt target:
 
-The allocation is the whole model window, not the input length. The input-content
-targets are respectively 32,768, 40,960, and 49,152 tokens, leaving room for an
+```bash
+bun run test:quality:ctx64k:complex:all-models      # allocation 65536,  49,152 prompt tokens
+bun run test:quality:ctx128k:complex:all-models     # allocation 131072, 114,688 prompt tokens
+bun run test:quality:ctx262k:complex:all-models     # allocation 262144, 245,760 prompt tokens
+```
+
+An allocation outside that map, or one the served model does not report, fails before any model is switched.
+
+The allocation is the whole model window, not the input length. The prompt targets above leave room for an
 8,192-token answer and chat-template overhead. A model tokenizer measures each
 prompt, and its actual request input count and a hash of the task fixtures are recorded. The prompt contains
 small project excerpts and synthetic filler around each task: this tests a long

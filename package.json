@@ -31,8 +31,7 @@
     "release:patch": "npx @tertium/gith release --patch",
     "release:minor": "npx @tertium/gith release --minor",
     "release:major": "npx @tertium/gith release --major",
-    "test:quality:ctx49k:complex:all-models": "bun scripts/model--quality/model--quality.compare.ts --allocation=49152",
-    "test:quality:ctx57k:complex:all-models": "bun scripts/model--quality/model--quality.compare.ts --allocation=57344",
+    "test:quality:ctx262k:complex:all-models": "bun scripts/model--quality/model--quality.compare.ts --allocation=262144",
     "test:quality:ctx64k:complex:all-models": "bun scripts/model--quality/model--quality.compare.ts --allocation=65536"
   },
   "devDependencies": {

@@ -38,7 +38,7 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 |---|---|
 | `bun run switch:coding` / `switch:list` | Choose a coding model and context, or list llama presets |
 | `bun run test:model:speed`, `list`, `test:model:quality` | Speed test, list served model, quality tasks |
-| `bun run test:quality:ctx64k:complex:all-models` | Compare coding models at a 49K input target within a 64K allocation |
+| `bun run test:quality:ctx64k:complex:all-models` (also `ctx128k`, `ctx262k`) | Compare coding models inside one context allocation: prompt target 49,152 / 114,688 / 245,760 tokens |
 | `bun run delete` | List or remove model files on the server (dry run by default) |
 | `bun run pi` | Point the Pi coding agent at the served model |
 | `bun run image:download:qwen` / `image:download:z-image` | Download image models to the server |

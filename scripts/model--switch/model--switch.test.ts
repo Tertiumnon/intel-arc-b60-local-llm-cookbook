@@ -26,11 +26,13 @@ test("coding engines group models by engine with recommended and max contexts", 
   }
   const llama = engines[0].models;
   expect(llama.some((model) => model.label.includes("Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf (MTP on)"))).toBe(true);
-  // Only models still on the server have presets: Terse Coder and Qwen4-35B-A3B.
+  // Only models still on the server have presets: Terse Coder and Qwen4-35B-A3B, the latter once per MTP setting.
   expect(llama.map((model) => model.label).sort()).toEqual([
     "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf (MTP off)",
     "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf (MTP on)",
-    "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf (MTP off)",
+    "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf (MTP off, profile qwen4)",
+    "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf (MTP off, profile qwen4-moe-cache)",
+    "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf (MTP on, profile qwen4)",
   ]);
   expect(llama.some((model) => model.args.includes("--service=arc-lab"))).toBe(false);
   expect(llama.some((model) => model.label.includes("TTS"))).toBe(false);
@@ -48,12 +50,27 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(codingArgs(qwen4, 131072)).toEqual(["--preset=qwen4-35b:ctx128k"]);
   expect(() => codingArgs(qwen4, 49152)).toThrow();
   expect(() => codingArgs(qwen4, 57344)).toThrow();
+  const qwen4Mtp = llama.find((model) => model.args.includes("--preset=qwen4-35b-mtp"));
+  if (!qwen4Mtp) throw new Error("Missing Qwen4-35B MTP model");
+  expect(codingArgs(qwen4Mtp, 262144)).toEqual(["--preset=qwen4-35b-mtp:ctx256k"]);
+  // Every llama.cpp Qwen4 preset names the helper profile that adds the engram/expert flags.
+  const presetData = presets as Record<string, { profile?: string; mtp?: boolean }>;
+  for (const name of ["qwen4-35b", "qwen4-35b:ctx64k", "qwen4-35b-mtp", "qwen4-35b-mtp:ctx256k"]) {
+    expect(presetData[name]?.profile).toBe("qwen4");
+  }
+  for (const name of ["qwen4-35b-moe", "qwen4-35b-moe:ctx256k"]) {
+    expect(presetData[name]?.profile).toBe("qwen4-moe-cache");
+  }
+  expect(presetData["terse"]?.profile).toBeUndefined();
   const strata = engines[1].models;
   const coder = strata[0];
   expect(coder.recommended).toBe(131072);
-  expect(coder.max).toBe(262144);
+  expect(coder.max).toBe(131072);
+  expect(coder.contexts).toEqual([32768, 65536, 131072]);
   expect(codingArgs(coder, 65536)).toEqual(["--service=strata", "--model=coder:IQ1_M", "--context=65536"]);
   expect(codingArgs(coder, 131072)).toEqual(["--service=strata", "--model=coder:IQ1_M"]);
+  // No installed config exists for these, so the menu must not offer them.
+  expect(() => codingArgs(coder, 262144)).toThrow();
   const xenithium = engines[2].models;
   expect(xenithium).toHaveLength(1);
   expect(xenithium[0]?.contexts).toEqual([32768, 65536, 131072, 262144]);
@@ -65,15 +82,16 @@ test("coding engines group models by engine with recommended and max contexts", 
   const qwen4Strata = strata.find((model) => model.args.includes("--model=qwen4:UD-Q4_K_XL"));
   if (!qwen4Strata) throw new Error("Missing Qwen4 Strata model");
   expect(codingArgs(qwen4Strata, 65536)).toEqual(["--service=strata", "--model=qwen4:UD-Q4_K_XL"]);
-  expect(codingArgs(qwen4Strata, 32768)).toEqual(["--service=strata", "--model=qwen4:UD-Q4_K_XL", "--context=32768"]);
-  expect(() => codingArgs(qwen4Strata, 49152)).toThrow();
+  expect(codingArgs(qwen4Strata, 131072)).toEqual(["--service=strata", "--model=qwen4:UD-Q4_K_XL", "--context=131072"]);
+  expect(() => codingArgs(qwen4Strata, 32768)).toThrow();
+  expect(() => codingArgs(qwen4Strata, 262144)).toThrow();
   const inkling = strata.find((model) => model.args.includes("--model=inkling-2-mini:SQ-20"));
   if (!inkling) throw new Error("Missing Inkling SQ-20 model");
-  expect(inkling.recommended).toBe(32768);
+  expect(inkling.recommended).toBe(65536);
   expect(inkling.max).toBe(65536);
-  expect(inkling.contexts).toEqual([32768, 65536]);
-  expect(codingArgs(inkling, 32768)).toEqual(["--service=strata", "--model=inkling-2-mini:SQ-20"]);
-  expect(codingArgs(inkling, 65536)).toEqual(["--service=strata", "--model=inkling-2-mini:SQ-20", "--context=65536"]);
+  expect(inkling.contexts).toEqual([65536]);
+  expect(codingArgs(inkling, 65536)).toEqual(["--service=strata", "--model=inkling-2-mini:SQ-20"]);
+  expect(() => codingArgs(inkling, 32768)).toThrow();
   expect(() => codingArgs(inkling, 131072)).toThrow();
 });
 

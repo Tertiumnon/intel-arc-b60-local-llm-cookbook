@@ -1,5 +1,6 @@
 import importlib.machinery
 import importlib.util
+import os
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -136,6 +137,51 @@ class StrataTagTest(unittest.TestCase):
             self.assertIsNotNone(switch.TAG.fullmatch(tag))
         self.assertIsNone(switch.TAG.fullmatch("coder-iq1_m-ctx12345"))
         self.assertIsNone(switch.TAG.fullmatch("coder-iq1_m-ctx49152"))
+
+
+class LlamaProfileTest(unittest.TestCase):
+    UNIT = (
+        "[Service]\n"
+        "ExecStart=/usr/bin/docker run --rm --device /dev/dri -p 8001:8000 ghcr.io/ggml-org/llama.cpp:server-intel"
+        " -m /models/old.gguf --host 0.0.0.0 --port 8000 --n-gpu-layers 999 --ctx-size 32768"
+        " --cache-type-k q8_0 --jinja\n"
+    )
+
+    def test_a_profile_adds_the_qwen4_flags_once(self):
+        updated = switch.replace_unit(self.UNIT, "unsloth__Qwen4.gguf", 65536, False, None, "-", "qwen4")
+        self.assertEqual(updated.count("--load-mode mmap"), 1)
+        self.assertIn("-ot per_layer_token_embd=CPU", updated)
+        self.assertIn("--ctx-size 65536", updated)
+        self.assertNotIn("--moe-cache-mib", updated)
+
+    def test_a_stale_profile_flag_is_replaced_not_duplicated(self):
+        staged = switch.replace_unit(self.UNIT, "new.gguf", 32768, True, None, "temperature=1", "qwen4-moe-cache")
+        self.assertIn("--moe-cache-mib 4096", staged)
+        updated = switch.replace_unit(staged, "new.gguf", 65536, True, None, "temperature=1", "qwen4")
+        for flag in ("--load-mode", "--lazy-mode", "-ot "):
+            self.assertEqual(updated.count(flag), 1, flag)
+        self.assertNotIn("--moe-cache-mib", updated)
+        self.assertIn("--spec-type draft-mtp --spec-draft-n-max 1", updated)
+
+    def test_no_profile_leaves_the_command_without_extra_flags(self):
+        updated = switch.replace_unit(self.UNIT, "old.gguf", 32768, False, None, "-")
+        self.assertNotIn("--load-mode", updated)
+        self.assertEqual(updated, switch.replace_unit(self.UNIT, "old.gguf", 32768, False, None, "-", ""))
+
+    def test_an_unknown_or_repeated_profile_is_refused(self):
+        with self.assertRaises(ValueError) as raised:
+            switch.llama_profile(["a.gguf", "32768", "0", "-", "-", "--profile=qwen5"])
+        self.assertIn("qwen4-moe-cache", str(raised.exception))
+        with self.assertRaises(ValueError):
+            switch.llama_profile(["--profile=qwen4", "--profile=qwen4"])
+
+    def test_a_valid_profile_keeps_the_five_positional_arguments(self):
+        previous = os.environ.get("LLAMA_SWITCH_PROFILE")
+        self.addCleanup(lambda: os.environ.__setitem__("LLAMA_SWITCH_PROFILE", previous) if previous else os.environ.pop("LLAMA_SWITCH_PROFILE", None))
+        os.environ.pop("LLAMA_SWITCH_PROFILE", None)
+        rest = switch.llama_profile(["a.gguf", "65536", "1", "-", "-", "--profile=qwen4"])
+        self.assertEqual(rest, ["a.gguf", "65536", "1", "-", "-"])
+        self.assertEqual(os.environ.get("LLAMA_SWITCH_PROFILE"), "qwen4")
 
 
 if __name__ == "__main__":

@@ -10,8 +10,9 @@ import { codingArgs, codingModels } from "../model--switch/model--switch.coding"
 
 type Choice = ReturnType<typeof codingModels>[number];
 
-// Prompt target per allocation: the ladder leaves 16384 tokens for the output cap and template.
-const inputs: Record<number, number> = { 49152: 32768, 57344: 40960, 65536: 49152, 131072: 114688 };
+// Prompt target per allocation: the ladder leaves 16384 tokens for the output cap and template. Only sizes the
+// context ladder serves are listed; checkContext below compares against what the server reports.
+const inputs: Record<number, number> = { 65536: 49152, 131072: 114688, 262144: 245760 };
 
 const run = async (args: string[]): Promise<{ code: number; output: string }> => {
   const child = Bun.spawn([process.execPath, ...args], { stdout: "pipe", stderr: "pipe" });

@@ -183,7 +183,7 @@ async function checkModel(url: string, modelId: string, service: string) {
   console.log(`Health and response checks passed: ${modelId}`);
 }
 
-type Preset = { service: string; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; tts?: boolean };
+type Preset = { service: string; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; profile?: string; tts?: boolean };
 const presetsFile = path.join(import.meta.dir, "presets.json");
 const samplingFile = path.join(import.meta.dir, "sampling.json");
 const samplingKeys = { temperature: [0, 2], top_p: [0, 1], top_k: [1, 1000], min_p: [0, 1], presence_penalty: [-100, 100], repeat_penalty: [0, 100] } as const;
@@ -218,12 +218,16 @@ async function main() {
   const benchmark = options.includes("--benchmark");
   const presetName = options.find((arg) => arg.startsWith("--preset="))?.slice(9);
   const contextArg = options.find((arg) => arg.startsWith("--context="))?.slice(10);
+  const profileArg = options.find((arg) => arg.startsWith("--profile="))?.slice(10);
   const preset = presetName ? (await loadPresets())[presetName] : undefined;
   if (presetName && !preset) throw new Error(`Unknown preset ${presetName}; run bun run switch -- --list-presets`);
   if (preset) {
     // A preset sets service, model and llama settings; the env values below are read by the llama branch.
     Bun.env.MODEL_CONTEXT_TOKENS = String(preset.context);
     Bun.env.MODEL_MTP = preset.mtp ? "1" : "0";
+    if (preset.profile) {
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(preset.profile)) throw new Error(`preset ${presetName} profile must be a lowercase name such as qwen4`);
+    }
     if (preset.mmproj) {
       const projector = /^([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+\.gguf)$/i.exec(preset.mmproj);
       if (!projector) throw new Error("preset mmproj must be owner/repo/file.gguf");
@@ -234,10 +238,10 @@ async function main() {
   }
   const service = preset?.service ?? options.find((arg) => arg.startsWith("--service="))?.slice(10) ?? "llama";
   const modelArg = preset?.model ?? options.find((arg) => arg.startsWith("--model="))?.slice(8);
-  const allowed = (arg: string) => arg === "--benchmark" || arg.startsWith("--service=") || arg.startsWith("--model=") || arg.startsWith("--preset=") || arg.startsWith("--context=");
+  const allowed = (arg: string) => arg === "--benchmark" || arg.startsWith("--service=") || arg.startsWith("--model=") || arg.startsWith("--preset=") || arg.startsWith("--profile=") || arg.startsWith("--context=");
   const knownContext = contextSizes.some((size) => String(size) === contextArg);
   if (options.some((arg) => !allowed(arg)) || !["llama", "strata", "xenithium", "openvino"].includes(service) || (modelArg !== undefined && !modelArg) || (contextArg !== undefined && (service === "openvino" || !knownContext))) {
-    throw new Error(`Usage: --preset=NAME | --service=llama|strata|xenithium|openvino [--model=MODEL] [--context=${contextSizes.join("|")} (not for openvino)] | --list-presets`);
+    throw new Error(`Usage: --preset=NAME | --service=llama|strata|xenithium|openvino [--model=MODEL] [--context=${contextSizes.join("|")} (not for openvino)] [--profile=NAME (llama.cpp only)] | --list-presets`);
   }
   if (contextArg && service === "llama") Bun.env.MODEL_CONTEXT_TOKENS = contextArg;
   const sshHost = required("AI_SSH_HOST");
@@ -277,9 +281,13 @@ async function main() {
     await checked("ssh", ["-o", "BatchMode=yes", sshHost, "bash", "-s", "--", model.repo, model.file, model.repo.split("/")[0]], downloadScript);
     if (projector) await checked("ssh", ["-o", "BatchMode=yes", sshHost, "bash", "-s", "--", projector.repo, projector.file, projector.repo.split("/")[0]], downloadScript);
     const sampling = await samplingFor(model.file);
+    // A preset may ask for a helper-side flag set (the Qwen4 engram/expert flags); the helper only accepts the names
+    // it defines itself, so anything else fails there with its own list.
+    const profile = profileArg ?? preset?.profile ?? "";
+    if (profile && !/^[a-z0-9][a-z0-9-]*$/.test(profile)) throw new Error("--profile must be a lowercase name such as qwen4");
     // ssh joins argv into one shell line, so the space-separated sampling list must be quoted.
     const samplingArg = sampling === "-" ? "-" : `'${sampling}'`;
-    await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "llama", model.local, String(context), mtp, projector?.local ?? "-", samplingArg]);
+    await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "llama", model.local, String(context), mtp, projector?.local ?? "-", samplingArg, ...(profile ? [`--profile=${profile}`] : [])]);
     id = `/models/${model.local}`;
     description = `${model.repo}/${model.file}`;
     vision = Boolean(projector);

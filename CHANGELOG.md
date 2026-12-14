@@ -15,7 +15,27 @@
   on the server as `/root/arc-llm-lab.service.removed-20261214`. The Docker image and `/models/arc-llm-lab-experiment`
   are still there (about 3 GB).
 
+### Added
+
+- Qwen4-35B-A3B can now be served by llama.cpp straight from `bun run switch:coding`: three preset groups
+  (`qwen4-35b` MTP off, `qwen4-35b-mtp` with the MTP draft head, `qwen4-35b-moe` for the expert cache), each at
+  32K/64K/128K/256K, plus an optional `--profile=NAME` flag on `bun run switch` that overrides the preset's own
+  profile. A profile is a fixed llama.cpp flag set defined in the root helper — `qwen4` adds
+  `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`, `qwen4-moe-cache` adds `--moe-cache-mib 4096` on top.
+  The helper refuses any name it does not define and re-strips stale profile flags when the unit is rewritten. **Untested
+  on this B60**; see `content/setup.md#3-switch-models`.
+
 ### Changed
+
+- The Strata menu now offers only contexts that have both a config and a runner on the server (checked read-only):
+  Coder IQ1_M 32K/64K/128K, Qwen IQ2_XS 64K/128K, Inkling SQ-20 65K only, Qwen4 UD-Q4_K_XL 64K/128K. The dead
+  `qwen4-strata:ctx32k` and `qwen4-strata:ctx256k` presets are gone, so no menu choice fails with a missing file.
+  `content/setup.md` also warns that Xenithium needs an explicit `--context`, since its only installed runner still
+  defaults to the 49,152 size the ladder no longer has.
+
+- `test:quality:ctx49k` and `ctx57k` were removed with the old ladder; `test:quality:ctx262k:complex:all-models` is new
+  (262,144 allocation, 245,760 prompt tokens). Quality comparisons against 49,152 or 57,344 allocations fail early now
+  instead of after switching models.
 
 - Renamed the generated-output folder `data/` to `dist/` and gitignored the whole directory: switches write `dist/vscode.json` and `dist/pi.json`, and the image-style selection lives in `dist/image-style.json`.
 
