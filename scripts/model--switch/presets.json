@@ -1,5 +1,5 @@
 {
-  "_comment": "Switch presets for bun run switch --preset=NAME. context is the server context in tokens; tested indicates whether the exact setting was run on the B60.",
+  "_comment": "Switch presets for bun run switch --preset=NAME. context is the server context in tokens; tested indicates whether the exact setting was run on the B60; note is a short measured remark shown in the switch:coding menu and the switch output.",
   "terse:no-mtp:ctx32k": {
     "service": "llama",
     "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
@@ -33,6 +33,7 @@
     "model": "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf",
     "context": 131072,
     "mtp": true,
+    "note": "37.4 tok/s at 131K; MTP on is the measured pick for this model",
     "tested": true
   },
   "terse:no-mtp": {
@@ -77,6 +78,7 @@
     "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 131072,
     "mtp": false,
+    "note": "63.0 tok/s and 9/10 basic tasks at 131K - the default coding pick",
     "tested": true,
     "profile": "qwen4"
   },
@@ -109,6 +111,7 @@
     "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 131072,
     "mtp": true,
+    "note": "+4% decode over qwen4-35b (65.6 tok/s); its answers were not measured",
     "tested": true,
     "profile": "qwen4"
   },
@@ -141,6 +144,7 @@
     "model": "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
     "context": 131072,
     "mtp": false,
+    "note": "+2% decode over qwen4-35b (64.1 tok/s); its answers were not measured",
     "tested": true,
     "profile": "qwen4-moe-cache"
   },

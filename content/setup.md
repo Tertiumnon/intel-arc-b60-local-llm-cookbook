@@ -140,7 +140,10 @@ bun run switch --service=llama --model=unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-
   --context=65536 --profile=qwen4-moe-cache  # any preset plus any other profile by hand
 ```
 
-`bun run switch:coding` lists the same models (MTP off, MTP on, and the MoE-cache variant) under **llama.cpp**.
+`bun run switch:coding` lists the same models (MTP off, MTP on, and the MoE-cache variant) under **llama.cpp**. Each
+entry carries its measured remark from the preset's `note` field - `63.0 tok/s and 9/10 basic tasks - the default coding
+pick`, `+4% decode ...`, `+2% decode ...` - and before switching it prints the choice plus a warning when that exact rung
+has never run here (`bun run switch:list` shows the same column).
 `--profile=` wins over the preset's own profile, so `--preset=qwen4-35b-mtp --profile=qwen4-moe-cache` tests both at once.
 
 | Profile | Flags added to `ExecStart` | Why |

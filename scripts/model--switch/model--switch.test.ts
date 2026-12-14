@@ -39,7 +39,7 @@ test("coding engines group models by engine with recommended and max contexts", 
   const llama = engines[0].models;
   expect(llama.some((model) => model.label.includes("Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf (MTP on)"))).toBe(true);
   // Only models still on the server have presets: Terse Coder and Qwen4-35B-A3B, the latter once per MTP setting.
-  expect(llama.map((model) => model.label).sort()).toEqual([
+  expect(llama.map((model) => model.label.split(" - ")[0]).sort()).toEqual([
     "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf (MTP off)",
     "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf (MTP on)",
     "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf (MTP off, profile qwen4)",
@@ -48,6 +48,16 @@ test("coding engines group models by engine with recommended and max contexts", 
   ]);
   expect(llama.some((model) => model.args.includes("--service=arc-lab"))).toBe(false);
   expect(llama.some((model) => model.label.includes("TTS"))).toBe(false);
+  // The three Qwen4 variants differ only by MTP and the expert cache, so the menu has to say which was measured.
+  for (const preset of ["qwen4-35b", "qwen4-35b-mtp", "qwen4-35b-moe", "terse"]) {
+    const note = (presets[preset] as { note?: string })?.note;
+    expect(typeof note).toBe("string");
+    if (!note) throw new Error(`Preset ${preset} needs a measured note`);
+    const model = llama.find((item) => item.args.includes(`--preset=${preset}`));
+    expect(model?.label).toContain(note);
+    expect(model?.note).toBe(note);
+  }
+  expect(engines[1]?.models.at(-1)?.note).toContain("UD-Q4_K_XL");
   const noMtp = llama.find((model) => model.args.includes("--preset=terse:no-mtp"));
   expect(noMtp).toBeDefined();
   if (!noMtp) throw new Error("Missing no-MTP Signal model");

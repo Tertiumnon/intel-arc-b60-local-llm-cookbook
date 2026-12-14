@@ -5,8 +5,8 @@ the root `.env` (copy `.env.example`).
 
 | Command | What it does |
 |---|---|
-| `switch:list` | List llama presets |
-| `switch:coding` | Choose a coding model, approach, and context |
+| `switch:list` | List llama presets with their measured note and whether the exact setting ran on the B60 |
+| `switch:coding` | Choose an engine, a model (MTP / expert-cache variants carry their measured remark) and a context; prints what it is about to switch to and warns when that rung was never measured |
 | `switch --service=strata --model=coder:IQ1_M` | Switch to Strata; add `--context=131072` unless the installed base config already has that `--max-context` |
 | `switch --service=strata --model=inkling-2-mini:SQ-20` | Switch to installed Inkling SQ-20 on Strata (65K is the only installed context) |
 | `switch --service=xenithium --model=RUNNER_TAG` | Switch to an installed Xenithium runner (experimental, unmeasured) |

@@ -183,7 +183,7 @@ async function checkModel(url: string, modelId: string, service: string) {
   console.log(`Health and response checks passed: ${modelId}`);
 }
 
-type Preset = { service: string; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; profile?: string; tts?: boolean };
+type Preset = { service: string; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; profile?: string; tts?: boolean; note?: string };
 const presetsFile = path.join(import.meta.dir, "presets.json");
 const samplingFile = path.join(import.meta.dir, "sampling.json");
 const samplingKeys = { temperature: [0, 2], top_p: [0, 1], top_k: [1, 1000], min_p: [0, 1], presence_penalty: [-100, 100], repeat_penalty: [0, 100] } as const;
@@ -211,7 +211,8 @@ async function main() {
   const options = process.argv.slice(2);
   if (options.includes("--list-presets")) {
     for (const [name, preset] of Object.entries(await loadPresets())) {
-      console.log(`${name.padEnd(28)} ${preset.service.padEnd(6)} ctx ${String(preset.context).padStart(6)}  MTP ${preset.mtp ? "on " : "off"}  ${preset.tested ? "tested" : "untested"}  ${preset.model.split("/").pop()}`);
+      const measured = preset.tested ? "tested" : "untested";
+      console.log(`${name.padEnd(28)} ${preset.service.padEnd(6)} ctx ${String(preset.context).padStart(6)}  MTP ${preset.mtp ? "on " : "off"}  ${measured.padEnd(7)} ${preset.model.split("/").pop()}${preset.note ? ` - ${preset.note}` : ""}`);
     }
     return;
   }
@@ -234,7 +235,7 @@ async function main() {
       Bun.env.HF_MMPROJ_REPO = projector[1];
       Bun.env.HF_MMPROJ_FILE = projector[2];
     }
-    console.log(`Preset ${presetName}: ${preset.service} ${preset.model} ctx=${contextArg ?? preset.context} MTP=${preset.mtp ? 1 : 0} (${preset.tested && (!contextArg || Number(contextArg) === preset.context) ? "tested" : "untested"})`);
+    console.log(`Preset ${presetName}: ${preset.service} ${preset.model} ctx=${contextArg ?? preset.context} MTP=${preset.mtp ? 1 : 0} (${preset.tested && (!contextArg || Number(contextArg) === preset.context) ? "tested" : "untested"})${preset.note ? ` - ${preset.note}` : ""}`);
   }
   const service = preset?.service ?? options.find((arg) => arg.startsWith("--service="))?.slice(10) ?? "llama";
   const modelArg = preset?.model ?? options.find((arg) => arg.startsWith("--model="))?.slice(8);

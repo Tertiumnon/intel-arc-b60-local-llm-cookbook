@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 import { contextSizes, preferredContext } from "./model--switch.constants";
 import { detectHardware, describeHardware } from "./model--switch.hardware";
 
-type Preset = { service: string; model: string; context: number; mtp: boolean; profile?: string; tts?: boolean };
+type Preset = { service: string; model: string; context: number; mtp: boolean; profile?: string; tts?: boolean; note?: string; tested?: boolean };
 
 type CodingModel = {
   label: string;
@@ -13,6 +13,8 @@ type CodingModel = {
   contexts: number[];
   recommended: number;
   max: number;
+  /** Measured remark shown next to the choice; `undefined` when nothing has been measured for it. */
+  note?: string;
 };
 
 type CodingEngine = {
@@ -61,6 +63,9 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       contexts: [65536, 131072],
       recommended: preferredContext,
       max: 131072,
+      // Measured 2026-12-14 at 131,072; a different quant than the llama.cpp Qwen4 rows, so it is not an engine-only
+      // comparison. See content/results.md#qwen4-vs-terse-coder-at-131k-december-14-2026.
+      note: "54.8 tok/s at 128K; UD-Q4_K_XL here against UD-IQ4_XS on llama.cpp",
     },
   ];
   // The arc-lab DFlash2 engine was removed on 2026-12-14 with the Qwen3.8 UD-Q4_K_M weights and its drafter; see
@@ -93,12 +98,16 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       Object.entries(presets).flatMap(([variant, value]) =>
         typeof value !== "string" && (variant === name || variant.startsWith(`${name}:ctx`)) ? [value.context] : []),
     );
+    const base = `${preset.model} (MTP ${preset.mtp ? "on" : "off"}${preset.profile ? `, profile ${preset.profile}` : ""})`;
     llama.push({
-      label: `${preset.model} (MTP ${preset.mtp ? "on" : "off"}${preset.profile ? `, profile ${preset.profile}` : ""})`,
+      // The menu is where MTP and the expert-cache variants get chosen, so the presets carry their measured remark
+      // (`note` in presets.json) rather than leaving three near-identical Qwen4 entries unexplained.
+      label: preset.note ? `${base} - ${preset.note}` : base,
       args: [`--preset=${name}`],
       contexts,
       recommended: Math.min(maxOf(contexts), preferredContext),
       max: maxOf(contexts),
+      note: preset.note,
     });
   }
   return [
@@ -160,6 +169,17 @@ const main = async (): Promise<void> => {
       await select(`Choose a context size (recommended and max are for: ${hardware}):`, contextLabels(model, hardware))
     ];
     input.close();
+    const chosen = codingArgs(model, context);
+    process.stdout.write(`Switching to ${model.label} at ${contextText(context)} (${chosen.join(" ")}).\n`);
+    if (model.note) process.stdout.write(`Measured: ${model.note}.\n`);
+    // Only the llama branch names a preset whose rung was measured; Strata and Xenithium have no per-setting record.
+    const presetName = chosen.find((arg) => arg.startsWith("--preset="))?.slice("--preset=".length);
+    if (presetName) {
+      const setting = presets[presetName] as Preset | string | undefined;
+      if (typeof setting !== "object" || !setting.tested) {
+        process.stdout.write(`${presetName} has not been run on this B60 at ${contextText(context)}; content/results.md may have no row for it.\n`);
+      }
+    }
     const child = spawn(process.execPath, ["scripts/model--switch/model--switch.ts", ...codingArgs(model, context)], { stdio: "inherit" });
     const code = await new Promise<number>((resolve, reject) => {
       child.on("error", reject);

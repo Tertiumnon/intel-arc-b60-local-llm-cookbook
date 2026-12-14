@@ -17,6 +17,11 @@
 
 ### Added
 
+- Presets now carry a short measured `note` and the menus surface it: `bun run switch:coding` labels every llama.cpp
+  entry with what was measured (Qwen4 baseline 63.0 tok/s and 9/10 basic tasks as the default pick, MTP +4%, expert cache
+  +2%) and prints the choice it is about to make, warning when that rung has never run on this B60; Strata's Qwen4 row
+  says its quant differs from llama.cpp's. `bun run switch:list` and the per-preset line print the same note.
+
 - First measured results for Qwen4-35B-A3B on this B60, from one `bun run suite` run of nine configurations at 131,072
   context (`content/results.md`). Decode: llama.cpp UD-IQ4_XS 63.0 tok/s (9/10 basic tasks), MTP on 65.6 (+4%), expert
   cache 64.1 (+2%), Terse Coder 37.4, Strata UD-Q4_K_XL 54.8. No SYCL switch changed decode beyond the ~2 tok/s repeat
