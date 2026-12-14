@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { parseTuneArgs, tokenKnob } from "./engine--tune.args";
 import { knobs, knobFor, tuneCommand } from "./engine--tune.knobs";
 
 // Usage — each command is one experiment, and `bun run tune:list` shows what the unit carries right now:
@@ -35,29 +36,37 @@ const helper = async (args: string[]): Promise<string> => {
 };
 
 const main = async (): Promise<void> => {
-  const [action, ...rest] = process.argv.slice(2);
-  if (!action || action === "list") {
-    process.stdout.write(`${await helper(["list"])}\nOne command per knob, untested on this B60 - change one, measure, then tune:reset.\n`);
-    for (const entry of knobs) process.stdout.write(`${tuneCommand(entry).padEnd(18)} sets ${entry.env}=${entry.value}: ${entry.experiment}\n`);
-    process.stdout.write("tune:reset         removes every switch above\n");
-    return;
+  const args = parseTuneArgs(process.argv.slice(2));
+  switch (args.kind) {
+    case "list": {
+      process.stdout.write(`${await helper(["list"])}\nOne command per knob, untested on this B60 - change one, measure, then tune:reset.\n`);
+      for (const entry of knobs) process.stdout.write(`${tuneCommand(entry).padEnd(18)} sets ${entry.env}=${entry.value}: ${entry.experiment}\n`);
+      process.stdout.write("tune:reset         removes every switch above\n");
+      return;
+    }
+    case "reset": {
+      process.stdout.write(await helper(["reset"]));
+      return;
+    }
+    case "set":
+    case "unset": {
+      const { kind, token } = args;
+      if (!token) throw new Error(`tune:${kind} needs KNOB[=VALUE] - run bun run tune:list for the names`);
+      const name = tokenKnob(token);
+      if (!knobFor(name)) throw new Error(`Unknown knob ${name} - run bun run tune:list; the knobs are ${knobs.map((entry) => entry.knob).join(", ")}`);
+      process.stdout.write(await helper([`${kind}=${token}`]));
+      return;
+    }
+    case "knob": {
+      const { name } = args;
+      const entry = knobFor(name) ?? knobs.find((item) => item.command === name);
+      if (!entry) throw new Error(`Unknown tuning command ${name} - run bun run tune:list; the commands are ${knobs.map((item) => item.command).join(", ")}`);
+      process.stdout.write(`${entry.command} sets ${entry.env}=${entry.value}: ${entry.experiment}
+`);
+      process.stdout.write(await helper([`set=${entry.knob}=${entry.value}`]));
+      return;
+    }
   }
-  if (action === "reset") {
-    process.stdout.write(await helper(["reset"]));
-    return;
-  }
-  if (action === "set" || action === "unset") {
-    const token = rest[0];
-    const name = token?.split("=")[0] ?? "";
-    if (!token) throw new Error(`tune:${action} needs KNOB[=VALUE] - run bun run tune:list for the names`);
-    if (!knobFor(name)) throw new Error(`Unknown knob ${name} - run bun run tune:list; the knobs are ${knobs.map((entry) => entry.knob).join(", ")}`);
-    process.stdout.write(await helper([`${action}=${token}`]));
-    return;
-  }
-  const entry = knobFor(action.replace(/^tune:/, "")) ?? knobs.find((item) => item.command === action);
-  if (!entry) throw new Error(`Unknown tuning command ${action} - run bun run tune:list; the commands are ${knobs.map((item) => item.command).join(", ")}`);
-  process.stdout.write(`${entry.command} sets ${entry.env}=${entry.value}: ${entry.experiment}\n`);
-  process.stdout.write(await helper([`set=${entry.knob}=${entry.value}`]));
 };
 
 await main().catch((error: Error) => {

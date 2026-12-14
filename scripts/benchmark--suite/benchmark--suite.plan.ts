@@ -66,7 +66,7 @@ export const knobCommands = (entry: Entry): readonly Command[] => [
   ...(entry.knobs ?? []).map((name) => {
     const knob = tunableKnobs.find((item) => item.knob === name);
     if (!knob) throw new Error(`Unknown SYCL knob ${name} - the knobs are ${tunableKnobs.map((item) => item.knob).join(", ")}`);
-    return ["engine--tune/engine--tune.ts", `set=${knob.knob}=${knob.value}`] as const;
+    return ["engine--tune/engine--tune.ts", "set", `${knob.knob}=${knob.value}`] as const;
   }),
 ];
 

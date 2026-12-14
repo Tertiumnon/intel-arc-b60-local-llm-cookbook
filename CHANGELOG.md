@@ -109,6 +109,9 @@
   - the runner passed every element of a command through `path.join(root, "scripts", …)`, so `tune:reset` reached
     `engine--tune.ts` as an absolute path and the suite stopped at the first entry. Only the script name is resolved now
     (`commandLine`, with a test that arguments survive untouched).
+  - `tune:set` only accepted its token as a separate argument, so the runner's `set=sparsefa=1` was read as a knob name
+    and every tuned entry failed. Argument parsing moved to `engine--tune.args.ts`, which accepts `knob=value`,
+    `set knob=value` and `set=knob=value` alike, with tests for all three.
   - `update:strata` checked out a **tag**, and Strata's own `setup.sh --update` refuses a detached HEAD ("This folder is
     on a fixed release, not a branch"), leaving the source at v0.2.31 with the venv, installed configs and engines still
     on 0.2.28. It now fast-forwards `main` to origin (`checkoutBranch`) and reports the tag it lands on; a checkout left

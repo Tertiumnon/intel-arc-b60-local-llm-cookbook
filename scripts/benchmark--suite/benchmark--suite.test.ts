@@ -40,8 +40,8 @@ test("one entry produces a reset and then only the switches it names", () => {
   const tuned = knobCommands({ name: "b", preset: "terse", context: 131072, knobs: ["sparsefa", "mmid-schedule"], measure: ["speed"] });
   expect(tuned.map((command) => command.slice(1))).toEqual([
     ["reset"],
-    ["set=sparsefa=1"],
-    ["set=mmid-schedule=3"],
+    ["set", "sparsefa=1"],
+    ["set", "mmid-schedule=3"],
   ]);
 });
 
