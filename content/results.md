@@ -41,17 +41,28 @@ Engines at the time of the run, from the suite's own version snapshots: llama.cp
 upstream v1.1.1), Strata app + source v0.2.31 with Control 0.1.80, inkling2 engine 0.1.73 and q4_lite 0.1.74,
 Xenithium source at `origin/master` `58d83c2`. Xenithium was not measured; its engine image was not rebuilt.
 
-| Configuration | Engine / preset | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
-|---|---|---|---:|---:|---:|---|---|
-| terse-baseline | llama.cpp, `terse` (MTP on) | none | 37.39 | 152 | 264.8 | — | done |
-| qwen4-baseline | llama.cpp, `qwen4-35b` (`qwen4` profile) | none | 63.02 | 69 | 28.1 | 9/10 basic | done |
-| qwen4-mtp | llama.cpp, `qwen4-35b-mtp` | none | 65.61 | 98 | 414.4 | — | done |
-| qwen4-moe-cache | llama.cpp, `qwen4-35b-moe` (`qwen4-moe-cache`) | none | 64.11 | 69 | 28.3 | — | done |
-| qwen4-sparsefa | llama.cpp, `qwen4-35b` | `GGML_SYCL_SPARSE_FA=1` | 63.74 | 70 | 28.3 | — | done |
-| qwen4-mmid | llama.cpp, `qwen4-35b` | `GGML_SYCL_MMID_SCHED=3` | 63.72 | 92 | 894.9 | — | done |
-| qwen4-gather-off | llama.cpp, `qwen4-35b` | `GGML_SYCL_XMX_GATHER_TYPES=0` | 63.89 | 86 | 891.6 | — | done |
-| qwen4-esimd-off | llama.cpp, `qwen4-35b` | `GGML_SYCL_ENABLE_XMX_ESIMD=0` | 61.74 | 91 | 872.9 | — | done |
-| strata-qwen4-baseline | Strata v0.2.31, `qwen4-strata:ctx128k` | not applicable | 54.79 | 81 | 1225.9 | — | done |
+The eight `llama.cpp` rows all load the same files and differ only in flags or environment; the last row is a
+different engine *and* a different quantisation, which is stated in its own cells.
+
+| Configuration | Engine | Weights loaded | Preset (what it adds over the plain unit) | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
+|---|---|---|---|---|---:|---:|---:|---|---|
+| terse-baseline | llama.cpp SYCL, Docker image built 2026-12-14 | Signal Terse Coder i1-Q4_K_M (`/models/gguf`, 16.8 GB) | `terse` — MTP draft on, no profile | none | 37.39 | 152 | 264.8 | — | done |
+| qwen4-baseline | llama.cpp SYCL, same image | Qwen4-35B-A3B UD-IQ4_XS (Unsloth, two shards) | `qwen4-35b` — MTP off, profile `qwen4`: `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU` | none | 63.02 | 69 | 28.1 | 9/10 basic | done |
+| qwen4-mtp | llama.cpp SYCL, same image | same UD-IQ4_XS shards | `qwen4-35b-mtp` — baseline plus `--spec-type draft-mtp --spec-draft-n-max 1` | none | 65.61 | 98 | 414.4 | — | done |
+| qwen4-moe-cache | llama.cpp SYCL, same image | same UD-IQ4_XS shards | `qwen4-35b-moe` — profile `qwen4-moe-cache`, i.e. baseline plus `--moe-cache-mib 4096` | none | 64.11 | 69 | 28.3 | — | done |
+| qwen4-sparsefa | llama.cpp SYCL, same image | same UD-IQ4_XS shards | `qwen4-35b`, the baseline | `GGML_SYCL_SPARSE_FA=1` | 63.74 | 70 | 28.3 | — | done |
+| qwen4-mmid | llama.cpp SYCL, same image | same UD-IQ4_XS shards | `qwen4-35b`, the baseline | `GGML_SYCL_MMID_SCHED=3` | 63.72 | 92 | 894.9 | — | done |
+| qwen4-gather-off | llama.cpp SYCL, same image | same UD-IQ4_XS shards | `qwen4-35b`, the baseline | `GGML_SYCL_XMX_GATHER_TYPES=0` | 63.89 | 86 | 891.6 | — | done |
+| qwen4-esimd-off | llama.cpp SYCL, same image | same UD-IQ4_XS shards | `qwen4-35b`, the baseline | `GGML_SYCL_ENABLE_XMX_ESIMD=0` | 61.74 | 91 | 872.9 | — | done |
+| strata-qwen4-baseline | Strata v0.2.31, native SYCL `strata-q4-lite` engine 0.1.74 (no Docker) | **Strata Qwen4 UD-Q4_K_XL**, a different quantisation of the same model | runner `qwen4-ud-q4_k_xl-ctx131072`, config `--max-context 131072` | not applicable | 54.79 | 81 | 1225.9 | — | done |
+
+Preset names are the keys in [scripts/model--switch/presets.json](../scripts/model--switch/presets.json); an unprefixed
+name is the 131,072 rung. `bun run switch --preset=<name>` reproduces any llama.cpp row, and
+`bun run switch --service=strata --model=qwen4:UD-Q4_K_XL --context=131072` reproduces the last one.
+
+The Strata row is **not** a like-for-like engine test: it serves UD-Q4_K_XL while the llama.cpp rows serve UD-IQ4_XS, so
+its 54.79 tok/s folds the engine, the quant and the runtime together. A clean engine comparison needs the same quant on
+both.
 
 **Decode tok/s is the comparable column.** An earlier run of the same suite measured Terse Coder at 35.18 and Qwen4
 baseline at 62.82 tok/s, so repeat rows for one configuration agree within about 2 tok/s; that spread is the size of a

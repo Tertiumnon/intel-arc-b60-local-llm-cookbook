@@ -15,10 +15,10 @@ Decode tok/s is the column that separates them; the prefill numbers in that run 
 
 | Use | Model and approach | Evidence and tradeoff |
 |---|---|---|
-| **Default for coding and Pi** | **Qwen4-35B-A3B UD-IQ4_XS, llama.cpp SYCL, profile `qwen4`, 131,072** (`bun run switch --preset=qwen4-35b`) | 63.02 tok/s decode, 69 ms TTFT, 9/10 basic tasks. Fastest measured answer quality per second on this card, and it fills the whole 128K window the menu recommends. One quality sample, basic group only. |
+| **Default for coding and Pi** | **Qwen4-35B-A3B UD-IQ4_XS on llama.cpp SYCL, profile `qwen4`, 131,072** (`bun run switch --preset=qwen4-35b`) | 63.02 tok/s decode, 69 ms TTFT, 9/10 basic tasks. Fastest measured answer quality per second on this card, and it fills the whole 128K window the menu recommends. One quality sample, basic group only. |
 | Slightly faster, same answers unknown | Same preset with `--spec-type draft-mtp` (`qwen4-35b-mtp`) or the expert cache (`qwen4-35b-moe`) | 65.61 and 64.11 tok/s: **+4% and +2%**, far below the ~1.3x / ~2x these levers claim upstream. Neither row has a quality pass, so take the baseline unless you want the few percent. |
 | Lowest latency, small model | Signal Terse Coder i1-Q4_K_M, MTP on, 131,072 (`terse`) | 37.39 tok/s, 152 ms TTFT. No Qwen4-class quality evidence at 131K; its 9–10/10 basic scores come from older script versions at 57K. |
-| Strata engine alternative | Strata v0.2.31, Qwen4 UD-Q4_K_XL, 131,072 (`qwen4-strata:ctx128k`) | 54.79 tok/s, 81 ms TTFT — about 13% slower decode than llama.cpp on the same architecture. Use it when comparing engines, not for speed. |
+| Strata engine alternative | Strata v0.2.31, Qwen4 UD-Q4_K_XL, 131,072 (`qwen4-strata:ctx128k`) | 54.79 tok/s, 81 ms TTFT — 13% slower decode than llama.cpp, but not a pure engine test: this is UD-Q4_K_XL where the llama.cpp rows ran UD-IQ4_XS. Use it to compare whole stacks, not kernels. |
 
 **SYCL switches stay at their defaults.** Sparse flash-attention, `GGML_SYCL_MMID_SCHED=3` and clearing
 `GGML_SYCL_XMX_GATHER_TYPES` all measured within 1% of the baseline (inside the ~2 tok/s repeat spread), while turning
