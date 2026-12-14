@@ -109,7 +109,12 @@
   - the runner passed every element of a command through `path.join(root, "scripts", …)`, so `tune:reset` reached
     `engine--tune.ts` as an absolute path and the suite stopped at the first entry. Only the script name is resolved now
     (`commandLine`, with a test that arguments survive untouched).
-  - Picking the recommended **128K** rung in `bun run switch:coding` served Strata at its base config's context
+- Added `bun run suite -- --resume[=<folder>]`, which continues an interrupted run: finished rows are copied into a new
+  report (`resumedFrom` names the source folder) and only the configurations still missing are measured. A row is reused
+  only when its preset, context and SYCL switches match the matrix entry exactly and its status is `done`, so failed or
+  half-measured entries always run again; the engine update phase is skipped so the copied numbers stay meaningful.
+  Unmeasured: the resume path itself has not been exercised against a real server yet.
+- Fixed: picking the recommended **128K** rung in `bun run switch:coding` served Strata at its base config's context
     (Qwen4 UD-Q4_K_XL came up at 65,536). The shortcut "the recommended size needs no argument" is only true for llama.cpp
     presets, whose base name *is* the 128K rung; Strata picks a config file from `--context`, so it now always gets an
     explicit `--context=<size>`. The switch also prints which installed variant it used (`... as qwen4-ud-q4_k_xl-ctx131072`)

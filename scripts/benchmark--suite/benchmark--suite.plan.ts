@@ -129,6 +129,19 @@ export const renderTable = (steps: readonly StepResult[]): string => {
   return [...head, ...rows].join("\n");
 };
 
+/** Does a finished step from an earlier run describe the same measurement as this entry? Preset, context and every
+ * knob have to match - reusing a row measured under different settings would put two experiments in one table. */
+export const sameMeasurement = (step: StepResult, entry: Entry): boolean =>
+  step.status === "done" &&
+  step.preset === entry.preset &&
+  step.context === entry.context &&
+  JSON.stringify(step.knobs.map((knob) => `${knob.knob}=${knob.value}`)) ===
+    JSON.stringify((entry.knobs ?? []).map((name) => {
+      const knob = tunableKnobs.find((candidate) => candidate.knob === name);
+      if (!knob) throw new Error(`Unknown SYCL knob ${name} - run bun run tune:list`);
+      return `${knob.knob}=${knob.value}`;
+    }));
+
 export const renderPlan = (entries: readonly Entry[]): string =>
   entries
     .map((entry) => `${entry.name.padEnd(28)} ${entry.preset}@${entry.context}  knobs: ${entry.knobs?.length ? entry.knobs.join(",") : "none"}  measure: ${entry.measure.join("+")}`)

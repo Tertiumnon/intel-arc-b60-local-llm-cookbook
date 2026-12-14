@@ -69,6 +69,8 @@ bun run suite -- --only=qwen4-baseline,qwen4-mmid   # a subset
 bun run suite -- --no-updates                       # measure only
 bun run suite -- --matrix=plans/mine.json           # your own plan
 bun run suite -- --keep-going                       # survive a failing entry
+bun run suite -- --resume                           # continue the newest run; finished rows are copied, not repeated
+bun run suite -- --resume=test-results/suite/<ts>   # continue a specific earlier run
 ```
 
 Per entry the runner: clears every SYCL switch, sets the ones the entry names (skipped for Strata and Xenithium, which
@@ -88,6 +90,12 @@ Guards, in the order they fire:
 - it will not ask you in a non-interactive shell, so pipe it or pass `--yes`;
 - a failing measure step ends the run unless `--keep-going`; update failures are recorded and the measurements continue,
   since the versions snapshots show what actually moved.
+
+`--resume` starts a new folder whose report begins with the rows it copied (the header names the source folder and the
+copy is marked in `results.json` as `resumedFrom`). A row is only reused when its preset, context and every SYCL switch
+are identical to what the matrix entry asks for, and only rows with status `done` qualify - so a failed or half-measured
+configuration always runs again. The update phase is skipped, because a new engine build would invalidate the copied
+numbers. Pair it with `--only=` or a smaller matrix to finish one part of the evening.
 
 Nothing here is measured yet: the shipped matrix is the plan from [plans/todo.md](../plans/todo.md), and its first real
 run is what fills `content/results.md`. Tests for the plan handling: `bun test scripts/benchmark--suite`.

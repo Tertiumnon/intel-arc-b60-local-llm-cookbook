@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { spawn } from "node:child_process";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 // Usage (from the repository root):
@@ -10,6 +10,8 @@ import path from "node:path";
 //   bun run suite -- --no-updates                     skip the engine update phase
 //   bun run suite -- --matrix=plans/my-matrix.json    your own plan file
 //   bun run suite -- --keep-going                     carry on after a failing step instead of stopping
+//   bun run suite -- --resume                         continue the newest run: finished rows are copied, not re-measured
+//   bun run suite -- --resume=test-results/suite/<timestamp>   continue a specific run
 //   bun run suite -- --yes                            do not ask for confirmation
 //
 // One command for the whole evening. It updates Strata, llama.cpp and Xenithium, then for every matrix entry it clears
@@ -21,7 +23,7 @@ import path from "node:path";
 // while the repository's server/ mirror has drifted from the host - an old helper does not know the current knobs.
 
 import { knobs } from "../engine--tune/engine--tune.knobs";
-import { commandLine, knobCommands, parseMatrix, presetService, qualityCommand, renderPlan, renderTable, speedCommand, summariseRuns } from "./benchmark--suite.plan";
+import { commandLine, sameMeasurement, knobCommands, parseMatrix, presetService, qualityCommand, renderPlan, renderTable, speedCommand, summariseRuns } from "./benchmark--suite.plan";
 import type { Entry, StepResult, SuiteRun, UpdatePhase } from "./benchmark--suite.types";
 
 const root = path.resolve(import.meta.dir, "../..");
@@ -34,7 +36,7 @@ const required = (name: string): string => {
   return value;
 };
 
-type Options = { matrix: string; only: readonly string[]; updates: boolean; keepGoing: boolean; dryRun: boolean; yes: boolean };
+type Options = { matrix: string; only: readonly string[]; updates: boolean; keepGoing: boolean; dryRun: boolean; yes: boolean; resume?: string | true };
 
 const parseOptions = (argv: readonly string[]): Options => {
   const options: Options = { matrix: "scripts/benchmark--suite/matrix.json", only: [], updates: true, keepGoing: false, dryRun: false, yes: false };
@@ -43,9 +45,11 @@ const parseOptions = (argv: readonly string[]): Options => {
     else if (arg === "--no-updates" || arg === "--skip-updates") options.updates = false;
     else if (arg === "--keep-going") options.keepGoing = true;
     else if (arg === "--yes") options.yes = true;
+    else if (arg === "--resume") options.resume = true;
+    else if (arg.startsWith("--resume=")) options.resume = arg.slice(9);
     else if (arg.startsWith("--matrix=")) options.matrix = arg.slice(9);
     else if (arg.startsWith("--only=")) options.only = arg.slice(7).split(",").map((name) => name.trim()).filter(Boolean);
-    else throw new Error(`Unknown option ${arg}. Use --dry-run, --matrix=, --only=, --no-updates, --keep-going or --yes`);
+    else throw new Error(`Unknown option ${arg}. Use --dry-run, --matrix=, --only=, --no-updates, --keep-going, --resume[=DIR] or --yes`);
   }
   return options;
 };
@@ -91,6 +95,42 @@ const appendedRuns = async (from: number): Promise<readonly Record<string, unkno
     return [];
   }
   return text.split("\n").filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>);
+};
+
+const suiteRoot = path.join(root, "test-results", "suite");
+
+/** The newest folder that holds a saved run, by name - the folders are timestamped, so sorting them sorts time. */
+const latestRunFolder = async (): Promise<string | null> => {
+  let names: string[];
+  try {
+    names = await readdir(suiteRoot);
+  } catch {
+    return null;
+  }
+  for (const name of names.sort().reverse()) {
+    const candidate = path.join(suiteRoot, name, "results.json");
+    try {
+      await readFile(candidate);
+      return candidate;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+};
+
+const resumedSteps = async (resume: string | true): Promise<{ file: string; steps: readonly StepResult[] }> => {
+  const file = typeof resume === "string" ? (path.isAbsolute(resume) ? path.join(resume, "results.json") : path.join(root, resume, "results.json")) : await latestRunFolder();
+  if (!file) throw new Error("--resume needs an earlier run: test-results/suite/ is empty, or pass --resume=<folder or path to results.json>");
+  let raw: string;
+  try {
+    raw = await readFile(file, "utf8");
+  } catch {
+    throw new Error(`No saved run at ${file} - list what exists with: ls test-results/suite`);
+  }
+  const parsed = JSON.parse(raw) as SuiteRun;
+  if (!Array.isArray(parsed.steps)) throw new Error(`${file} is not a benchmark-suite results.json - pass the folder a previous run wrote`);
+  return { file, steps: parsed.steps };
 };
 
 const confirm = async (plan: readonly Entry[], updates: boolean): Promise<boolean> => {
@@ -141,7 +181,7 @@ const save = async (folder: string, suite: SuiteRun): Promise<void> => {
   await writeFile(path.join(folder, "results.json"), `${JSON.stringify(suite, null, 2)}\n`);
   await writeFile(
     path.join(folder, "results.md"),
-    `# Benchmark suite ${suite.startedAt}\n\nUpdates: ${suite.updates.map((phase) => `${phase.phase}: ${phase.ok ? "ok" : `FAILED (${phase.exitCode})`}`).join(", ") || "skipped"}\n\n${renderTable(suite.steps)}\n`,
+    `# Benchmark suite ${suite.startedAt}${suite.resumedFrom ? `\n\nResumed from ${suite.resumedFrom}; its finished rows were not re-measured.` : ""}\n\nUpdates: ${suite.updates.map((phase) => `${phase.phase}: ${phase.ok ? "ok" : `FAILED (${phase.exitCode})`}`).join(", ") || "skipped"}\n\n${renderTable(suite.steps)}\n`,
   );
 };
 
@@ -159,7 +199,12 @@ const main = async (): Promise<void> => {
   const all = parseMatrix(JSON.parse(raw));
   const plan = options.only.length ? all.filter((entry) => options.only.includes(entry.name)) : all;
   if (!plan.length) throw new Error(`--only= matched none of the matrix entries: ${all.map((entry) => entry.name).join(", ")}`);
-  process.stdout.write(`Plan:\n${renderPlan(plan)}\n\n`);
+  const carried = options.resume ? await resumedSteps(options.resume) : null;
+  // Only a row that describes the same measurement as its matrix entry may be reused; everything else is measured again.
+  const reuseOf = (entry: Entry): StepResult | undefined => carried?.steps.find((step) => step.name === entry.name && sameMeasurement(step, entry));
+  const todo = carried ? plan.filter((entry) => !reuseOf(entry)) : [...plan];
+  if (carried) process.stdout.write(`Resuming ${path.basename(path.dirname(carried.file))}: ${plan.length - todo.length} finished configuration(s) are copied, ${todo.length} left to measure.\n`);
+  process.stdout.write(`${carried ? "Left to measure:" : "Plan:"}\n${renderPlan(todo)}\n\n`);
   if (options.dryRun) {
     process.stdout.write("--dry-run: nothing was changed.\n");
     return;
@@ -168,14 +213,27 @@ const main = async (): Promise<void> => {
   if (drift.code !== 0) {
     throw new Error(`The server/ mirror differs from the host, so switches and knobs could use an old helper. Install it first: bun run install:server -- --apply\n${drift.output.trim()}`);
   }
+  if (carried) {
+    if (!todo.length) throw new Error("Every configuration in this plan is already measured - nothing to do; edit the matrix, or delete the run folder under test-results/suite");
+    // A resumed run continues measuring; re-running the update phase would invalidate the rows it is copying.
+    options.updates = false;
+  }
   if (!process.stdin.isTTY && !options.yes) throw new Error("This command moves port 8080 between services and cannot ask here - run it in a terminal or pass --yes");
-  if (!options.yes && !(await confirm(plan, options.updates))) throw new Error("Aborted at the confirmation prompt; pass --yes to skip it");
+  if (!options.yes && !(await confirm(todo, options.updates))) throw new Error("Aborted at the confirmation prompt; pass --yes to skip it");
 
   const startedAt = new Date().toISOString();
   const folder = path.join(root, "test-results", "suite", startedAt.replace(/[:.]/g, "-"));
   await mkdir(folder, { recursive: true });
-  const suite: SuiteRun = { suite: "benchmark-suite", startedAt, finishedAt: null, updates: [], steps: [] };
-  await writeFile(path.join(folder, "plan.json"), `${JSON.stringify({ options, entries: plan }, null, 2)}\n`);
+  const carriedSteps: readonly StepResult[] = carried ? plan.flatMap((entry) => (reuseOf(entry) ? [reuseOf(entry) as StepResult] : [])) : [];
+  const suite: SuiteRun = {
+    suite: "benchmark-suite",
+    startedAt,
+    finishedAt: null,
+    updates: [],
+    steps: [...carriedSteps],
+    ...(carried ? { resumedFrom: path.relative(root, path.dirname(carried.file)) } : {}),
+  };
+  await writeFile(path.join(folder, "plan.json"), `${JSON.stringify({ options, entries: todo }, null, 2)}\n`);
 
   if (options.updates) {
     try {
@@ -186,7 +244,7 @@ const main = async (): Promise<void> => {
     }
   }
 
-  for (const entry of plan) {
+  for (const entry of todo) {
     const step: StepResult = {
       name: entry.name,
       preset: entry.preset,

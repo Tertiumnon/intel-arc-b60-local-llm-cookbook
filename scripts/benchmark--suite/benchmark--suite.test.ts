@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import path from "node:path";
 
 import { knobs } from "../engine--tune/engine--tune.knobs";
-import { commandLine, knobCommands, parseMatrix, presetService, qualityCommand, renderPlan, renderTable, speedCommand, summariseRuns } from "./benchmark--suite.plan";
+import { commandLine, sameMeasurement, knobCommands, parseMatrix, presetService, qualityCommand, renderPlan, renderTable, speedCommand, summariseRuns } from "./benchmark--suite.plan";
 import type { Entry, StepResult } from "./benchmark--suite.types";
 
 const presetsFile = path.join(import.meta.dir, "..", "model--switch", "presets.json");
@@ -116,4 +116,32 @@ test("presetService names the engine and refuses an unknown preset", () => {
   expect(presetService(presetsFile, "qwen4-35b")).toBe("llama");
   expect(presetService(presetsFile, "qwen4-strata:ctx128k")).toBe("strata");
   expect(() => presetService(presetsFile, "not-a-preset")).toThrow("bun run switch:list");
+});
+const measured = (entry: Entry, overrides: Partial<StepResult> = {}): StepResult => ({
+  name: entry.name,
+  preset: entry.preset,
+  context: entry.context,
+  knobs: (entry.knobs ?? []).map((name) => ({ knob: name, value: "1" })),
+  status: "done",
+  startedAt: null,
+  finishedAt: null,
+  speed: { decodeTokensPerSec: 30, ttftMs: 200, prefillTokensPerSec: 250 },
+  quality: null,
+  runs: [],
+  error: null,
+  ...overrides,
+});
+
+test("--resume reuses only rows that measured the same thing", () => {
+  const entries = parseMatrix(shipped);
+  const plain = entries[0]!;
+  const tuned = entries.find((entry) => (entry.knobs ?? []).length > 0)!;
+  expect(sameMeasurement(measured(plain), plain)).toBeTrue();
+  // A failed step was never measured, so it has to run again.
+  expect(sameMeasurement(measured(plain, { status: "failed" }), plain)).toBeFalse();
+  // Different context, preset or knob means a different experiment - measure it again.
+  expect(sameMeasurement(measured(plain, { context: 65536 }), plain)).toBeFalse();
+  expect(sameMeasurement(measured(plain, { preset: "qwen4-35b" }), plain)).toBeFalse();
+  expect(sameMeasurement(measured(tuned, { knobs: [] }), tuned)).toBeFalse();
+  expect(sameMeasurement(measured(tuned), tuned)).toBeTrue();
 });

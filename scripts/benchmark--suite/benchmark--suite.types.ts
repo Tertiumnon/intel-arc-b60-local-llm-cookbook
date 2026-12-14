@@ -45,4 +45,6 @@ export type SuiteRun = {
   finishedAt: string | null;
   updates: UpdatePhase[];
   steps: StepResult[];
+  /** Set when --resume carried finished configurations over from an earlier run's folder name. */
+  resumedFrom?: string;
 };
