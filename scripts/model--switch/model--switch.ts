@@ -390,7 +390,18 @@ fi
     // Name the variant that actually came up: without --context the base config is used, and its --max-context can be
     // smaller than the menu's recommended rung (Qwen4's base config is 65,536 while a ctx131072 variant exists).
     description = `${selected}${details ? ` ${details}` : ""} as ${contextArg ? `${tag}-ctx${contextArg}` : tag}`;
+  } else if (service === "arcis") {
+    // Same shape as xe-serve: the installed runner tags on the server decide what can be served, and the runner's own
+    // ARCIS_MAX_CONTEXT is the ceiling the helper enforces.
+    if (!modelArg) throw new Error("arcis requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/arcis/run-*.sh");
+    if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`arcis --model must be an installed runner tag such as qwen4-35b-w4a16, got ${modelArg}`);
+    const result = await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "arcis", modelArg, ...(contextArg ? [contextArg] : [])]);
+    id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
+    context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
+    if (!id || !context) throw new Error("arcis helper did not report model ID and context; install the runner as described in content/code_generation/INSTALL.md");
+    description = modelArg;
   } else {
+    if (service !== "openvino") throw new Error(`unknown service ${service}; use --service=${services.join("|")}`);
     const selected = modelArg ?? "OpenVINO/Qwen3-Coder-30B-A3B-Instruct-int4-ov";
     if (!selected.startsWith("OpenVINO/") || !safeRepo.test(selected)) throw new Error("openvino --model must be an OpenVINO/REPO Hugging Face model");
     const result = await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "openvino", selected]);

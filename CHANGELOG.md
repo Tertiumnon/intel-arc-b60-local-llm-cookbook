@@ -28,6 +28,13 @@
 
 ### Fixed
 
+- `bun run switch:coding` failed with `openvino --model must be an OpenVINO/REPO Hugging Face model` when picking the
+  arcis engine. Adding a service means five places, and arcis got four: the allow-list, the presets, the menu and the
+  root helper — but not the dispatch chain in `model--switch.ts`, so `--service=arcis` fell into the trailing openvino
+  branch. It now has its own branch (runner tag plus optional context, like xe-serve), the trailing branch refuses any
+  service that is not openvino instead of absorbing it, and a test asserts every service in the allow-list has a
+  `service === "…"` branch in the client.
+
 - `bun run test:model:quality` failed every run with `Quality sandbox failed: Sandbox failed; install the pinned quality
   image and check Docker on the AI server`, while the pinned image was present and ran fine by hand. The verifier was
   sent to the server as `python3 -c '<script>'` with every single quote escaped as `'\''`, and Bun on Windows collapses

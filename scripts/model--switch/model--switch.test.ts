@@ -32,6 +32,16 @@ test("every service the client names exists in the root helper and in the preset
   }
 });
 
+test("the client dispatches every service instead of falling through to openvino", async () => {
+  // 2026-12-15: arcis reached the allow-list, the helper, the presets and the menu, but not the dispatch chain in
+  // model--switch.ts, so `--service=arcis` fell into the openvino branch and failed with "openvino --model must be an
+  // OpenVINO/REPO Hugging Face model". Every service needs its own branch, and the last one may not be a catch-all.
+  const client = await Bun.file("scripts/model--switch/model--switch.ts").text();
+  for (const service of services) {
+    expect(client, service).toContain(`service === "${service}"`);
+  }
+});
+
 test("every Strata model carries its context explicitly at every rung", async () => {
   // 2026-12-14: the menu's recommended rung was served at the base config's --max-context (Qwen4 at 65,536) because
   // Strata takes its size from --context and nothing said what to pass. No engine may rely on that default here.
