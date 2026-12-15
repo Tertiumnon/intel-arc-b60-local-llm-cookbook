@@ -1,17 +1,53 @@
 import { sampling } from "./model--quality.constants";
 import type { QualityApi, QualityReply } from "./model--quality.types";
 
+const headers = (api: QualityApi): Record<string, string> => ({ Authorization: `Bearer ${api.key}`, "Content-Type": "application/json" });
+
+const tokenEndpoint = (api: QualityApi): string => (api.strata ? `${api.base}/messages/count_tokens` : `${api.base.slice(0, -3)}/tokenize`);
+
+const tokenBody = (api: QualityApi, text: string): string => JSON.stringify(api.strata ? { model: api.model, messages: [{ role: "user", content: text }] } : { content: text, add_special: true });
+
+/** Does the engine expose a tokenizer endpoint? Only a 4xx means no; a 5xx is a broken server and must not be hidden. */
+export const hasTokenEndpoint = async (api: QualityApi): Promise<boolean> => {
+  const response = await fetch(tokenEndpoint(api), { method: "POST", headers: headers(api), body: tokenBody(api, "test"), signal: AbortSignal.timeout(30000) });
+  if (response.ok) return true;
+  if (response.status >= 500) throw new Error(`Token endpoint failed (HTTP ${response.status}) - check the AI server`);
+  return false;
+};
+
 export const countTokens = async (api: QualityApi, text: string): Promise<number> => {
-  const endpoint = api.strata ? `${api.base}/messages/count_tokens` : `${api.base.slice(0, -3)}/tokenize`;
-  const body = api.strata ? { model: api.model, messages: [{ role: "user", content: text }] } : { content: text, add_special: true };
-  const response = await fetch(endpoint, {
-    method: "POST", headers: { Authorization: `Bearer ${api.key}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
+  const response = await fetch(tokenEndpoint(api), {
+    method: "POST", headers: headers(api), body: tokenBody(api, text), signal: AbortSignal.timeout(30000),
   });
   if (!response.ok) throw new Error(`Token counting failed (HTTP ${response.status}): the served model has no ${api.strata ? "/messages/count_tokens" : "/tokenize"} endpoint; padded quality tasks need llama.cpp or Strata`);
   const data = await response.json() as { input_tokens?: number; tokens?: unknown[] };
   const count = api.strata ? data.input_tokens : data.tokens?.length;
   if (!Number.isInteger(count) || count === undefined || count < 0) throw new Error("Token counting returned no valid count - check the server tokenizer");
+  return count;
+};
+
+/**
+ * The engine's own answer to "how long is this prompt?", for the engines that expose no tokenizer endpoint
+ * (arcis, xe-serve). One completion of a single token carries `usage.prompt_tokens`, which is the number the server
+ * actually used - the chat template included. It costs a prefill per call, so the caller measures as few times as it can.
+ */
+export const measurePrompt = async (api: QualityApi, prompt: string): Promise<number> => {
+  const response = await fetch(`${api.base}/chat/completions`, {
+    method: "POST", headers: headers(api),
+    body: JSON.stringify({ ...sampling, temperature: sampling.temperature, model: api.model, messages: [{ role: "user", content: prompt }], max_tokens: 1, stream: false }),
+    signal: AbortSignal.timeout(600000),
+  });
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const data = (await response.json()) as { error?: { message?: string } | string };
+      detail = typeof data.error === "string" ? data.error : data.error?.message ?? "";
+    } catch { detail = ""; }
+    throw new Error(`Prompt measurement failed (HTTP ${response.status})${detail ? `: ${detail}` : ""}`);
+  }
+  const data = await response.json() as { usage?: { prompt_tokens?: number } };
+  const count = data.usage?.prompt_tokens;
+  if (!Number.isInteger(count) || count === undefined || count < 0) throw new Error(`The served model ${api.model} reports no usage.prompt_tokens, so its prompt length cannot be measured - run padded quality tasks on llama.cpp or Strata`);
   return count;
 };
 

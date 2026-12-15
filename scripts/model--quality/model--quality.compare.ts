@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { contextHeadroom, defaultMaxTokens, sampling } from "./model--quality.constants";
+import { contextHeadroom, defaultContextFor, defaultMaxTokens, sampling } from "./model--quality.constants";
 import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
 import { updateComparisonPage } from "./model--quality.report";
 import type { Comparison, ComparisonRow, Task } from "./model--quality.types";
@@ -11,9 +11,11 @@ import { codingArgs, codingModels } from "../model--switch/model--switch.coding"
 
 type Choice = ReturnType<typeof codingModels>[number];
 
-// Prompt target per allocation: the ladder leaves 16384 tokens for the output cap and template. Only sizes the
-// context ladder serves are listed; checkContext below compares against what the server reports.
-const inputs: Record<number, number> = { 65536: 49152, 131072: 114688, 262144: 245760 };
+// Prompt target per allocation, derived from the same formula the quality runner uses for its default: the rung minus
+// the shared output cap and the template headroom. Only sizes the context ladder serves are listed; checkContext below
+// compares against what the server reports.
+const ladder = [65536, 131072, 262144] as const;
+const inputs: Record<number, number> = Object.fromEntries(ladder.map((allocation) => [allocation, defaultContextFor(allocation, defaultMaxTokens)]));
 
 const run = async (args: string[]): Promise<{ code: number; output: string }> => {
   const child = Bun.spawn([process.execPath, ...args], { stdout: "pipe", stderr: "pipe" });
@@ -54,8 +56,12 @@ const main = async (): Promise<void> => {
   const effort = options.has("effort") ? options.get("effort")! : "low";
   const limit = options.has("limit") ? Number(options.get("limit")) : 5;
   const temperature = options.has("temperature") ? Number(options.get("temperature")) : sampling.temperature;
-  const maxTokens = options.has("max-tokens") ? Number(options.get("max-tokens")) : defaultMaxTokens;
-  if (!Number.isInteger(maxTokens) || maxTokens < 1 || inputs[allocation] + maxTokens + contextHeadroom > allocation) throw new Error("Invalid --max-tokens - leave room for the prompt and template");
+  // The prompt target fills the rung leaving the shared default cap, so the default cap is the shared default rather
+  // than whatever room is left: at 65,536 that is 65,536 - 48,896 - 256 = 16,384, which clears the 9,714 tokens the
+  // largest task needs. An explicit --max-tokens is validated against the same arithmetic.
+  const room = allocation - inputs[allocation]! - contextHeadroom;
+  const maxTokens = options.has("max-tokens") ? Number(options.get("max-tokens")) : room;
+  if (!Number.isInteger(maxTokens) || maxTokens < 1 || inputs[allocation]! + maxTokens + contextHeadroom > allocation) throw new Error("Invalid --max-tokens - leave room for the prompt and template");
   const seed = options.has("seed") ? Number(options.get("seed")) : sampling.seed;
   if (!Number.isSafeInteger(seed) || seed < 1) throw new Error("Invalid --seed - choose a positive integer");
   if (!["low", "medium", "high", "xhigh"].includes(effort) || !Number.isInteger(limit) || limit < 1 || limit > 5 || !Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error("Invalid effort, limit or temperature - see benchmark usage");
@@ -72,7 +78,7 @@ const main = async (): Promise<void> => {
   const page = path.resolve("content/results.md");
   updateComparisonPage(await readFile(page, "utf8"), comparison);
   const save = async (): Promise<void> => {
-    await writeFile(`${file}.tmp`, JSON.stringify({ suiteVersion: 3, ...comparison }, null, 2) + "\n");
+    await writeFile(`${file}.tmp`, JSON.stringify({ suiteVersion: 4, ...comparison }, null, 2) + "\n");
     await rename(`${file}.tmp`, file);
     const heading = `# Complex model comparison\n\nAllocation: ${allocation}; prompt target: ${inputs[allocation]}; output cap: ${maxTokens}; effort: ${effort}; temperature: ${temperature}; seed: ${seed}.\n\n`;
     const table = rows.map((row) => `| ${row.model} | ${row.switchExit === null ? "switching" : row.switchExit !== 0 ? "switch error" : row.qualityExit === null ? "running" : row.qualityExit !== 0 ? "incomplete/error" : "complete"} | ${row.passed} | ${row.failed} | ${row.incomplete} | ${row.errors} | ${row.seconds} |`).join("\n");

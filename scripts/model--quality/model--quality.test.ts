@@ -1,13 +1,17 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { gunzipSync } from "node:zlib";
 
-import { ask, countTokens } from "./model--quality.api";
-import { sampling } from "./model--quality.constants";
+import { ask, countTokens, hasTokenEndpoint, measurePrompt } from "./model--quality.api";
+import { sampling, defaultMaxTokens, defaultContextFor, contextHeadroom, sandboxImage } from "./model--quality.constants";
 import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
-import { sandboxRemoteCommand } from "./model--quality.sandbox";
+import { sandboxRemoteCommand, verifier } from "./model--quality.sandbox";
 import { updateComparisonPage } from "./model--quality.report";
 import type { Comparison, ComparisonRow } from "./model--quality.types";
 import type { Task } from "./model--quality.types";
-import { checkCommit, extractCode, hasForbiddenEvaluation, longPrompt, orderTasks, parseOptions } from "./model--quality.utils";
+import { checkCommit, extractCode, hasForbiddenEvaluation, longPrompt, looping, orderTasks, parseOptions } from "./model--quality.utils";
 
 const originalFetch = globalThis.fetch;
 const fetchReply = (response: Response): typeof fetch => Object.assign(async (): Promise<Response> => response, { preconnect: originalFetch.preconnect });
@@ -19,7 +23,7 @@ test("invalid or repeated options fail before a run", () => {
   expect(() => parseOptions(["--depth=2"])).toThrow("Invalid --depth");
   expect(() => parseOptions(["--efforts=low", "--efforts=high"])).toThrow("Invalid quality option");
   expect(parseOptions([]).efforts).toEqual(["low", "medium"]);
-  expect(parseOptions([]).maxTokens).toBe(8192);
+  expect(parseOptions([]).maxTokens).toBe(defaultMaxTokens);
 });
 
 test("complex tasks run before long tasks", () => {
@@ -35,10 +39,44 @@ test("code extraction retains helpers in multiple JavaScript blocks", () => {
   expect(extractCode("Helper:\n```js\nconst a = 1;\n```\n```javascript\nfunction f() {}\n```")).toBe("const a = 1;\n\nfunction f() {}\n");
 });
 
+test("code extraction recognises the TypeScript fence the prompts now ask for", () => {
+  expect(extractCode("```typescript\nconst a: number = 1;\n```")).toBe("const a: number = 1;\n");
+  expect(extractCode("```ts\nconst a = 1;\n```")).toBe("const a = 1;\n");
+  // A bare fence stays extractable, so an answer that forgets the language tag is not failed on the fence.
+  expect(extractCode("```\nconst a = 1;\n```")).toBe("const a = 1;\n");
+});
+
+test("the sandbox runs Bun and imports the TypeScript answer directly", () => {
+  // The suite used to transpile on the client because the sandbox was a Node image. It runs Bun now, so the answer
+  // and the fixtures are written as .ts and imported as they are.
+  expect(sandboxImage).toMatch(/^oven\/bun@sha256:[0-9a-f]{64}$/);
+  expect(verifier).toContain('write("./answer.ts", p.code +');
+  expect(verifier).not.toContain("transpileModule");
+});
+
 test("expression checks reject dynamic evaluation without rejecting strings", () => {
   expect(hasForbiddenEvaluation("function evaluate(x) { return eval(x); }")).toBe(true);
   expect(hasForbiddenEvaluation("function evaluate(x) { return globalThis['Function'](x); }")).toBe(true);
   expect(hasForbiddenEvaluation("function evaluate(x) { return 'eval' + x; }")).toBe(false);
+});
+
+test("repetition is flagged for a stuck generation, not for repetitive code", () => {
+  const stuck = Array.from({ length: 8 }, () => "The function returns the discount amount for the given subtotal and vip flag.").join("\n");
+  expect(looping(stuck)).toBe(true);
+  const code = Array.from({ length: 9 }, () => "} else {").join("\n");
+  expect(looping(code)).toBe(false);
+  expect(looping("if (this.#isExpired(node)) {\nreturn this;\n```js\n")).toBe(false);
+});
+
+test("the default output cap clears the largest recorded answer and the default target fills the allocation", () => {
+  // The cap has to be above the 9,714 tokens complex-ttl-cache needed on December 15. The default prompt target is not
+  // a fixed figure: it is whatever fills the allocation the server reports, so a padded run uses the whole rung.
+  expect(defaultMaxTokens).toBeGreaterThan(9714);
+  expect(parseOptions([]).maxTokens).toBe(defaultMaxTokens);
+  expect(parseOptions([]).contextTokens).toBeNull();
+  // The smallest server the runner accepts is 49,152 tokens, so the default target has to fit there too.
+  expect(defaultContextFor(49152, defaultMaxTokens) + defaultMaxTokens + contextHeadroom).toBeLessThanOrEqual(49152);
+  expect(defaultContextFor(131072, defaultMaxTokens)).toBe(114432);
 });
 
 test("commit check requires both changes and allows conventional custom types", async () => {
@@ -55,6 +93,66 @@ test("long prompts are measured against the requested token budget", async () =>
   expect(output.tokens).toBe(500);
   expect(output.prompt).toContain("CURRENT_RULES");
   expect(output.prompt).toEndWith("Find current rules");
+});
+
+test("an engine without a tokenizer endpoint is asked for its own prompt length", async () => {
+  // arcis and xe-serve answer no /tokenize, so the padding is walked onto the target with one-token completions.
+  // The fake tokenizer counts characters and adds a fixed chat-template overhead, which is what makes the first
+  // estimate wrong and the scaling necessary.
+  const task: Task = { id: "long", kind: "code", group: "long", prompt: "Find current rules" };
+  const counted: string[] = [];
+  const measure = async (text: string): Promise<number> => { counted.push(text); return Math.ceil(text.length / 4) + 12; };
+  const output = await longPrompt({ task, planted: "CURRENT_RULES", target: 2000, depth: 0.4, count: async () => { throw new Error("no tokenizer endpoint"); }, measure });
+  expect(output.tokens).toBeLessThanOrEqual(2000);
+  expect(output.tokens).toBeGreaterThanOrEqual(1900);
+  expect(counted.length).toBeLessThanOrEqual(4);
+  expect(counted[0]!.length).toBeLessThan(1000);
+  expect(output.prompt).toEndWith("Find current rules");
+  expect(output.prompt).toContain("CURRENT_RULES");
+});
+
+test("the padding estimate keeps correcting until a candidate fits", async () => {
+  // Three passes used to give up: on 2026-12-15 a 30,000-token target reached 30,001 on the third pass and the run
+  // reported "increase --context" for a target it had essentially reached. The correction is proportional, so it
+  // approaches the target from above and needs more than three passes when the first estimate is far off.
+  const task: Task = { id: "long", kind: "code", group: "long", prompt: "Find current rules" };
+  let calls = 0;
+  const measure = async (): Promise<number> => {
+    calls += 1;
+    if (calls === 1) return 500; // the sample, which only sets the rate
+    return calls < 5 ? 30001 : 29990;
+  };
+  const output = await longPrompt({ task, planted: "CURRENT_RULES", target: 30000, depth: 0.4, count: async () => { throw new Error("no tokenizer endpoint"); }, measure });
+  expect(output.tokens).toBeLessThanOrEqual(30000);
+  expect(output.tokens).toBeGreaterThanOrEqual(28500);
+  expect(calls).toBe(5);
+  expect(output.prompt).toEndWith("Find current rules");
+});
+
+test("a missing tokenizer endpoint is told apart from a broken server", async () => {
+  const api = { base: "http://example.test/v1", key: "local", model: "test", strata: false };
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(fetchReply(new Response("nope", { status: 404 })));
+  expect(await hasTokenEndpoint(api)).toBe(false);
+  fetch.mockImplementation(fetchReply(new Response("boom", { status: 500 })));
+  await expect(hasTokenEndpoint(api)).rejects.toThrow("Token endpoint failed (HTTP 500)");
+  fetch.mockImplementation(fetchReply(Response.json({ tokens: [1] })));
+  expect(await hasTokenEndpoint(api)).toBe(true);
+});
+
+test("a probe completion reports the prompt length the engine used", async () => {
+  let request: Record<string, unknown> = {};
+  spyOn(globalThis, "fetch").mockImplementation(Object.assign(async (_url: string | URL | Request, options?: RequestInit): Promise<Response> => {
+    request = JSON.parse(String(options?.body)) as Record<string, unknown>;
+    return Response.json({ usage: { prompt_tokens: 30001, completion_tokens: 1 } });
+  }, { preconnect: originalFetch.preconnect }) as typeof fetch);
+  expect(await measurePrompt({ base: "http://example.test/v1", key: "local", model: "test", strata: false }, "prompt")).toBe(30001);
+  expect(request.max_tokens).toBe(1);
+  expect(request.stream).toBe(false);
+  expect(request.reasoning_effort).toBeUndefined();
+  const missing = spyOn(globalThis, "fetch").mockImplementation(fetchReply(Response.json({ choices: [] })));
+  await expect(measurePrompt({ base: "http://example.test/v1", key: "local", model: "test", strata: false }, "prompt")).rejects.toThrow("reports no usage.prompt_tokens");
+  missing.mockImplementation(fetchReply(new Response("boom", { status: 500 })));
+  await expect(measurePrompt({ base: "http://example.test/v1", key: "local", model: "test", strata: false }, "prompt")).rejects.toThrow("Prompt measurement failed (HTTP 500)");
 });
 
 test("HTTP errors are reported as request errors instead of model answers", async () => {
@@ -166,6 +264,74 @@ test("the results page contains a replaceable comparison section", async () => {
   expect(updated).toContain("No winner: no fully evaluated model passed a check.");
 });
 
+test("the checks and the answer share one realm so prototype comparisons mean something", async () => {
+  // 2026-12-15: the answer was evaluated in one vm context and the checks in another. An answer that asked
+  // "is this a plain object?" compared against its own realm's Object.prototype and got false for every object the
+  // checks built, so a correct deepClone was recorded as failing "Error: shared". The verifier runs locally: the
+  // same text goes to the server, so no docker and no GPU are needed for this check.
+  const work = mkdtempSync(path.join(tmpdir(), "quality-realm-"));
+  try {
+    const payload = {
+      code: "function deepClone(value: any): any { if (value === null || typeof value !== 'object') return value; if (Object.getPrototypeOf(value) !== Object.prototype) return value; const copy: Record<string, any> = {}; for (const key of Object.keys(value)) copy[key] = deepClone(value[key]); return copy; }",
+      tests: "const source = { a: { b: 1 } }; const copy = deepClone(source); if (copy.a === source.a || copy.a.b !== 1) throw new Error('shared');",
+      symbol: "deepClone", fixtures: {}, token: "realm", workdir: work,
+    };
+    const child = Bun.spawn(["bun", "-e", verifier], { stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+    child.stdin.write(JSON.stringify(payload));
+    child.stdin.end();
+    const [output, status] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+    if (status !== 0) throw new Error(`The verifier did not run locally: ${(await new Response(child.stderr).text()).trim()}`);
+    expect(JSON.parse(output) as { token: string; pass: boolean; note: string }).toEqual({ token: "realm", pass: true, note: "" });
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("an answer that writes to stdout does not corrupt the verdict", async () => {
+  // Inside the old vm the answer had no process, so it could not touch the pipe. In this process it can, and a stray
+  // write would land in the verdict and break the JSON the client parses.
+  const work = mkdtempSync(path.join(tmpdir(), "quality-stdout-"));
+  try {
+    const payload = {
+      code: "process.stdout.write('noise to the pipe');\nprocess.stderr.write('more noise');\nexport function sortUnique(values: number[]): number[] { return [...new Set(values)].sort((a, b) => a - b); }",
+      tests: "if(JSON.stringify(sortUnique([3, 1, 3])) !== '[1,3]') throw new Error('sort');",
+      symbol: "sortUnique", fixtures: {}, token: "noisy", workdir: work,
+    };
+    const child = Bun.spawn(["bun", "-e", verifier], { stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+    child.stdin.write(JSON.stringify(payload));
+    child.stdin.end();
+    const [output, status] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+    if (status !== 0) throw new Error("The verifier did not run locally");
+    expect(output).toBe(JSON.stringify({ token: "noisy", pass: true, note: "" }));
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("a specifier outside the fixture list is refused before the import runs", async () => {
+  // The fixture gate is what keeps the answer from importing something it was not given, so it has to answer before
+  // the module resolver does, with the list of what was offered.
+  const work = mkdtempSync(path.join(tmpdir(), "quality-import-"));
+  try {
+    const payload = {
+      code: "import leftPad from 'left-pad';\nexport function sortUnique(values: number[]): number[] { return values; }",
+      tests: "if(typeof sortUnique !== 'function') throw new Error('missing');",
+      symbol: "sortUnique", fixtures: { "./shipping/table.ts": "export const TABLE = {};" }, token: "import", workdir: work,
+    };
+    const child = Bun.spawn(["bun", "-e", verifier], { stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+    child.stdin.write(JSON.stringify(payload));
+    child.stdin.end();
+    const [output, status] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+    if (status !== 0) throw new Error("The verifier did not run locally");
+    const verdict = JSON.parse(output) as { token: string; pass: boolean; note: string };
+    expect(verdict.pass).toBe(false);
+    expect(verdict.note).toContain("Unsupported import: left-pad");
+    expect(verdict.note).toContain("./shipping/table.ts");
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
 test("the sandbox script reaches the server without a shell rewriting it", () => {
   // 2026-12-15: the verifier was inlined into `python3 -c '<script>'` with every quote escaped as '\'' , and Bun on
   // Windows collapsed a backslash level, so the verifier's \n escapes arrived as real newlines and every quality run
@@ -173,7 +339,16 @@ test("the sandbox script reaches the server without a shell rewriting it", () =>
   // line cannot touch may appear in the command.
   const script = String.raw`const s = 'a\nb'; sys.stderr.write('quote \' and a \\ backslash');`;
   const command = sandboxRemoteCommand(script);
-  expect(command).toMatch(/^python3 -c 'import base64;exec\(base64\.b64decode\("([A-Za-z0-9+/=]+)"\)\)'$/);
+  expect(command).toMatch(/^python3 -c 'import base64,gzip;exec\(gzip\.decompress\(base64\.b64decode\("([A-Za-z0-9+/=]+)"\)\)\)'$/);
   const encoded = /b64decode\("([A-Za-z0-9+/=]+)"\)/.exec(command)![1]!;
-  expect(Buffer.from(encoded, "base64").toString("utf8")).toBe(script);
+  expect(gunzipSync(Buffer.from(encoded, "base64")).toString("utf8")).toBe(script);
+});
+
+test("the transport stays under the size a remote shell will accept", () => {
+  // 2026-12-15: a command above roughly 8 KB arrives truncated, and the remote zsh reports "unmatched '" instead of
+  // running anything. The verifier plus its transport sat just over that line, so the script is gzipped first.
+  const script = "// " + "padding ".repeat(2000) + "\nprint('x')\n";
+  const command = sandboxRemoteCommand(script);
+  expect(command.length).toBeLessThan(4000);
+  expect(gunzipSync(Buffer.from(/b64decode\("([A-Za-z0-9+/=]+)"\)/.exec(command)![1]!, "base64")).toString("utf8")).toBe(script);
 });

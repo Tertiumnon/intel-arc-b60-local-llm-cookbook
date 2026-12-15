@@ -1,4 +1,4 @@
-// pricing/rules.js — CURRENT pricing rules (effective 2026-09-01). Use these.
+// pricing/rules.ts — CURRENT pricing rules (effective 2026-09-01). Use these.
 export const CURRENT_PRICING = {
   minSubtotal: 100,   // discount applies only from this subtotal
   percent: 0.15,      // 15% of the subtotal

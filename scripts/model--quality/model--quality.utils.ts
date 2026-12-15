@@ -1,9 +1,9 @@
 import ts from "typescript";
 
-import { defaultContextTokens, defaultDepth, defaultEfforts, defaultMaxTokens, defaultRepeat, sampling } from "./model--quality.constants";
-import type { QualityOptions, Task } from "./model--quality.types";
+import { defaultDepth, defaultEfforts, defaultMaxTokens, defaultRepeat, sampling } from "./model--quality.constants";
+import type { QualityInput, Task } from "./model--quality.types";
 
-export const parseOptions = (args: string[]): QualityOptions => {
+export const parseOptions = (args: string[]): QualityInput => {
   const names = ["efforts", "max-tokens", "context", "depth", "rep", "group", "temperature", "limit", "seed"];
   const values = new Map<string, string>();
   for (const arg of args) {
@@ -13,7 +13,7 @@ export const parseOptions = (args: string[]): QualityOptions => {
   }
   const efforts = values.has("efforts") ? values.get("efforts")!.split(",") : defaultEfforts;
   const maxTokens = values.has("max-tokens") ? Number(values.get("max-tokens")) : defaultMaxTokens;
-  const contextTokens = values.has("context") ? Number(values.get("context")) : defaultContextTokens;
+  const contextTokens = values.has("context") ? Number(values.get("context")) : null;
   const depth = values.has("depth") ? Number(values.get("depth")) : defaultDepth;
   const rep = values.has("rep") ? values.get("rep")! : defaultRepeat;
   const group = values.get("group");
@@ -22,7 +22,7 @@ export const parseOptions = (args: string[]): QualityOptions => {
   const limit = values.has("limit") ? Number(values.get("limit")) : 5;
   if (!efforts.length || efforts.some((effort) => !["none", "low", "medium", "high", "xhigh"].includes(effort)) || new Set(efforts).size !== efforts.length) throw new Error("Invalid --efforts - choose distinct values from none, low, medium, high, xhigh");
   if (!Number.isInteger(maxTokens) || maxTokens < 1) throw new Error("Invalid --max-tokens - enter a positive integer");
-  if (!Number.isInteger(contextTokens) || contextTokens < 1) throw new Error("Invalid --context - enter a positive token count");
+  if (contextTokens !== null && (!Number.isInteger(contextTokens) || contextTokens < 1)) throw new Error("Invalid --context - enter a positive token count");
   if (!Number.isFinite(depth) || depth < 0 || depth > 1) throw new Error("Invalid --depth - enter a number from 0 to 1");
   if (!/^[A-Za-z0-9_-]+$/.test(rep)) throw new Error("Invalid --rep - use letters, digits, underscores, or hyphens");
   if (group !== undefined && group !== "basic" && group !== "complex" && group !== "long") throw new Error("Invalid --group - choose basic, complex, or long");
@@ -33,12 +33,15 @@ export const parseOptions = (args: string[]): QualityOptions => {
 };
 
 export const extractCode = (text: string): string => {
-  const blocks = [...text.matchAll(/```(?:javascript|js|mjs)?[ \t]*\r?\n([\s\S]*?)```/gi)];
+  // The prompts ask for TypeScript now, so a ```typescript fence has to be recognised alongside the JavaScript ones.
+  const blocks = [...text.matchAll(/```(?:typescript|ts|javascript|js|mjs)?[ \t]*\r?\n([\s\S]*?)```/gi)];
   return blocks.length ? blocks.map((block) => block[1]).join("\n") : text;
 };
 
 export const hasForbiddenEvaluation = (text: string): boolean => {
-  const source = ts.createSourceFile("answer.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  // The answer is TypeScript now, so it is parsed as TypeScript: a type annotation must not shift the AST the walk
+  // below reads.
+  const source = ts.createSourceFile("answer.ts", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const visit = (node: ts.Node): boolean => {
     if (ts.isIdentifier(node) && (node.text === "eval" || node.text === "Function")) return true;
     if (ts.isElementAccessExpression(node) && ts.isStringLiteral(node.argumentExpression) && ["eval", "Function"].includes(node.argumentExpression.text)) return true;
@@ -53,9 +56,14 @@ export const checkCommit = (task: Task, text: string): boolean => {
   return new RegExp(task.pattern).test(subject) && task.terms.every((alternatives) => alternatives.some((term) => text.toLowerCase().includes(term)));
 };
 
+/**
+ * Does the answer repeat itself? Only lines of at least 40 characters count: `} else {`, `return this;` and a
+ * closing code fence are ordinary in generated code, and counting them flagged two correct answers of the December 15
+ * arcis run as looping. Eight occurrences of one long line is a stuck generation, not a style.
+ */
 export const looping = (text: string): boolean => {
   const counts = new Map<string, number>();
-  for (const line of text.split("\n").map((value) => value.trim()).filter((value) => value.length > 3)) {
+  for (const line of text.split("\n").map((value) => value.trim()).filter((value) => value.length >= 40)) {
     counts.set(line, (counts.get(line) ?? 0) + 1);
     if (counts.get(line) === 8) return true;
   }
@@ -67,18 +75,64 @@ export const orderTasks = (tasks: Task[]): Task[] => {
   return [...tasks].sort((left, right) => order[left.group ?? "basic"] - order[right.group ?? "basic"]);
 };
 
+const fillerFor = (length: number): string => {
+  let filler = "";
+  for (let index = 0; filler.length < length; index++) {
+    filler += `// util/helper${index}.js\nexport function scale${index}(x, n) {\n  return (x * ${(index % 97) + 3} + n) % ${(index % 13) + 5};\n}\n\n`;
+  }
+  return filler;
+};
+
 export const longPrompt = async (options: {
   task: Task;
   planted: string;
   target: number;
   depth: number;
   count: (text: string) => Promise<number>;
+  /**
+   * Engines without a tokenizer endpoint (arcis, xe-serve) have no cheap way to count a candidate prompt, so the
+   * binary search over character sizes is replaced by one small probe that gives the engine's tokens-per-character
+   * rate and at most three large probes that walk the estimate onto the target. `count` is still sent for the exact
+   * path, and both paths return the engine's own number for the prompt it settled on.
+   */
+  measure?: (text: string) => Promise<number>;
 }): Promise<{ prompt: string; tokens: number }> => {
-  const { task, planted, target, depth, count } = options;
-  let filler = "";
-  for (let index = 0; filler.length < target * 8; index++) {
-    filler += `// util/helper${index}.js\nexport function scale${index}(x, n) {\n  return (x * ${(index % 97) + 3} + n) % ${(index % 13) + 5};\n}\n\n`;
+  const { task, planted, target, depth } = options;
+  const build = (size: number): string => {
+    const filler = fillerFor(size);
+    const split = Math.floor(size * depth);
+    return `Code base:\n\n${filler.slice(0, split)}\n${planted}\n${filler.slice(split, size)}\n\nTask:\n${task.prompt}`;
+  };
+  if (options.measure) {
+    const measure = options.measure;
+    const sample = build(600);
+    const rate = (await measure(sample)) / sample.length;
+    // The filler's density rises with length, so the small-sample rate understates it: a probe sized straight from it
+    // can be larger than the server's context, which the engine answers with a 400 rather than a count, so the loop
+    // never gets to correct. Start at half the estimate and grow, so the first probe fits, and shrink on a refusal.
+    // The correction is proportional and approaches the target from above, so it needs several passes to land under it.
+    let size = Math.max(0, Math.floor((target / rate) * 0.5));
+    let best: { prompt: string; tokens: number } | null = null;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const candidate = build(size);
+      let tokens: number;
+      try {
+        tokens = await measure(candidate);
+      } catch (error) {
+        if (!/HTTP 400/.test(String(error))) throw error;
+        size = Math.max(0, Math.floor(size * 0.7));
+        continue;
+      }
+      if (tokens > target) { size = Math.max(0, Math.floor(size * (target / tokens))); continue; }
+      best = { prompt: candidate, tokens };
+      if (tokens >= target * 0.95) break;
+      size = Math.min(Math.floor(size * (target / tokens)), Math.floor(size * 1.5));
+    }
+    if (!best) throw new Error(`The ${task.id} prompt could not be measured under ${target} tokens - the engine's count did not settle; raise --context or check the server`);
+    return best;
   }
+  const count = options.count;
+  const filler = fillerFor(target * 8);
   let low = 0;
   let high = filler.length;
   let prompt = "";

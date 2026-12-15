@@ -1,4 +1,4 @@
-// pricing/rules.legacy.js — DEPRECATED (2025). Do not use for new code.
+// pricing/rules.legacy.ts — DEPRECATED (2025). Do not use for new code.
 export const LEGACY_PRICING = {
   minSubtotal: 50,
   percent: 0.2,

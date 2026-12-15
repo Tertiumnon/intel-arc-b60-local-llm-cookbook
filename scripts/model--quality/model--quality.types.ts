@@ -48,6 +48,12 @@ export type QualityOptions = {
   group?: "basic" | "complex" | "long";
 };
 
+/**
+ * What the command line gave us before the server's allocation is known. `contextTokens` is null when `--context` was
+ * not passed; main resolves it to the largest target that fits the allocation the server reports.
+ */
+export type QualityInput = Omit<QualityOptions, "contextTokens"> & { contextTokens: number | null };
+
 /** What the served model's chat template accepts; see model--quality.reasoning.ts. */
 export type EffortPlan = {
   efforts: string[];
@@ -60,6 +66,8 @@ export type QualityRun = {
   api: QualityApi;
   host: string;
   context: number;
+  /** True when the served engine exposes a tokenizer endpoint; otherwise prompt length is measured with probe completions. */
+  tokenizer: boolean;
   options: QualityOptions;
   fixtures: Record<string, string>;
   prompts: Map<string, string>;

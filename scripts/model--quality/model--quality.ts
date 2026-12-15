@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto";
 import { appendFile, mkdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { ask, countTokens } from "./model--quality.api";
-import { contextHeadroom, sampling } from "./model--quality.constants";
+import { ask, countTokens, hasTokenEndpoint, measurePrompt } from "./model--quality.api";
+import { contextHeadroom, defaultContextFor, defaultMaxTokens, sampling } from "./model--quality.constants";
 import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
 import { checkSandbox } from "./model--quality.sandbox";
-import type { QualityResult, QualityRun, Task } from "./model--quality.types";
+import type { QualityOptions, QualityResult, QualityRun, Task } from "./model--quality.types";
 import { checkCommit, extractCode, hasForbiddenEvaluation, longPrompt, looping, orderTasks, parseOptions } from "./model--quality.utils";
 
 const root = path.resolve(import.meta.dir, "../..");
@@ -18,7 +18,7 @@ const required = (name: string): string => {
   return value;
 };
 
-const server = async (): Promise<{ api: QualityRun["api"]; context: number }> => {
+const server = async (): Promise<{ api: QualityRun["api"]; context: number; tokenizer: boolean }> => {
   const base = required("AI_API_URL").replace(/\/+$/, "");
   const key = required("AI_API_KEY");
   if (!base.endsWith("/v1")) throw new Error("AI_API_URL must end in /v1 - select a compatible model");
@@ -36,7 +36,8 @@ const server = async (): Promise<{ api: QualityRun["api"]; context: number }> =>
   const text = (await health.text()).trim();
   const state = text ? (JSON.parse(text) as { status?: string; loaded?: boolean }) : { status: "ok" };
   if (state.status !== "ok" || ("loaded" in state && !state.loaded)) throw new Error("The AI server is not ready - start the selected model");
-  return { api: { base, key, model, strata: "loaded" in state }, context };
+  const api = { base, key, model, strata: "loaded" in state };
+  return { api, context, tokenizer: await hasTokenEndpoint(api) };
 };
 
 const promptFor = async (run: QualityRun, task: Task): Promise<string> => {
@@ -45,16 +46,19 @@ const promptFor = async (run: QualityRun, task: Task): Promise<string> => {
   if (cached !== undefined) return cached;
   const agent = await Bun.file(path.join(import.meta.dir, "model--quality.agent.json")).json() as { batch: { files: Record<string, string> }; board: { files: Record<string, string> } };
   const planted = task.planted?.length ? (await Promise.all(task.planted.map((file) => Bun.file(path.join(import.meta.dir, file)).text()))).join("\n") : Object.entries({ ...agent.batch.files, ...agent.board.files }).map(([name, text]) => `// ${name}\n${text}`).join("\n");
-  const result = await longPrompt({ task, planted, target: run.options.contextTokens, depth: run.options.depth, count: (text) => countTokens(run.api, text) });
+  // An engine with a tokenizer endpoint is counted exactly and cheaply; the others are measured with one-token
+  // completions, so the padding costs a handful of prefills instead of a handful of tokenizer calls.
+  const measure = run.tokenizer ? undefined : (text: string): Promise<number> => measurePrompt(run.api, text);
+  const result = await longPrompt({ task, planted, target: run.options.contextTokens, depth: run.options.depth, count: (text) => countTokens(run.api, text), measure });
   run.prompts.set(task.id, result.prompt);
-  process.stdout.write(`${task.id}: ${result.tokens} prompt-content tokens before chat-template headroom\n`);
+  process.stdout.write(`${task.id}: ${result.tokens} ${run.tokenizer ? "prompt-content tokens before chat-template headroom" : "prompt tokens as the engine counted them"}\n`);
   return result.prompt;
 };
 
 const judge = async (run: QualityRun, task: Task, result: QualityResult): Promise<void> => {
   if (result.finish !== "stop") {
     result.status = "incomplete";
-    result.note = `Response ended with ${result.finish}; no quality verdict`;
+    result.note = result.finish === "length" ? `Response ended with length; no quality verdict - raise --max-tokens above ${run.options.maxTokens}` : `Response ended with ${result.finish}; no quality verdict`;
     return;
   }
   if (result.promptTokens === null || result.promptTokens + run.options.maxTokens > run.context) {
@@ -92,7 +96,11 @@ const evaluate = async (run: QualityRun, task: Task, result: QualityResult): Pro
     Object.assign(result, reply, { seconds: Math.round(reply.seconds * 10) / 10, repeatedLines: looping(reply.text + reply.reasoning) });
   } catch (error) {
     result.status = "error";
-    result.note = error instanceof Error && /^(Model request failed \(HTTP \d+\)|Token counting failed \(HTTP \d+\)|The .+ fixture exceeds \d+ tokens)/.test(error.message) ? error.message : `Request or token counting failed (${error instanceof Error ? error.name : "unknown error"})`;
+    // The suite raises its own messages for the failures it can explain; anything else is a transport or server fault
+    // and is reported as a class rather than a stack. The measurement messages belong in the list: masking them is what
+    // turned a 114,432-token prompt the engine would not serve into a bare "Request or token counting failed".
+    const explainable = /^(Model request failed \(HTTP \d+\)|Token counting failed \(HTTP \d+\)|Prompt measurement failed \(HTTP \d+\)|The served model .* reports no usage\.prompt_tokens|The .+ prompt could not be measured under \d+ tokens)/;
+    result.note = error instanceof Error && explainable.test(error.message) ? error.message : `Request or token counting failed (${error instanceof Error ? error.name : "unknown error"})`;
     result.seconds = Math.round((performance.now() - started) / 100) / 10;
     return;
   }
@@ -110,7 +118,7 @@ const runTasks = async (run: QualityRun, tasks: Task[]): Promise<void> => {
   hasher.update(JSON.stringify({ tasks, fixtures: run.fixtures, agent: await Bun.file(path.join(import.meta.dir, "model--quality.agent.json")).text() }));
   const suiteHash = hasher.digest("hex");
   const save = async (): Promise<void> => {
-    await writeFile(`${outFile}.tmp`, JSON.stringify({ suiteVersion: 3, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, reasoning: run.effortPlan, options, results }, null, 2) + "\n");
+    await writeFile(`${outFile}.tmp`, JSON.stringify({ suiteVersion: 4, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, reasoning: run.effortPlan, options, results }, null, 2) + "\n");
     await rename(`${outFile}.tmp`, outFile);
   };
   for (const effort of run.effortPlan.efforts) {
@@ -121,7 +129,7 @@ const runTasks = async (run: QualityRun, tasks: Task[]): Promise<void> => {
       await evaluate(run, task, result);
       await save();
       const { text: _text, reasoning: _reasoning, ...summary } = result;
-      await appendFile(path.join(root, "test-results", "runs.jsonl"), JSON.stringify({ time: new Date().toISOString(), test: "quality", suiteVersion: 3, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, maxTokens: options.maxTokens, temperature: options.temperature, topP: sampling.top_p, topK: sampling.top_k, minP: sampling.min_p, seed: options.seed, group: task.group ?? "basic", contextTokens: task.group === "long" || (task.group === "complex" && options.padded) ? options.contextTokens : null, depth: task.group === "long" ? options.depth : null, rep: options.rep, reasoningEffort: run.effortPlan.sendEffort ? effort : "unspecified", ...summary }) + "\n");
+      await appendFile(path.join(root, "test-results", "runs.jsonl"), JSON.stringify({ time: new Date().toISOString(), test: "quality", suiteVersion: 4, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, maxTokens: options.maxTokens, temperature: options.temperature, topP: sampling.top_p, topK: sampling.top_k, minP: sampling.min_p, seed: options.seed, group: task.group ?? "basic", contextTokens: task.group === "long" || (task.group === "complex" && options.padded) ? options.contextTokens : null, depth: task.group === "long" ? options.depth : null, rep: options.rep, reasoningEffort: run.effortPlan.sendEffort ? effort : "unspecified", ...summary }) + "\n");
       process.stdout.write(`${effort.padEnd(6)} ${task.id.padEnd(24)} ${result.status.toUpperCase()} tokens=${result.completionTokens} secs=${result.seconds} finish=${result.finish}${result.repeatedLines ? " repeated-lines" : ""} ${result.note}\n`);
     }
   }
@@ -139,11 +147,14 @@ const supportedHint = (model: string): string => {
 };
 
 const main = async (): Promise<void> => {
-  const options = parseOptions(process.argv.slice(2));
+  const input = parseOptions(process.argv.slice(2));
   const host = required("AI_SSH_HOST");
   if (!/^[A-Za-z0-9._-]+$/.test(host)) throw new Error("AI_SSH_HOST must be an SSH config alias");
-  const { api, context } = await server();
-  if (options.maxTokens + contextHeadroom >= context) throw new Error("--max-tokens leaves no prompt space - reduce the output cap");
+  const { api, context, tokenizer } = await server();
+  if (input.maxTokens + contextHeadroom >= context) throw new Error("--max-tokens leaves no prompt space - reduce the output cap");
+  // Without --context the padded target fills the allocation the server reports, so a run uses the whole rung instead
+  // of a fixed figure that leaves most of it untested.
+  const options: QualityOptions = { ...input, contextTokens: input.contextTokens ?? defaultContextFor(context, input.maxTokens) };
   const all = await Bun.file(path.join(import.meta.dir, "tasks.json")).json() as Task[];
   const selected = orderTasks(all.filter((task) => !options.group || (task.group ?? "basic") === options.group));
   const tasks = options.group === "complex" ? selected.slice(0, options.limit) : selected;
@@ -155,19 +166,32 @@ const main = async (): Promise<void> => {
   }
   if (effortPlan.note) process.stdout.write(`${effortPlan.note}
 `);
-  const fixtures = {
-    "./pricing/rules.js": await Bun.file(path.join(import.meta.dir, "context/pricing-current.js")).text(),
-    "./pricing/rules.legacy.js": await Bun.file(path.join(import.meta.dir, "context/pricing-legacy.js")).text(),
-    "./shipping/table.js": await Bun.file(path.join(import.meta.dir, "context/shipping-current.js")).text(),
-    "./shipping/table.old.js": await Bun.file(path.join(import.meta.dir, "context/shipping-legacy.js")).text(),
-  };
+  // Every fixture is importable under the path its planted header shows and under its repo path, so an answer that
+  // imports the table by the name it was given is not failed for a specifier the prompt never listed.
+  const fixtureFiles: Array<[string, string]> = [
+    ["./pricing/rules", "context/pricing-current.ts"],
+    ["./pricing/rules.legacy", "context/pricing-legacy.ts"],
+    ["./shipping/table", "context/shipping-current.ts"],
+    ["./shipping/table.old", "context/shipping-legacy.ts"],
+  ];
+  const fixtures: Record<string, string> = {};
+  for (const [planted, file] of fixtureFiles) {
+    // Written as .ts and imported directly: the sandbox runs Bun, which transpiles TypeScript itself.
+    const source = await Bun.file(path.join(import.meta.dir, file)).text();
+    // In a Node/TypeScript project the specifier is conventionally the emitted name, so an answer that imports
+    // "./shipping/table.js" for a table living in shipping/table.ts is right, not wrong. Both extensions and the
+    // extensionless form are offered, and the planted name is offered beside the context path.
+    for (const name of [planted, file, planted + ".ts", planted + ".js", file.replace(/\.ts$/, ".js")]) {
+      fixtures[name.startsWith("./") ? name : `./${name}`] = source;
+    }
+  }
   if (tasks.some((task) => task.kind === "code")) {
     const sample = all.find((task) => task.id === "sort-unique");
     if (!sample) throw new Error("Missing sort-unique task - restore tasks.json");
     const check = await checkSandbox({ host, task: sample, code: "function sortUnique(nums) { return [...new Set(nums)].sort((a, b) => a - b); }", fixtures });
     if (!check.pass) throw new Error(`Quality sandbox self-check failed: ${check.note}`);
   }
-  await runTasks({ effortPlan, api, context, host, options, fixtures, prompts: new Map() }, tasks);
+  await runTasks({ effortPlan, api, context, tokenizer, host, options, fixtures, prompts: new Map() }, tasks);
 };
 
 await main().catch((error: Error) => {

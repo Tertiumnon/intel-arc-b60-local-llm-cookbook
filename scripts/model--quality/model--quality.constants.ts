@@ -1,9 +1,18 @@
 export const defaultEfforts = ["low", "medium"];
-export const defaultMaxTokens = 8192;
-export const defaultContextTokens = 30000;
+// The cap only binds when a model runs away, so it is set above the largest answer any task has needed: the
+// 9,714 tokens `complex-ttl-cache` used on the December 15 arcis run. An 8,192 default truncated that task on three
+// engines, which recorded an incomplete row instead of a verdict.
+export const defaultMaxTokens = 16384;
 export const defaultDepth = 0.4;
 export const defaultRepeat = "1";
 export const contextHeadroom = 256;
-export const sandboxImage = "node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a";
+// The default prompt target fills the server's allocation: the context the server reports, minus the output cap and
+// the template headroom. On the 131,072-token rung that is 114,432, so a padded run uses the whole allocation rather
+// than a fixed 30,000 that leaves most of it untested. Deriving it here keeps the guard in model--quality.ts happy by
+// construction, and it follows the server instead of hardcoding a rung the host may not serve.
+export const defaultContextFor = (serverContext: number, maxTokens: number): number => serverContext - maxTokens - contextHeadroom;
+
+// Pinned by digest and pulled on the host: the sandbox runs Bun so the answers and the fixtures stay TypeScript.
+export const sandboxImage = "oven/bun@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b";
 
 export const sampling = { temperature: 0.5, top_p: 0.95, top_k: 20, min_p: 0, repeat_penalty: 1, repetition_penalty: 1, presence_penalty: 0, frequency_penalty: 0, seed: 42 } as const;
