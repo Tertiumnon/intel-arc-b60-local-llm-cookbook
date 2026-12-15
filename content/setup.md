@@ -7,6 +7,7 @@ The Ubuntu 26.04 host runs one model service at a time on port `8080`:
 | llama.cpp (Intel SYCL) | `/v1` | Main service |
 | Strata | `/v1` | Experimental |
 | Xenithium | `/v1` | Experimental, not installed yet |
+| xe-serve (Level Zero) | `/v1` | Installed 2026-12-14, measured once on 2026-12-15 at 65,536 |
 | OpenVINO (OVMS) | `/v3` | Archived, disabled |
 | ComfyUI (Intel XPU) | ComfyUI API | Image generation, see [image_generation](./image_generation/INSTALL.md) |
 
@@ -27,6 +28,31 @@ df -h /models
 The B60 needs a recent kernel and the Intel GPU driver. Enable Resizable BAR
 and Above 4G Decoding in the BIOS. Intel's install path is at
 [dgpu-docs.intel.com](https://dgpu-docs.intel.com/installation-guides/index.html).
+
+**Swap** (39 GiB, set up 2026-12-14). This host has 30 GiB of RAM and keeps most experts in it, so it swaps under
+load: an 8 GiB `/swap.img` on the root filesystem plus a 32 GiB logical volume `ubuntu-vg/swap`, both on the NVMe and
+both at the default priority -1. The volume is in `/etc/fstab` by UUID (previous file: `/etc/fstab.bak-20261214-swap`),
+and systemd generates its `.swap` unit from that line. It is machine provisioning, like the sudoers fragments, so it is
+not mirrored under `server/`. Recreate it with
+`sudo lvcreate -n swap -L 32G ubuntu-vg && sudo mkswap /dev/mapper/ubuntu--vg-swap && sudo swapon /dev/mapper/ubuntu--vg-swap`,
+then add its UUID to `/etc/fstab`.
+
+`/etc/sysctl.d/99-ai-inference.conf` pairs with it; none of these values is measured, each only states which side of a
+trade-off it picks:
+
+| Setting | Value | Why |
+|---|---|---|
+| `vm.swappiness` | 10 (was 60) | Drop file cache before anonymous pages. The serving process is latency-critical; the model shards are file-backed and re-readable from NVMe. |
+| `vm.page-cluster` | 0 (was 3) | No 32 KiB readahead on swap-in; a swapped page is touched by one kernel. |
+| `vm.min_free_kbytes` | 1048576 (was 67584) | Strata's expert-cache fill and xe-serve's cold-expert pinning are multi-GB allocations that should not land in direct reclaim. |
+| `vm.watermark_scale_factor` | 100 (was 10) | kswapd starts at 1% of memory instead of 0.1%, so those bursts are reclaimed in the background. |
+| `vm.dirty_background_bytes` / `vm.dirty_bytes` | 256 MiB / 1 GiB | The ratio defaults allow 3/6 GiB dirty on this box; a 15 GiB checkpoint download plus swap writeback in the same window stalls every writer. |
+
+Deliberately not done: **zram** (its pool would come out of the RAM the engines pin for cold experts, and quantised
+weights do not compress), and `swapoff /swap.img` to pull the ~5.4 GiB of `llama-server` anonymous memory back into RAM.
+That migration would fit (18 GiB available) but leaves the engines ~6 GiB less free RAM for expert mirrors, which is the
+worse trade while you are switching engines by hand. Do it at a quiet moment if decode latency matters more than free RAM:
+`sudo swapoff /swap.img && sudo swapon /swap.img`.
 
 Check GPU visibility inside Docker:
 

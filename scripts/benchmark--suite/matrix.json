@@ -91,6 +91,17 @@
       "iterations": 3,
       "noReasoning": true,
       "note": "Strata's own Qwen4 UD-Q4_K_XL engine at the same allocation, as the control beside every llama.cpp row (SYCL switches do not apply to Strata)"
+    },
+    {
+      "name": "xeserve-qwen4-exl3",
+      "preset": "qwen4-xeserve",
+      "context": 131072,
+      "knobs": [],
+      "measure": ["speed", "quality"],
+      "iterations": 3,
+      "noReasoning": true,
+      "quality": { "group": "basic" },
+      "note": "xe-serve's EXL3 3.65 bpw Qwen4 at the default rung, measured the same way as qwen4-baseline (no reasoning, version 3 basic pass) so the engine, quant and reasoning settings line up; its 2026-12-15 row was 65,536 with reasoning on and is not comparable. SYCL switches do not apply to xe-serve"
     }
   ]
 }

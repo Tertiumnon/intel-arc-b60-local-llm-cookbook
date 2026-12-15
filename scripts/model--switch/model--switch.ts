@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { contextSizes } from "./model--switch.constants";
+import { contextSizes, services } from "./model--switch.constants";
 
 const root = path.resolve(import.meta.dir, "../..");
 const envFile = path.join(root, ".env");
@@ -162,8 +162,9 @@ async function checkTts(url: string, modelId: string) {
 
 async function checkModel(url: string, modelId: string, service: string) {
   const headers = { Authorization: `Bearer ${required("AI_API_KEY")}` };
-  // openvino has no /health, and Xenithium answers it with a bare 200 and no body, so the model listing is the check.
-  if (service !== "openvino" && service !== "xenithium") {
+  // openvino and xe-serve have no /health, and Xenithium answers it with a bare 200 and no body, so for those three
+  // the model listing is the check.
+  if (!["openvino", "xenithium", "xe-serve"].includes(service)) {
     const health = await fetch(`${url.slice(0, -3)}/health`, { headers, signal: AbortSignal.timeout(10000) });
     if (!health.ok || (await health.json() as { status?: string }).status !== "ok") throw new Error(`${service} health check failed`);
   }
@@ -241,8 +242,8 @@ async function main() {
   const modelArg = preset?.model ?? options.find((arg) => arg.startsWith("--model="))?.slice(8);
   const allowed = (arg: string) => arg === "--benchmark" || arg.startsWith("--service=") || arg.startsWith("--model=") || arg.startsWith("--preset=") || arg.startsWith("--profile=") || arg.startsWith("--context=");
   const knownContext = contextSizes.some((size) => String(size) === contextArg);
-  if (options.some((arg) => !allowed(arg)) || !["llama", "strata", "xenithium", "openvino"].includes(service) || (modelArg !== undefined && !modelArg) || (contextArg !== undefined && (service === "openvino" || !knownContext))) {
-    throw new Error(`Usage: --preset=NAME | --service=llama|strata|xenithium|openvino [--model=MODEL] [--context=${contextSizes.join("|")} (not for openvino)] [--profile=NAME (llama.cpp only)] | --list-presets`);
+  if (options.some((arg) => !allowed(arg)) || !(services as readonly string[]).includes(service) || (modelArg !== undefined && !modelArg) || (contextArg !== undefined && (service === "openvino" || !knownContext))) {
+    throw new Error(`Usage: --preset=NAME | --service=${services.join("|")} [--model=MODEL] [--context=${contextSizes.join("|")} (not for openvino)] [--profile=NAME (llama.cpp only)] | --list-presets`);
   }
   if (contextArg && service === "llama") Bun.env.MODEL_CONTEXT_TOKENS = contextArg;
   const sshHost = required("AI_SSH_HOST");
@@ -301,6 +302,15 @@ async function main() {
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("xenithium helper did not report model ID and context; install the runner as described in content/setup.md");
+    description = modelArg;
+  } else if (service === "xe-serve") {
+    // No default: the runner tags installed on the server are unknown until a checkpoint is downloaded.
+    if (!modelArg) throw new Error("xe-serve requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/xe-serve/run-*.sh");
+    if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`xe-serve --model must be an installed runner tag such as qwen4-35b-exl3-3.65, got ${modelArg}`);
+    const result = await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "xe-serve", modelArg, ...(contextArg ? [contextArg] : [])]);
+    id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
+    context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
+    if (!id || !context) throw new Error("xe-serve helper did not report model ID and context; install the runner as described in content/code_generation/INSTALL.md");
     description = modelArg;
   } else if (service === "strata") {
     const selected = modelArg ?? "coder:IQ1_M";

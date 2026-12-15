@@ -1,7 +1,36 @@
 import { expect, test } from "bun:test";
 
 import { codingArgs, codingEngines } from "./model--switch.coding";
+import { services } from "./model--switch.constants";
 import { describeHardware } from "./model--switch.hardware";
+
+test("every service the client names exists in the root helper and in the presets", async () => {
+  // 2026-12-14: adding xe-serve reached the presets, the menu and the usage text, but not the allow-list that
+  // validates the service, so `--preset=qwen4-xeserve` died with the usage line before it reached SSH.
+  const known: readonly string[] = services;
+  const helper = await Bun.file("server/usr/local/sbin/llama-model-switch").text();
+  const map = /SERVICES[^=]*=\s*\{([^}]*)\}/.exec(helper)?.[1] ?? "";
+  for (const service of services) {
+    expect(map).toContain(`"${service}":`);
+  }
+  const presets = await Bun.file("scripts/model--switch/presets.json").json() as Record<string, unknown>;
+  for (const [name, setting] of Object.entries(presets)) {
+    if (typeof setting !== "object" || setting === null) continue;
+    const service = (setting as { service?: string }).service;
+    if (service !== undefined) expect(known, `preset ${name}`).toContain(service);
+  }
+  for (const engine of codingEngines(presets as Parameters<typeof codingEngines>[0])) {
+    for (const model of engine.models) {
+      for (const context of model.contexts) {
+        const args = codingArgs(model, context);
+        const named = args.find((arg) => arg.startsWith("--service="));
+        if (named) expect(known).toContain(named.slice(10));
+        const preset = args.find((arg) => arg.startsWith("--preset="));
+        if (preset) expect(presets).toHaveProperty(preset.slice(9));
+      }
+    }
+  }
+});
 
 test("every Strata model carries its context explicitly at every rung", async () => {
   // 2026-12-14: the menu's recommended rung was served at the base config's --max-context (Qwen4 at 65,536) because
@@ -18,7 +47,7 @@ test("every Strata model carries its context explicitly at every rung", async ()
 test("coding engines group models by engine with recommended and max contexts", async () => {
   const presets = await Bun.file("scripts/model--switch/presets.json").json() as Parameters<typeof codingEngines>[0];
   const engines = codingEngines(presets);
-  expect(engines.map((engine) => engine.label)).toEqual(["llama.cpp", "Strata", "Xenithium (SYCL, experimental)"]);
+  expect(engines.map((engine) => engine.label)).toEqual(["llama.cpp", "Strata", "Xenithium (SYCL, experimental)", "xe-serve (Level Zero, experimental)"]);
   for (const engine of engines) {
     expect(engine.models.length).toBeGreaterThan(0);
     for (const model of engine.models) {
@@ -102,6 +131,12 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(codingArgs(xenithium[0]!, 131072)).toEqual(["--service=xenithium", "--model=qwen38-27b-w4a16", "--context=131072"]);
   expect(codingArgs(xenithium[0]!, 65536)).toEqual(["--service=xenithium", "--model=qwen38-27b-w4a16", "--context=65536"]);
   expect(() => codingArgs(xenithium[0]!, 262144)).toThrow();
+  const xeServe = engines[3].models;
+  expect(xeServe).toHaveLength(1);
+  expect(xeServe[0]?.contexts).toEqual([32768, 65536, 131072]);
+  expect(codingArgs(xeServe[0]!, 131072)).toEqual(["--service=xe-serve", "--model=qwen4-35b-exl3-3.65", "--context=131072"]);
+  expect(codingArgs(xeServe[0]!, 65536)).toEqual(["--service=xe-serve", "--model=qwen4-35b-exl3-3.65", "--context=65536"]);
+  expect(() => codingArgs(xeServe[0]!, 262144)).toThrow();
   const qwen4Strata = strata.find((model) => model.args.includes("--model=qwen4:UD-Q4_K_XL"));
   if (!qwen4Strata) throw new Error("Missing Qwen4 Strata model");
   expect(qwen4Strata.recommended).toBe(131072);

@@ -23,7 +23,8 @@ drive the server over SSH and call its API on port `8080`.
 ## Server model
 
 One service owns port `8080` at a time: `llama-cpp` (`/v1`), `strata` (`/v1`), `xenithium` (`/v1`, experimental,
-not measured here), `openvino-model-server` (`/v3`, archived), `comfyui` (images), `comfyui3d` (Hunyuan3D).
+not measured here), `xe-serve` (Level Zero, installed 2026-12-14, first measured run 2026-12-15 at 65,536), `openvino-model-server` (`/v3`, archived),
+`comfyui` (images), `comfyui3d` (Hunyuan3D).
 Speech (Qwen3-TTS) is a llama preset. Starting one
 disables the others, so image generation and the language models are mutually exclusive.
 Never run a switch while another agent session is using the GPU; the user switches by hand.

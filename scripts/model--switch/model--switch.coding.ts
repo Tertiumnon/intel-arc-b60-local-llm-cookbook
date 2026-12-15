@@ -84,6 +84,18 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       max: maxOf(xenithiumContexts),
     },
   ];
+  // First run 2026-12-15 at 65,536: 88.4 tok/s with reasoning on, a different engine, quant and reasoning setting
+  // from the llama.cpp Qwen4 rows. The 131,072 rung is still unmeasured, and XES_MAX_CONTEXT is a plan, not a fit.
+  const xeServe: CodingModel[] = [
+    {
+      label: "turboderp/Qwen4-35B-A3B-exl3 (3.65 bpw, 15.33 GiB)",
+      args: ["--service=xe-serve", "--model=qwen4-35b-exl3-3.65", `--context=${preferredContext}`],
+      contexts: [32768, 65536, 131072],
+      recommended: preferredContext,
+      max: 131072,
+      note: "measured only at 65,536 (88.4 tok/s, reasoning on) - not comparable with the llama.cpp Qwen4 rows",
+    },
+  ];
   // llama.cpp models come from the presets: one entry per model + MTP setting, offering only the
   // contexts that exist as presets. A preset may name a helper `profile` (the Qwen4 flags); it is passed through
   // so the switch can rebuild the unit with them.
@@ -114,6 +126,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     { label: "llama.cpp", models: llama },
     { label: "Strata", models: strata },
     { label: "Xenithium (SYCL, experimental)", models: xenithium },
+    { label: "xe-serve (Level Zero, experimental)", models: xeServe },
   ];
 };
 

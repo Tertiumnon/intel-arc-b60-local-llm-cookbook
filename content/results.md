@@ -27,6 +27,39 @@ No completed automated comparison has been published yet. Run
 `bun run test:quality:ctx64k:complex:all-models` to update this section.
 <!-- quality-comparison:end -->
 
+## xe-serve Qwen4-35B EXL3 at 64K: December 15, 2026
+
+First run of xe-serve on this host, and the first row here that is neither llama.cpp nor Strata. `bun run
+test:model:speed` against the served endpoint: three measured completions after a warm-up, 256-token output cap,
+temperature 0.7 and the same prompt as the December 14 rows. Saved as
+`test-results/qwen4-35b-exl3-3.65/2026-12-15T12-17-18-087Z.json`.
+
+| Configuration | Engine | Weights loaded | Preset (what it adds over the plain unit) | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
+|---|---|---|---|---|---:|---:|---:|---|---|
+| xeserve-qwen4-exl3 | xe-serve `v0.15.0-rc.4`, native Level Zero build | **turboderp/Qwen4-35B-A3B-exl3**, revision `3.65bpw_h5_ng8`, 15.33 GiB, plus a prompt-lookup n-gram table | `qwen4-xeserve:ctx64k` — runner `run-qwen4-35b-exl3-3.65.sh 65536`, `--kv-quant int8 --max-concurrent 1 --ngram-table /models/xe-serve/ple/ngram_lm4_row128.bin` | none; the SYCL switches in `bun run tune:*` belong to llama.cpp | 88.40 | 57 | 3975.1 | — | done |
+
+Per-run spread: decode 87.84–88.83 tok/s, TTFT 52–68 ms, overall throughput 85.82–87.26 tok/s; the warm-up reached
+86.29 tok/s. `completion_tokens_details.reasoning_tokens` is absent, so the run's 256 tokens include chain-of-thought
+with no split reported.
+
+**Do not compare this row with the December 14 table.** Four things change at once: the engine (a Level Zero server
+instead of llama.cpp SYCL), the weights (EXL3 3.65 bpw instead of UD-IQ4_XS), the reasoning setting (this speed test ran
+with reasoning **on**; every llama.cpp row was measured with `--no-reasoning`) and the rung (**65,536** allocated
+context, not 131,072). Its 88.40 tok/s is not "+40% over `qwen4-baseline`", and it is not a measurement of the
+131,072 rung at all.
+
+**Engine RAM was not measured for this row.** The probe sampled `pgrep -x llama-server`, which at the time matched the
+unrelated `llama-embed` container, so the 1,581 MiB recorded in that JSON belongs to a process that was not serving the
+model. The probe now reads every process of the active engine unit (`scripts/model--test/model--test.memory.ts`); idle
+xe-serve then measured about 3.0 GiB RSS with a 3.4 GiB high-water mark, but that is not a per-run figure and is not
+claimed here. The 131,072 attempt on December 15 also failed before measuring — the switch helper's rewrite did not
+match a unit whose `ExecStart` already carried a context argument — so this engine's top rung is still unmeasured.
+
+What a clean comparison needs, and what `xeserve-qwen4-exl3` in
+[benchmark--suite/matrix.json](../scripts/benchmark--suite/matrix.json) now measures in one step: switch to
+`qwen4-xeserve` (131,072), re-run the speed test with `--no-reasoning`, and add a version 3 basic pass for the quality
+cell.
+
 ## Qwen4 vs Terse Coder at 131K: December 14, 2026
 
 One evening, one B60, nine configurations from a single `bun run suite` run

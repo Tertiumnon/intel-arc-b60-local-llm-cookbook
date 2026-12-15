@@ -170,6 +170,29 @@
     "mtp": false,
     "tested": true
   },
+  "qwen4-xeserve:ctx32k": {
+    "service": "xe-serve",
+    "model": "qwen4-35b-exl3-3.65",
+    "context": 32768,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen4-xeserve:ctx64k": {
+    "service": "xe-serve",
+    "model": "qwen4-35b-exl3-3.65",
+    "context": 65536,
+    "mtp": false,
+    "tested": true,
+    "note": "88.4 tok/s at 65,536 with reasoning on; not comparable with the llama.cpp Qwen4 rows (different engine, weights and reasoning)"
+  },
+  "qwen4-xeserve": {
+    "service": "xe-serve",
+    "model": "qwen4-35b-exl3-3.65",
+    "context": 131072,
+    "mtp": false,
+    "tested": false,
+    "note": "131K not measured: the first run on 2026-12-15 loaded at 65,536 only - compare against qwen4-35b (63.0 tok/s, 9/10 basic)"
+  },
   "tts-qwen3": {
     "service": "llama",
     "model": "ggml-org/Qwen3-TTS-12Hz-1.7B-Base-GGUF/Qwen3-TTS-12Hz-1.7B-Base-Q8_0.gguf",

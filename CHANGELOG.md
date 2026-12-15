@@ -15,7 +15,48 @@
   on the server as `/root/arc-llm-lab.service.removed-20261214`. The Docker image and `/models/arc-llm-lab-experiment`
   are still there (about 3 GB).
 
+### Fixed
+
+- The speed test's RAM column measured the wrong process. The probe ran `pgrep -x llama-server` over SSH, which matched
+  the unrelated `llama-embed` container while xe-serve was serving, so the first xe-serve row recorded 1,581 MiB for a
+  process that was not running the model. The probe now resolves the engine by systemd unit — one of the seven units in
+  the helper's `SERVICES` map — and sums `VmRSS`/`VmHWM` over that unit's processes, reaching Docker-backed engines
+  through their container scope. A missing AI_SSH_HOST, two engines active at once, or a Docker unit with no container
+  yields no figure instead of a wrong one (`scripts/model--test/model--test.memory.ts`, with a test asserting the unit
+  list still matches the helper).
+
+- Switching to xe-serve at a context failed with `ValueError: xe-serve.service has no runner ExecStart`: the helper's
+  rewrite matched only a bare `ExecStart=/models/xe-serve/run-*.sh`, while the live unit carries the context argument
+  the previous switch wrote (`run-qwen4-35b-exl3-3.65.sh 65536`). The pattern now accepts an optional context, so a
+  second switch rewrites the argument instead of aborting; covered by a test that rewrites a unit which already carries
+  one. No switch was run against the live unit while fixing this.
+
+- `bun run switch --preset=qwen4-xeserve` failed with the usage line: the service allow-list in
+  [model--switch.ts](./scripts/model--switch/model--switch.ts) still named only llama, Strata, Xenithium and OpenVINO, so
+  the xe-serve presets and menu entries died before SSH. The list now comes from `services` in
+  `model--switch.constants.ts`, and a test checks that every service the client names is in the root helper's `SERVICES`
+  map, that every preset names a known service, and that every menu entry's args do too.
+
 ### Added
+
+- 39 GiB of swap on the AI server, tuned for inference: a new `ubuntu-vg/swap` logical volume on the NVMe beside the
+  existing 8 GiB `/swap.img`, plus `/etc/sysctl.d/99-ai-inference.conf` (`swappiness` 10, `page-cluster` 0,
+  `min_free_kbytes` 1 GiB, `watermark_scale_factor` 100, dirty-page caps by bytes). Documented with the reasoning in
+  [setup.md](./content/setup.md)'s host checks; zram and `swapoff /swap.img` were considered and declined there. No service
+  was restarted and no service changed state.
+
+- **xe-serve**, a fourth language service: `bun run switch --preset=qwen4-xeserve`
+  (or `--service=xe-serve --model=qwen4-35b-exl3-3.65`) now offers Qwen4-35B-A3B from EXL3 3.65 bpw on Level Zero
+  beside llama.cpp, Strata and Xenithium. The engine is built from source in `/models/xe-serve/source` with 0-spill
+  `bmg_g21` kernels, the checkpoint and its n-gram table are downloaded, `xe-serve.service` is installed disabled, and
+  the helper, the `switch:coding` menu and the presets know the service. Switching to it takes the GPU away from the
+  model an agent session is using, so nothing is started automatically.
+
+- First xe-serve measurement, at 65,536 context (`content/results.md`,
+  `test-results/qwen4-35b-exl3-3.65/2026-12-15T12-17-18-087Z.json`): 88.40 tok/s decode, TTFT 57 ms, reasoning left
+  on. The row states why it is not comparable with the llama.cpp Qwen4 rows — engine, quant, reasoning setting and rung
+  all differ — and its quality and its 131,072 rung are still unmeasured. Engine RAM is left blank for that run because
+  the probe of the day measured the wrong process (see Fixed).
 
 - Presets now carry a short measured `note` and the menus surface it: `bun run switch:coding` labels every llama.cpp
   entry with what was measured (Qwen4 baseline 63.0 tok/s and 9/10 basic tasks as the default pick, MTP +4%, expert cache
