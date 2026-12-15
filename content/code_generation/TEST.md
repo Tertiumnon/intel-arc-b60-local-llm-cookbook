@@ -32,7 +32,7 @@ Reference: Strata handled a 110K-token prompt in about 2 minutes ([results.md](.
 ## 3. Quality
 
 ```bash
-bun run test:model:quality             # JavaScript and commit-message tasks, low/medium reasoning
+bun run test:model:quality             # TypeScript and commit-message tasks, low/medium reasoning
 ```
 
 Tasks and isolated execution setup are described in the [script README](../../scripts/README.md#testmodelquality).

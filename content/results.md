@@ -13,6 +13,13 @@ The quality suite was corrected after these historical runs: version 2 strengthe
 edge cases, supplies the long-task fixtures, and distinguishes truncated answers
 and request errors from quality failures. Older scores do not measure the same
 checks and should not be compared directly with version 2.
+**The sandbox changed on December 15**: the answer and its checks now run in one
+`node:vm` realm, so an answer that compares against `Object.prototype` is graded
+against the objects the checks build. Before that the two lived in separate realms,
+that comparison was always false, and a `deepClone` written that way was recorded as
+sharing a nested object. Treat every `deep-clone` failure recorded before December 15
+as unverified: the two whose answers are still on disk (December 5 Qwen4 UD-IQ4_XS
+and December 15 Qwen4 W4A16) both pass the corrected sandbox.
 Version 3 additionally requests explicit sampling settings and can put each
 complex task in a long synthetic project context. See the
 [comparison protocol](../scripts/README.md#comparing-coding-models). No full
@@ -37,7 +44,7 @@ warm-up, 256-token output cap, temperature 0.7, reasoning **on** and counted in 
 
 | Configuration | Engine | Weights loaded | Preset (what it adds over the plain unit) | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
 |---|---|---|---|---|---:|---:|---:|---|---|
-| arcis-qwen4-w4a16 at 131,072 | urakozz/intel-arc-inference-server `1.9.1`, Docker, hand-written Level Zero kernels | **urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ**, int4 g64 AutoRound, 19.5 GB of weights plus the 20.8 GB `ple-int8` n-gram table | `qwen4-arcis` — runner `run-qwen4-35b-w4a16.sh 131072`, `--parallel 1 --spec off --max-len 131072`, `ALLOW_B60_EXPERIMENT=1` | none; the SYCL switches in `bun run tune:*` belong to llama.cpp | 114.06 | 14 | 4,326.8 | — | speed only |
+| arcis-qwen4-w4a16 at 131,072 | urakozz/intel-arc-inference-server `1.9.1`, Docker, hand-written Level Zero kernels | **urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ**, int4 g64 AutoRound, 19.5 GB of weights plus the 20.8 GB `ple-int8` n-gram table | `qwen4-arcis` — runner `run-qwen4-35b-w4a16.sh 131072`, `--parallel 1 --spec off --max-len 131072`, `ALLOW_B60_EXPERIMENT=1` | none; the SYCL switches in `bun run tune:*` belong to llama.cpp | 114.06 | 14 | 4,326.8 | 14/17 | done |
 
 Per-run spread: decode 112.09–115.22 tok/s, TTFT 12–17 ms, overall throughput 111.52–114.53 tok/s; the warm-up reached
 114.09 tok/s. Each measured run sent 32 prompt tokens and came back with 256 completion tokens of which 97–252 were
@@ -55,9 +62,75 @@ What it does establish is that the planner accepts the top rung on this card and
 n-gram table is mapped rather than resident. The high-water mark is the kernel's own `memory.peak` for the container's
 lifetime, so it covers the load, not just the three completions.
 
-**Quality is unmeasured.** No version 3 basic pass has been run against this engine, and the 32,768 and 65,536 rungs
-are still unmeasured — only the 131,072 row above has a number. A `bun run test:quality` pass at this rung is what
-would make it comparable with `qwen4-xeserve`'s 6/10.
+**Quality, first full pass against this engine: 14 of 17 tasks**, saved as
+`test-results/quality/2026-12-15T16-46-59-229Z-a7c070d5-6734-47cc-bd70-d0b7db9384b8.json`. Version 3, 16,384-token cap,
+seed 42, temperature 0.5, top_p 0.95, top_k 20, no `reasoning_effort` (this chat template has no verified level, so the
+run collapses to `unspecified`). 240.7 s of generation, and every task reached a verdict: no incomplete row, no error.
+
+This run predates two changes to the task suite: the prompts now ask for TypeScript and the fixtures are `.ts`, and the
+sandbox runs Bun instead of Node, so the answers are imported as they are rather than transpiled on the client. Its
+`suiteHash` covers the old prompts and fixtures, so it matches nothing in the tree and is not comparable to a future run.
+Re-measure before quoting it against anything recorded after the switch. The 15 code tasks were re-verified against the
+server with reference answers under the new sandbox: 15 pass, 0 fail.
+
+| Group | Result |
+|---|---|
+| Basic 10 | 10/10 |
+| Complex 5 | 3/5 — `complex-topo-sort` and `complex-get-path` failed, `complex-ttl-cache` passed at 9,714 tokens |
+| Long 2 | 1/2 — both ran; `long-shipping` failed on an unresolvable import |
+
+The three failures are answer defects, not grader errors. `complex-topo-sort` reads `deps[task] || []` and picks up
+`Object.prototype.toString` for a dependency named `toString`. `complex-get-path` returns the default for any path
+ending in `[n]`. `long-shipping` is arithmetically correct — it throws the right `RangeError` and matches every expected
+cost — but it opens with `import { CURRENT_SHIPPING } from './table.js'`, a file the shown code base does not contain,
+so the sandbox cannot link it. The two long tasks needed the probe measurement described in
+[scripts/README.md](../scripts/README.md#testmodelquality): arcis exposes no `/tokenize`, so the padding is walked onto
+the 30,000-token target with one-token completions and the engine's own `usage.prompt_tokens` (29,999 and 29,995).
+
+The run cited above is the one after `repeatedLines` stopped counting short lines. The earlier file from the same day,
+`2026-12-15T16-16-42-535Z-cee3baba-52e1-409f-8d09-270132058961.json`, carries `repeatedLines: true` on `complex-ttl-cache`
+and `complex-get-path` because `} else {`, `return this;` and a closing fence repeat eight times in ordinary code;
+the current rule raises no flag on any task in either run.
+
+The 32,768 and 65,536 rungs are still unmeasured — only the 131,072 row above has a number. Compared with
+`qwen4-xeserve`'s 6/10 basic, this engine's 10/10 is the better basic score, but the two rows differ in engine, weights
+and reasoning setting, so read it as "the top rung serves and answers", not as a ranking.
+
+### Suite version 4, the same engine: December 15, 2026
+
+**16 of 17**, saved as `test-results/quality/2026-12-15T18-20-19-443Z-3c94af8f-e0f1-4c21-82b1-325f730dd3c4.json`.
+Version 4, 16,384-token cap, seed 42, temperature 0.5, top_p 0.95, top_k 20, no `reasoning_effort`, 30,000-token long
+prompt target. 235.6 s of generation; no incomplete row, no error.
+
+| Group | Result |
+|---|---|
+| Basic 10 | 10/10 |
+| Complex 5 | 4/5 — `complex-ttl-cache` failed |
+| Long 2 | 2/2 — `long-discount` 30,000 prompt tokens, `long-shipping` 29,999 |
+
+This is the first run whose `suiteHash` matches the tree: the prompts ask for TypeScript, the fixtures are `.ts`, and
+the sandbox runs Bun. The two long tasks now reach a verdict, which the version 3 run could not — arcis exposes no
+`/tokenize`, so the padding is walked onto the target with one-token completions and the engine's own
+`usage.prompt_tokens`. That walk previously gave up after three passes and blamed the context; it now runs six and
+lands on the target.
+
+The single failure is an answer defect. `complex-ttl-cache` keeps a `liveCount` alongside the entry map, and its
+`pruneExpired()` removes expired entries from the map without decrementing the counter, so `size` returns the stale
+`liveCount` — 2 instead of 0 once every entry has expired. Reproduced against the recorded answer: `has('b')`,
+`get('a')` and `get('c')` are all correct, then `size` reports 2 where the contract asks for 0.
+
+### The default now fills the allocation: December 15, 2026
+
+The same engine with the default prompt target derived from the server's allocation instead of a fixed 30,000: on the
+131,072 rung the long tasks now run at 109,413 and 114,425 prompt tokens, close to filling the allocation the server
+reports. Saved as `test-results/quality/2026-12-15T18-45-56-523Z-023ef212-66ab-4f0a-b6c3-9a5e4a0873b6.json`.
+16 of 17, the same single failure (`complex-ttl-cache`, the `liveCount` defect above), 0 incomplete, 0 error, 213.3 s
+of generation. The suite version is still 4 — the default is an option, not part of the suite hash.
+
+The measure path needed a fix for this. The filler's token density rises with length, so the rate estimated from a
+small sample understates it and the first probe can exceed the server's context; the engine answers such a request
+with a 400 rather than a count, so the walk never got to correct itself. The estimate now starts at half the target
+and grows, and a probe the engine refuses is shrunk and retried.
 
 ## xe-serve Qwen4-35B EXL3 at 131K: December 15, 2026
 
@@ -81,7 +154,8 @@ old probe matched. It is about three times the ~3.0 GiB the same engine idled at
 budget and the pinned experts grow with the allocation.
 
 **Quality is 6 of 10**, not the 9 of 10 `qwen4-baseline` scores. The four failures are `parse-query`, `deep-clone`,
-`commit-login` and `commit-rename`. This is a different engine *and* different weights from `qwen4-baseline` (EXL3
+`commit-login` and `commit-rename`. The `deep-clone` verdict is unverified — see the sandbox note at the top of this
+page — while the other three stand. This is a different engine *and* different weights from `qwen4-baseline` (EXL3
 3.65 bpw against UD-IQ4_XS), so the gap is not attributable to the engine alone; both ran at 131,072 with reasoning
 off and the same version 3 basic group, which is what makes the two rows comparable at all.
 
@@ -176,9 +250,10 @@ just no reason to change a default today.
 
 ### Quality
 
-Only `qwen4-baseline` had a quality pass in this matrix: **9/10 basic tasks**, `deep-clone` failing. Its answer produced
-a `deepClone` that shared a nested object with the input (the sandbox reports `shared` after mutating the copy), which
-is a genuine wrong answer and not a grader error. The MTP, MoE-cache, switch and Strata rows carry no quality data, so
+Only `qwen4-baseline` had a quality pass in this matrix, recorded as **9/10 basic tasks** with `deep-clone` failing.
+That verdict is not trustworthy: the sandbox compared `Object.prototype` across two realms until December 15, and the
+one Qwen4 `deepClone` answer of this suite still on disk (December 5, same UD-IQ4_XS shards) passes the corrected
+sandbox. Re-run the basic group to settle it. The MTP, MoE-cache, switch and Strata rows carry no quality data, so
 this run does not show whether the draft head or the expert cache changes answers. Terse Coder's basic scores above
 come from November runs with an older script version and are not part of this comparison. No complex or long task was
 run against Qwen4 at any context.
@@ -664,8 +739,8 @@ Tasks and tests are in [scripts/model--quality/tasks.json](../scripts/model--qua
 Recommended vs used: the model card suggests medium as the balance point; Strata's
 default is high, and this server uses low on purpose. All three levels passed,
 so low is the fastest with no measured quality loss on these tasks. One earlier
-run had a high-reasoning failure (`deep-clone`, shared nested objects); the clean
-rerun passed. Single runs can vary, so treat this as a first pass.
+run had a high-reasoning failure (`deep-clone`, shared nested objects) and the clean rerun passed; that failure was
+recorded under the two-realm sandbox and is unverified. Single runs can vary, so treat this as a first pass.
 
 ## Local Strata: Qwen3.8-Flash-Next Coder IQ1_M
 

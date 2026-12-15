@@ -182,9 +182,10 @@ gate), `--max-num-seqs 4` (up to 4 requests share the card's KV pool), `--n-gram
 `--prefix-split-last`, which upstream says to leave off for benchmarks.
 
 Nothing about this engine has been measured on this box except the top rung: **131,072 loads on 22.71 GiB beside the
-19.5 GB of weights and decode averaged 114.06 tok/s** (three completions after a warm-up, reasoning on, 256-token cap —
-see [results.md](../results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026)). No quality pass has been run against
-it, and the 32,768 and 65,536 rungs have no number. If a switch fails, `journalctl -u arcis.service` names what did
+19.5 GB of weights, decode averaged 114.06 tok/s** (three completions after a warm-up, reasoning on, 256-token cap), and
+**the version 3 quality suite scores 10/10 basic and 2/5 complex there** — see
+[results.md](../results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026). The long tasks cannot run on this engine at
+all (no `/tokenize` endpoint), and the 32,768 and 65,536 rungs have no number. If a switch fails, `journalctl -u arcis.service` names what did
 not fit.
 
 ## Removed: the experimental arc-llm-lab setup (2026-12-14)

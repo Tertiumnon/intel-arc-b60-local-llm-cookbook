@@ -55,7 +55,7 @@ the unit up again with the switches still on it, because a model switch never st
 been measured on this B60**, so treat each as a hypothesis - set one, measure at 131,072 context, then `tune:reset`
 before trying another. Defaults are quoted from ggml-org/llama.cpp `docs/backend/SYCL.md`, read on 2026-12-14 at v1.1.1.
 
-Run the helper's tests after changing its knob table: `python3 scripts/engine--tune/engine--tune.test.py`.
+Run the helper's cases with the rest of the suite after changing its knob table: `bun test scripts/engine--tune`.
 
 ## The whole evening in one command (`suite`)
 
@@ -226,33 +226,51 @@ and a line in `runs.jsonl`. If every run hits the output cap, the reply was cut 
 
 ## test:model:quality
 
-The [quality tasks](./model--quality/tasks.json) check JavaScript and commit messages.
+The [quality tasks](./model--quality/tasks.json) check TypeScript and commit messages.
 Code answers run on the AI server in a network-disabled, resource-limited Docker
-container with no host mounts. Install the pinned image on the server before running:
+container with no host mounts, under Bun, so the answers and the fixtures stay
+TypeScript and are imported as they are. Install the pinned image on the server before running:
 
 ```bash
-ssh YOUR_SSH_ALIAS 'docker pull node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a'
-bun run test:model:quality             # low and medium; 8192 output tokens
+ssh YOUR_SSH_ALIAS 'docker pull oven/bun@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b'
+bun run test:model:quality             # low and medium; 16384 output tokens; long prompts fill the server's allocation
 bun run test:model:quality --group=complex --efforts=low
-bun run test:model:quality --group=long --context=30000 --max-tokens=8192
+bun run test:model:quality --group=long --context=49152   # an explicit target; the default fills the rung
 ```
 
-Use a coding model with at least 49,152 allocated context tokens. `--context` is
-the long prompt content target, measured with the selected backend tokenizer;
-the runner reserves additional chat-template space and checks the output cap.
+The default output cap is 16,384 tokens. It only binds when a model runs away, and it is set above the largest answer
+any task has needed, so a bare invocation cannot record an incomplete row: `complex-ttl-cache` needs 9,714 tokens, and
+an 8,192 default truncated it on three engines. The cap is recorded per run, and a task that still hits it says which
+number to raise.
+
+Use a coding model with at least 49,152 allocated context tokens. `--context` is the long prompt content target, and
+when it is not passed the default fills the allocation the server reports (131,072 allocation → a 114,432-token
+prompt), so a padded run uses the whole rung instead of a fixed figure that leaves most of it untested. On an engine
+with a tokenizer endpoint (llama.cpp, Strata) the padding is found by a binary search over character sizes, counted
+exactly and cheaply. Engines without one (arcis, xe-serve) are asked for their own length instead: one one-token
+completion per probe reports `usage.prompt_tokens`, the runner estimates the size from that rate and walks onto the
+target in at most six more probes, and the recorded figure is the engine's own count. The filler's density rises with
+length, so the estimate starts at half the target and grows; a probe the engine refuses as too large is shrunk and
+retried rather than failing the run. The walk is proportional, so it approaches the target from above and needs
+several passes; giving up early reports a target the runner had essentially reached. The runner reserves additional
+chat-template space and checks the output cap.
 Reasoning levels are checked against [`model--quality.reasoning.ts`](./model--quality/model--quality.reasoning.ts),
 which lists what each served model's chat template is **known** to accept on this B60. A level a model does not have
 is never sent: Terse Coder runs at low and medium, while Qwen4-35B-A3B, the Qwen3.8 builds and Inkling have no
 verified level, so their run collapses to a single pass with `reasoning_effort` left out entirely (recorded as
 `unspecified`). That avoids the worst outcome — a "medium" row that was really a non-thinking answer. Ask for a level
 nothing accepts and the run fails before switching anything, naming the accepted list. Verify a template by hand, then
-move that entry from `null` to its levels. Pass, fail,
+move that entry from `null` to its levels. Since 2026-12-15 the answer and its checks are evaluated in one `node:vm` realm, so an answer that asks
+"is this a plain object?" is compared against the objects the checks build. Before that the two lived in separate
+realms, that comparison was always false, and every answer of that shape was recorded as failing.
+Pass, fail,
 incomplete and request/sandbox error are reported separately. Responses and
 reasoning are saved in a uniquely named, gitignored `test-results/quality/` file;
 partial runs retain their current task. Avoid sharing these files without review.
 
 Suite version 3 records explicit sampling settings and strengthens the checks and supplies long-task fixtures, so its
-scores are not directly comparable to earlier results. Functional checks cannot
+scores are not directly comparable to earlier results. `repeated-lines` counts only lines of at least 40 characters, so
+repetitive generated code no longer trips it. Functional checks cannot
 prove the TTL cache's required O(1) complexity. The tracked
 [agent benchmark fixtures](./model--quality/model--quality.agent.json) contain
 the earlier Pi batch and board prompts, starting files, and separate hidden
@@ -274,9 +292,9 @@ The served ladder is 32K/64K/128K/256K; the menu marks **128K as the recommended
 here is large, and the smaller rungs exist to find where a model stops loading. Each allocation needs its prompt target:
 
 ```bash
-bun run test:quality:ctx64k:complex:all-models      # allocation 65536,  49,152 prompt tokens
-bun run test:quality:ctx128k:complex:all-models     # allocation 131072, 114,688 prompt tokens
-bun run test:quality:ctx262k:complex:all-models     # allocation 262144, 245,760 prompt tokens
+bun run test:quality:ctx64k:complex:all-models      # allocation 65536,  48,896 prompt tokens
+bun run test:quality:ctx128k:complex:all-models     # allocation 131072, 114,432 prompt tokens
+bun run test:quality:ctx262k:complex:all-models     # allocation 262144, 245,504 prompt tokens
 ```
 
 An allocation outside that map, or one the served model does not report, fails before any model is switched.

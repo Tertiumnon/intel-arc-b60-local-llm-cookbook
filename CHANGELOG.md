@@ -2,22 +2,90 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **The padded-prompt estimate keeps correcting until a candidate fits.** The walk that lands a long prompt on its token
+  target gave up after three passes and reported `The <task> fixture exceeds <target> tokens - increase --context`.
+  On 2026-12-15 that fired on both long tasks against an engine with no `/tokenize`: the proportional correction had
+  reached 30,001 tokens against a 30,000 target and the loop simply stopped asking. It now starts at half the estimate
+  and grows, and a probe the engine refuses as too large is shrunk and retried rather than failing the run; the message
+  says the engine's count did not settle rather than blaming the context. A test pins the behaviour: the loop must keep
+  correcting while every candidate is over the target.
+
+### Changed
+
+- **The default prompt target fills the server's allocation.** `--context` used to default to a fixed 30,000, which
+  left most of the 131,072 rung untested. It is now derived from the allocation the server reports (131,072 → a
+  114,432-token prompt), so a padded run uses the whole rung, and the compare script's ladder is derived from the same
+  formula. The default is an option rather than part of the suite hash, so `suiteVersion` stays 4. With the larger
+  target the measure path had to start conservative: the filler's token density rises with length, so the rate
+  estimated from a small sample understates it and the first probe can exceed the context, which the engine answers
+  with a 400 rather than a count. Both long tasks now run near the top of the rung — `long-discount` at 109,413 and
+  `long-shipping` at 114,425 prompt tokens — in a run of 16 pass, 1 fail, 0 incomplete, 0 error.
+
 ### Added
+
+- **The quality suite asks for TypeScript, and the sandbox runs Bun.** Every code task's prompt now says "Write a
+  TypeScript function" and asks for a ` ```typescript ` block; `extractCode` recognises that fence alongside the
+  JavaScript ones, and the planted fixtures are `.ts` with headers naming the `.ts` path. The sandbox image is
+  `oven/bun` pinned by digest, so the answer and the fixtures are written as `.ts` and imported directly — nothing is
+  transpiled on the client. Bun's `vm.SourceTextModule` is a stub that throws, so the answer runs in the Bun process
+  and the container is the isolation boundary: `--network=none`, read-only root, no capabilities, non-root user, and the
+  pids/memory/cpu limits. Answer and checks share one realm, which is what the `deepClone` verdict needed: on 2026-12-15
+  a correct `deepClone` was graded as sharing a nested object because the two lived in different realms. A container
+  killed before it finishes (exit 137/143) is now reported as an answer that ran away instead of blaming the image,
+  and the sandbox's own stderr reaches the user when it exits any other way.
+  `suiteVersion` is now 4 and the recorded 16:46 run is no longer comparable: its `suiteHash` covers the old prompts
+  and fixtures. All 15 code tasks were re-verified against the server with reference answers, plus the three fixture
+  specifier variants: 18 pass, 0 fail.
+- **A full suite run against the served engine, on the suite version that matches the tree.**
+  `test-results/quality/2026-12-15T18-20-19-443Z-3c94af8f-e0f1-4c21-82b1-325f730dd3c4.json`: 16 pass, 1 fail, 0
+  incomplete, 0 error, version 4, 30,000-token long target. The single failure is `complex-ttl-cache`, whose answer
+  keeps a `liveCount` beside the entry map and never decrements it in `pruneExpired()`, so `size` reports the stale
+  count — 2 instead of 0 once every entry has expired. Both long tasks reached a verdict for the first time on this
+  engine.
+
+- **Running the answer in the Bun process exposed two things the vm had hidden.** The answer can now write to stdout,
+  and a stray `process.stdout.write` would land in the verdict and break the JSON, so the verdict is assembled and
+  written through a saved reference to the real writer after the checks finish. Every failure path now produces a
+  verdict rather than killing the runtime: an unsupported import, a fixture that cannot be written, and an answer that
+  ends the runtime are all reported as a failed task with the reason.
+
+- **A fixture imported under the conventional `.js` specifier was refused.** The planted names are registered without
+  an extension, with `.ts` and with `.js`, and so is each context file under both. `./shipping/table.js` is how a
+  TypeScript project names a `table.ts` module, so that form is no longer marked wrong. The two long-task prompts now
+  state the import they expect (`import { CURRENT_SHIPPING } from './shipping/table.ts';`), because they were
+  measuring path recall rather than table choice and arithmetic.
+
+- **Every test in the repository runs under `bun test`.** The two Python suites that covered the root helper
+  (`scripts/model--switch/model--switch.test.py`, `scripts/engine--tune/engine--tune.test.py`) are gone. Their cases are
+  now TypeScript in `scripts/model--switch/model--switch.helper.test.ts` and
+  `scripts/engine--tune/engine--tune.helper.test.ts`, driven through `scripts/helper/helper.executor.py`, which loads
+  the helper, applies the requested patches and answers in JSON — one process per case, so no patched global leaks
+  into the next one. The helper is Python and installed byte-for-byte on the host, so it is still the thing under test;
+  only the runner changed.
+
+- **The quality suite runs on engines without a tokenizer endpoint.** arcis and xe-serve answer no `/tokenize`, so the
+  two long tasks could not run on them at all. The runner now asks for a tokenizer endpoint once at startup and, when
+  there is none, measures the prompt with one-token completions: `usage.prompt_tokens` gives the engine's own count, the
+  padding is estimated from that rate and walked onto the target in at most three more probes, and the recorded figure is
+  what the engine reported (29,999 and 29,995 against a 30,000 target on the first arcis run). A 5xx still fails loudly
+  instead of silently switching paths.
 
 - **arcis measured at the 131,072 rung**: 114.06 tok/s decode on average (112.09–115.22), 14 ms TTFT, 4,326.8 tok/s
   prefill over 1,343 prompt tokens, reasoning on and counted in the throughput, 928 MiB of host RAM in the run window
   against a 4,779 MiB container high-water mark. The planner accepts the top rung beside 19.5 GB of weights on this
-  22.71 GiB card. No quality pass yet, and the 32,768 and 65,536 rungs stay unmeasured —
-  `content/results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026`.
+  22.71 GiB card, and its first full quality pass is **14 of 17 tasks** (10/10 basic, 3/5 complex, 1/2 long). The
+  32,768 and 65,536 rungs stay unmeasured — `content/results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026`.
 
 - A third language engine, **arcis**: [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server)
   1.9.1, hand-written Level Zero kernels under AGPL-3.0, serving Qwen4-35B-A3B from upstream's int4 g64 AutoRound
   export. It joins the one-service-at-a-time set as a service key in the helper's `SERVICES` map, with
   `server/etc/systemd/system/arcis.service`, an `arcis` branch that rewrites the unit's `ExecStart` from a runner under
   `/models/arcis` the way xe-serve's does, three `qwen4-arcis*` presets, a menu entry and a memory-probe unit.
-  **Nothing about it is measured.** Upstream lists this card as `CardSupport::Unsupported`, so the runner sets
+  Upstream lists this card as `CardSupport::Unsupported`, so the runner sets
   `ALLOW_B60_EXPERIMENT=1` and the engine runs the B65's kernels; its published figures are 32.5 GB-card figures and
-  this card has 22.71 GiB. Install steps and the unmeasured knobs are in `content/code_generation/INSTALL.md`.
+  this card has 22.71 GiB. Install steps and the knobs nobody has measured are in `content/code_generation/INSTALL.md`.
 
 ### Removed
 
@@ -33,6 +101,29 @@
   are still there (about 3 GB).
 
 ### Fixed
+
+- **The default output cap truncated a task that could otherwise be answered.** `defaultMaxTokens` was 8,192 and
+  `complex-ttl-cache` needs 9,714 tokens, so a bare `bun run test:model:quality` recorded `INCOMPLETE ... finish=length`
+  instead of a verdict — on three engines now, not just this one. The default is 16,384, which still fits the smallest
+  supported context (30,000 padded input + 16,384 output + 256 template headroom = 46,640) and costs nothing when the
+  model stops early, because the recorded figure is the tokens used, not the cap.
+
+- **`repeated-lines` flagged correct answers.** It counted any line repeated eight times, and generated code repeats
+  `} else {`, `return this;` and a closing fence often enough to trip it: two answers of the December 15 arcis run were
+  flagged for nothing. Only lines of at least 40 characters count now, which is what a stuck generation looks like.
+
+- **An answer that imports a fixture was failed with a message that named nothing.** The sandbox now lists the
+  importable specifiers, and every fixture is importable under the name the planted prompt shows
+  (`./context/shipping-current.js`) as well as its own path, so an answer that imports the table by the name it was
+  given is not failed on a specifier the prompt never listed.
+
+- **The quality sandbox graded answers in the wrong realm.** The answer was evaluated in one `node:vm` context and its
+  checks in another, so an answer that asked `Object.getPrototypeOf(value) === Object.prototype` compared against its
+  own realm and got `false` for every object the checks built. A correct `deepClone` that returns non-plain objects
+  unchanged was therefore recorded as sharing a nested object: the 2026-12-05 Qwen4 UD-IQ4_XS run and the 2026-12-15
+  arcis run both logged `Error: shared` for answers that pass the corrected sandbox (re-checked on the server). The
+  answer and the checks now share one context; `verifier` is exported and a test runs it locally, so this needs no
+  server. Published `deep-clone` verdicts from before this fix are marked unverified in `content/results.md`.
 
 - A switch to **arcis** hung until the 600 s readiness timeout even though the engine was already serving. b70-serve
   names the served model after the Hugging Face repo id it was started with, so the runner's `ARCIS_SERVED_NAME`
@@ -54,6 +145,13 @@
   parse it. The script now travels base64-encoded in one short command
   (`python3 -c 'import base64;exec(base64.b64decode("…"))'`); base64 carries no quote and no backslash, so no layer can
   rewrite it, and the answer and its checks still go over stdin, which the shell never sees.
+
+- **The same command then failed for a different reason: it was too long.** A command above roughly 8 KB arrives at the
+  server truncated, and the remote zsh reports `unmatched '` rather than running anything — which read as a broken
+  sandbox image. The verifier plus its transport sat just over that line once the Bun rewrite landed. The script is now
+  gzipped before it is encoded
+  (`python3 -c 'import base64,gzip;exec(gzip.decompress(base64.b64decode("…")))'`), which takes the command from about
+  9 KB to about 4 KB and leaves room for the verifier to grow. A test pins the size.
 
 - The speed test's RAM column measured the wrong process. The probe ran `pgrep -x llama-server` over SSH, which matched
   the unrelated `llama-embed` container while xe-serve was serving, so the first xe-serve row recorded 1,581 MiB for a
