@@ -15,7 +15,7 @@ from urllib.request import urlopen
 UNIT = Path("/etc/systemd/system/llama-cpp.service")
 MODELS = Path("/models/gguf")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.gguf\Z")
-SERVICES = {"llama": "llama-cpp.service", "strata": "strata.service", "xenithium": "xenithium.service", "openvino": "openvino-model-server.service", "comfyui": "comfyui.service", "comfyui3d": "comfyui-3d.service"}
+SERVICES = {"llama": "llama-cpp.service", "strata": "strata.service", "xenithium": "xenithium.service", "xe-serve": "xe-serve.service", "openvino": "openvino-model-server.service", "comfyui": "comfyui.service", "comfyui3d": "comfyui-3d.service"}
 CONTEXTS = (32768, 65536, 131072, 262144)
 CONTEXT_ERROR = f"context must be one of {', '.join(str(size) for size in CONTEXTS)}"
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\Z")
@@ -363,8 +363,9 @@ def wait_service(kind: str, model_id: str, seconds: int) -> str:
             if model_id in ids:
                 if kind == "openvino":
                     return model_id
-                # Xenithium's /health is a bare 200 with no body, so listing the model is the whole check.
-                if kind == "xenithium":
+                # Xenithium's /health is a bare 200 with no body and xe-serve has no /health at all, so listing the
+                # model is the whole check for both.
+                if kind in ("xenithium", "xe-serve"):
                     return model_id
                 with urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
                     health = json.load(response)
@@ -378,7 +379,7 @@ def wait_service(kind: str, model_id: str, seconds: int) -> str:
 
 def select(kind: str, args: list[str]) -> None:
     if kind not in SERVICES:
-        raise ValueError("service must be llama, strata, xenithium, openvino, comfyui, or comfyui3d")
+        raise ValueError("service must be llama, strata, xenithium, xe-serve, openvino, comfyui, or comfyui3d")
     unit = Path("/etc/systemd/system") / SERVICES[kind]
     before = unit.read_text()
     updated = before
@@ -442,6 +443,31 @@ def select(kind: str, args: list[str]) -> None:
         updated, count = re.subn(r"(?m)^ExecStart=/models/Xenithium/run-[a-z0-9._-]+\.sh( \d+)?$", lambda match: f"ExecStart={runner} {context}", before)
         if count != 1:
             raise ValueError("xenithium.service has no runner ExecStart")
+    elif kind == "xe-serve":
+        if len(args) not in (1, 2) or not XEN_TAG.fullmatch(args[0]):
+            raise ValueError("xe-serve takes one installed runner tag, e.g. qwen4-35b-exl3-3.65, and optionally its context")
+        runner = Path("/models/xe-serve") / f"run-{args[0]}.sh"
+        if not runner.is_file() or not os.access(runner, os.X_OK):
+            raise FileNotFoundError(f"{runner} is missing; install it as described in content/code_generation/INSTALL.md")
+        checkpoint = Path(runner_setting(runner, "XES_MODEL"))
+        if not checkpoint.is_dir():
+            raise FileNotFoundError(checkpoint)
+        model_id = runner_setting(runner, "XES_SERVED_NAME")
+        default = int(runner_setting(runner, "XES_CONTEXT"))
+        if len(args) == 2 and not args[1].isdigit():
+            raise ValueError("xe-serve context must be a number of tokens")
+        context = int(args[1]) if len(args) == 2 else default
+        if context not in CONTEXTS:
+            raise ValueError(f"{CONTEXT_ERROR}; the {args[0]} runner default is {default}, so pass --context= explicitly (asked for {context})")
+        ceiling = re.search(r"\bXES_MAX_CONTEXT=(\d+)", runner.read_text())
+        maximum = int(ceiling.group(1)) if ceiling else default
+        if context > maximum:
+            raise ValueError(f"the {args[0]} runner serves up to {maximum} tokens of context (XES_MAX_CONTEXT); asked for {context}")
+        # The live unit already carries the context the last switch wrote ("run-<tag>.sh 65536"), and the first one is
+        # created by hand with it, so both forms have to match - see the xe-serve tests.
+        updated, count = re.subn(r"(?m)^ExecStart=/models/xe-serve/run-[a-z0-9._-]+\.sh( \d+)?$", lambda match: f"ExecStart={runner} {context}", before)
+        if count != 1:
+            raise ValueError("xe-serve.service has no runner ExecStart")
     elif kind in ("comfyui", "comfyui3d"):
         if args:
             raise ValueError(f"{kind} takes no arguments")

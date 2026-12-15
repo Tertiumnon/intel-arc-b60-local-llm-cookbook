@@ -114,6 +114,81 @@ class XenithiumSwitchTest(ServerPathsTest):
             self.run_select(["../../etc/passwd"])
 
 
+XESERVE_RUNNER = """#!/usr/bin/env bash
+set -euo pipefail
+export XES_MODEL=/models/xe-serve/models/Qwen4-35B-A3B-exl3-3.65
+export XES_SERVED_NAME=qwen4-35b-exl3-3.65
+export XES_CONTEXT=65536
+export XES_MAX_CONTEXT=131072
+if [[ $# -ge 1 ]]; then export XES_CONTEXT="$1"; fi
+exec /home/ai/.local/bin/xe-serve serve --model "$XES_MODEL" --port 8080
+"""
+
+
+class XeServeSwitchTest(ServerPathsTest):
+    def install(self, text: str = XESERVE_RUNNER, tag: str = "qwen4-35b-exl3-3.65", checkpoint: bool = True,
+                exec_start: str = "ExecStart=/models/xe-serve/run-some-other-runner.sh\n") -> Path:
+        runner = self.root / "models" / "xe-serve" / f"run-{tag}.sh"
+        runner.parent.mkdir(parents=True, exist_ok=True)
+        runner.write_text(text)
+        runner.chmod(0o755)
+        if checkpoint:
+            (self.root / "models" / "xe-serve" / "models" / "Qwen4-35B-A3B-exl3-3.65").mkdir(parents=True, exist_ok=True)
+        unit = self.root / "xe-serve.service"
+        unit.write_text(exec_start)
+        return unit
+
+    def run_select(self, args: list[str]) -> None:
+        self.patch(switch, "units", return_value=["xe-serve.service"])
+        self.patch(switch, "unit_state", return_value=True)
+        self.patch(switch, "service")
+        self.patch(switch, "wait_service")
+        self.patch(switch, "install_unit", side_effect=lambda path, content: path.write_text(content))
+        switch.select("xe-serve", args)
+
+    def test_switch_points_the_unit_at_the_installed_runner(self):
+        unit = self.install()
+        self.run_select(["qwen4-35b-exl3-3.65"])
+        self.assertIn(f"ExecStart={self.root / 'models/xe-serve/run-qwen4-35b-exl3-3.65.sh'} 65536", unit.read_text())
+
+    def test_a_unit_that_already_carries_a_context_is_rewritten(self):
+        # 2026-12-15: the first runner was created by hand with its context in ExecStart, and the hand-written unit
+        # kept it, so the rewrite matched nothing and every switch died with "has no runner ExecStart".
+        unit = self.install(exec_start="ExecStart=/models/xe-serve/run-qwen4-35b-exl3-3.65.sh 65536\n")
+        self.run_select(["qwen4-35b-exl3-3.65", "131072"])
+        self.assertIn(f"ExecStart={self.root / 'models/xe-serve/run-qwen4-35b-exl3-3.65.sh'} 131072", unit.read_text())
+        self.assertNotIn(" 65536", unit.read_text())
+
+    def test_a_runner_default_off_the_ladder_is_refused_with_guidance(self):
+        self.install(text=XESERVE_RUNNER.replace("export XES_CONTEXT=65536\n", "export XES_CONTEXT=49152\n"))
+        with self.assertRaises(ValueError) as raised:
+            self.run_select(["qwen4-35b-exl3-3.65"])
+        self.assertIn("runner default is 49152", str(raised.exception))
+
+    def test_a_context_above_the_runner_ceiling_is_refused(self):
+        self.install()
+        with self.assertRaises(ValueError) as raised:
+            self.run_select(["qwen4-35b-exl3-3.65", "262144"])
+        self.assertIn("XES_MAX_CONTEXT", str(raised.exception))
+
+    def test_a_missing_runner_names_the_install_guide(self):
+        self.install()
+        (self.root / "models" / "xe-serve" / "run-qwen4-35b-exl3-3.65.sh").unlink()
+        with self.assertRaises(FileNotFoundError) as raised:
+            self.run_select(["qwen4-35b-exl3-3.65"])
+        self.assertIn("content/code_generation/INSTALL.md", str(raised.exception))
+
+    def test_a_runner_without_a_checkpoint_is_refused(self):
+        self.install(checkpoint=False)
+        with self.assertRaises(FileNotFoundError):
+            self.run_select(["qwen4-35b-exl3-3.65"])
+
+    def test_a_runner_tag_cannot_escape_the_models_folder(self):
+        self.install()
+        with self.assertRaises(ValueError):
+            self.run_select(["../../etc/passwd"])
+
+
 class ServiceMapTest(unittest.TestCase):
     def test_the_removed_arc_lab_engine_is_not_in_the_service_map(self):
         # Its unit and weights were deleted on 2026-12-14; a stale key would start a unit that is gone.
@@ -128,6 +203,14 @@ class ReadinessTest(unittest.TestCase):
             switch, "urlopen", side_effect=[BytesIO(b'{"data":[{"id":"qwen38-27b-w4a16"}]}')]
         ) as opened:
             self.assertEqual(switch.wait_service("xenithium", "qwen38-27b-w4a16", 5), "qwen38-27b-w4a16")
+        self.assertEqual(opened.call_count, 1)
+
+    def test_xe_serve_is_ready_once_its_model_list_names_it(self):
+        # It has no /health at all, so the listing is the whole check and must be the only request made.
+        with patch.object(switch, "unit_state", return_value=True), patch.object(
+            switch, "urlopen", side_effect=[BytesIO(b'{"data":[{"id":"qwen4-35b-exl3-3.65"}]}')]
+        ) as opened:
+            self.assertEqual(switch.wait_service("xe-serve", "qwen4-35b-exl3-3.65", 5), "qwen4-35b-exl3-3.65")
         self.assertEqual(opened.call_count, 1)
 
 
