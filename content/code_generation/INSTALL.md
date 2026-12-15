@@ -112,7 +112,7 @@ What is on the server:
 | Path | What |
 |---|---|
 | Docker image `urakozz/intel-arc-inference-server:1.9.1` | 0.32 GB, kernels precompiled; entrypoint `/opt/b70/build/src/cli/b70-serve` |
-| `/models/.hf-cache/hub/models--urakozz--Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ` | 22.4 GB of int4 g64 weights plus the 20.8 GB `ple-int8/` n-gram table |
+| `/models/.hf-cache/hub/models--urakozz--Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ` | 43 int4 g64 shards plus the 20.8 GB `ple-int8/` n-gram table, 37 GB on disk |
 | `/models/.hf-cache/hub/models--urakozz--Qwen4-35B-A3B-DFlash2-W4A16-g64-AutoRound` | the 0.4 GB DFlash 2 drafter, which `--spec auto` picks up from the cache |
 | `/models/arcis/run-qwen4-35b-w4a16.sh` | runner the helper points `arcis.service` at |
 | `/etc/systemd/system/arcis.service` | unit baseline, installed **disabled**; the helper rewrites its `ExecStart` |
@@ -120,6 +120,10 @@ What is on the server:
 The engine never downloads anything itself, so the checkpoints are fetched first with the `hf` CLI already on the box
 (`~/.local/bin/hf`, cache `/models/.hf-cache/hub`). Both downloads ran with the stored Hub token and
 `HF_HUB_DISABLE_XET=1`: unauthenticated Xet transfers stalled at about 1 MiB/s and the plain CDN path ran at 10 MiB/s.
+The whole thing took about 55 minutes and lands **37 GB** — the 22.4 GB figure is the sum of the shard sizes, while
+`ple-int8/` is 20,800,410,012 bytes across 18 files. Re-running the same `hf download` afterwards is the check that
+nothing is missing: it verified all 43 shards, all 18 n-gram files and no dangling symlink on 2026-12-15. Stale
+`*.incomplete` blobs from the interrupted first attempt can stay; the CLI ignores them once the real blob is there.
 
 To reinstall on another box:
 
