@@ -337,43 +337,54 @@ def install_unit(unit: Path, content: str) -> None:
         temp.unlink(missing_ok=True)
 
 
-def wait_comfyui(kind: str, seconds: int) -> str:
+def wait_comfyui(kind: str, seconds: int) -> None:
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         if not unit_state("is-active", SERVICES[kind]):
             raise RuntimeError(f"{SERVICES[kind]} stopped during startup")
         try:
             with urlopen("http://127.0.0.1:8080/system_stats", timeout=5):
-                return kind
+                return
         except OSError:
             time.sleep(5)
     raise TimeoutError(f"{kind} did not become ready in {seconds}s")
 
 
 def wait_service(kind: str, model_id: str, seconds: int) -> str:
+    """Wait until the unit serves `model_id`, and return the id it actually serves. The engines that name their model
+    themselves (arcis) may serve something other than what the runner declared, and only the listing knows."""
     if kind in ("comfyui", "comfyui3d"):
-        return wait_comfyui(kind, seconds)
+        wait_comfyui(kind, seconds)
+        return model_id
     port, version = 8080, "v3" if kind == "openvino" else "v1"
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         if not unit_state("is-active", SERVICES[kind]):
             raise RuntimeError(f"{SERVICES[kind]} stopped during startup")
         try:
+            if kind == "arcis":
+                # b70-serve names the served model after the Hugging Face repo id it was started with, so the runner's
+                # ARCIS_SERVED_NAME never appears in /v1/models. Its /health carries the id it serves (no "loaded"
+                # field), so health is the check and the listing only has to agree with it. Comparing the runner's
+                # name here made a switch wait out the whole timeout on a server that was already serving.
+                with urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
+                    health = json.load(response)
+                if health.get("status") != "ok":
+                    raise ValueError("health endpoint did not return ok")
+                served = str(health.get("model") or "")
+                if not served:
+                    raise ValueError("health endpoint named no model")
+                with urlopen(f"http://127.0.0.1:{port}/v1/models", timeout=5) as response:
+                    ids = [item.get("id") for item in json.load(response).get("data", [])]
+                if served not in ids:
+                    raise ValueError(f"/health names {served}, which /v1/models does not list")
+                return served
             with urlopen(f"http://127.0.0.1:{port}/{version}/models", timeout=5) as response:
                 ids = [item.get("id") for item in json.load(response).get("data", [])]
             if model_id in ids:
-                if kind == "openvino":
-                    return model_id
-                if kind == "arcis":
-                    # b70-serve's /health answers {"status": "ok", "model": ...} while the container is up; it has no
-                    # "loaded" field, so the status is the extra check and the listing above is the model check.
-                    with urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
-                        if json.load(response).get("status") != "ok":
-                            raise ValueError("health endpoint did not return ok")
-                    return model_id
                 # Xenithium's /health is a bare 200 with no body and xe-serve has no /health at all, so listing the
                 # model is the whole check for both.
-                if kind in ("xenithium", "xe-serve"):
+                if kind in ("xenithium", "xe-serve", "openvino"):
                     return model_id
                 with urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
                     health = json.load(response)
@@ -530,8 +541,9 @@ def select(kind: str, args: list[str]) -> None:
         else:
             if updated != before or not active[target]:
                 service("restart", target)
-            wait_service(kind, model_id, 1800 if kind == "openvino" else 600)
-            print(f"MODEL_ID={model_id}", flush=True)
+            # Print the id the server reported, not the one the runner declared: the client writes this into .env and
+            # the VS Code provider, and a request only works with the id the engine lists.
+            print(f"MODEL_ID={wait_service(kind, model_id, 1800 if kind == 'openvino' else 600)}", flush=True)
             if context:
                 print(f"CONTEXT={context}", flush=True)
     except Exception:

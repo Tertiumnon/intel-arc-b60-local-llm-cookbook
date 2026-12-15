@@ -1,9 +1,10 @@
 import importlib.machinery
 import importlib.util
 import os
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -62,6 +63,7 @@ class ServerPathsTest(unittest.TestCase):
         self.patch(switch, "service")
         self.patch(switch, "wait_service")
         self.patch(switch, "install_unit", side_effect=lambda path, content: path.write_text(content))
+        self.patch(sys, "stdout", new=StringIO())
         switch.select("xenithium", args)
 
 
@@ -144,6 +146,7 @@ class XeServeSwitchTest(ServerPathsTest):
         self.patch(switch, "service")
         self.patch(switch, "wait_service")
         self.patch(switch, "install_unit", side_effect=lambda path, content: path.write_text(content))
+        self.patch(sys, "stdout", new=StringIO())
         switch.select("xe-serve", args)
 
     def test_switch_points_the_unit_at_the_installed_runner(self):
@@ -221,6 +224,7 @@ class ArcisSwitchTest(ServerPathsTest):
         self.patch(switch, "service")
         self.patch(switch, "wait_service")
         self.patch(switch, "install_unit", side_effect=lambda path, content: path.write_text(content))
+        self.patch(sys, "stdout", new=StringIO())
         switch.select("arcis", args)
 
     def test_switch_points_the_unit_at_the_installed_runner(self):
@@ -261,6 +265,22 @@ class ArcisSwitchTest(ServerPathsTest):
         with self.assertRaises(FileNotFoundError):
             self.run_select(["qwen4-35b-w4a16"])
 
+    def test_the_id_printed_after_a_switch_is_the_one_the_server_serves(self):
+        # The client writes MODEL_ID into .env and the VS Code provider, so printing the runner's guess would leave
+        # every request asking for a model the engine does not list.
+        self.install()
+        with patch.object(switch, "units", return_value=["arcis.service"]), patch.object(
+            switch, "unit_state", return_value=True
+        ), patch.object(switch, "service"), patch.object(
+            switch, "install_unit", side_effect=lambda path, content: path.write_text(content)
+        ), patch.object(
+            switch, "wait_service", return_value="urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ"
+        ), patch.object(sys, "stdout", StringIO()):
+            switch.select("arcis", ["qwen4-35b-w4a16"])
+            printed = sys.stdout.getvalue()
+        self.assertIn("MODEL_ID=urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ", printed)
+        self.assertNotIn("MODEL_ID=qwen4-35b-w4a16", printed)
+
     def test_a_runner_tag_cannot_escape_the_models_folder(self):
         self.install()
         with self.assertRaises(ValueError):
@@ -295,15 +315,28 @@ class ReadinessTest(unittest.TestCase):
             self.assertEqual(switch.wait_service("xe-serve", "qwen4-35b-exl3-3.65", 5), "qwen4-35b-exl3-3.65")
         self.assertEqual(opened.call_count, 1)
 
-    def test_arcis_is_ready_once_its_model_list_names_it_and_health_says_ok(self):
-        # b70-serve's /health answers {"status": "ok", "model": ...} with no "loaded" field, so the status is the
-        # extra check after the listing, not a second listing.
+    def test_arcis_is_ready_on_its_own_health_id_and_serves_that_id(self):
+        # 2026-12-15: b70-serve names the model after the repo id it was started with, so the runner's served name is
+        # never in /v1/models. Health carries the id; the listing only has to agree with it.
         with patch.object(switch, "unit_state", return_value=True), patch.object(
             switch, "urlopen",
-            side_effect=[BytesIO(b'{"data":[{"id":"qwen4-35b-w4a16"}]}'), BytesIO(b'{"status":"ok"}')],
+            side_effect=[BytesIO(b'{"status":"ok","model":"urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ"}'),
+                         BytesIO(b'{"data":[{"id":"urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ"}]}')],
         ) as opened:
-            self.assertEqual(switch.wait_service("arcis", "qwen4-35b-w4a16", 5), "qwen4-35b-w4a16")
+            self.assertEqual(
+                switch.wait_service("arcis", "qwen4-35b-w4a16", 5), "urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ")
         self.assertEqual(opened.call_count, 2)
+        self.assertEqual(opened.call_args_list[0].args[0], "http://127.0.0.1:8080/health")
+
+    def test_arcis_keeps_waiting_when_health_names_a_model_the_listing_does_not_carry(self):
+        # A stale process answering on the port must not be taken for the model this switch asked for.
+        served = BytesIO(b'{"status":"ok","model":"something-else"}')
+        listed = BytesIO(b'{"data":[{"id":"other"}]}')
+        with patch.object(switch, "unit_state", return_value=True), patch.object(
+            switch, "urlopen", side_effect=[served, listed]
+        ), patch.object(switch.time, "sleep", side_effect=TimeoutError("still waiting for the model")):
+            with self.assertRaises(TimeoutError):
+                switch.wait_service("arcis", "qwen4-35b-w4a16", 5)
 
 
 class StrataTagTest(unittest.TestCase):

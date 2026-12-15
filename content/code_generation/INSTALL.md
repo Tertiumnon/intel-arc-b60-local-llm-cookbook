@@ -166,9 +166,12 @@ bun run switch --preset=qwen4-arcis:ctx32k        # the diagnostic rung: find ou
 bun run switch --preset=qwen4-35b                 # back to llama.cpp UD-IQ4_XS
 ```
 
-It listens on `/v1` like the other language engines and answers `GET /health` with `{"status":"ok"}` once loaded, so
-the readiness check is the same one the helper uses for every engine. It serves one model per process on port 8080,
-which means image generation and the other language models are off while it runs.
+It listens on `/v1` like the other language engines and answers `GET /health` with `{"status":"ok","model":…}` once
+loaded, where `model` is the **repo id** it was started with — not `ARCIS_SERVED_NAME`. So the readiness check takes the
+id from `/health`, confirms `/v1/models` lists it, and prints it as `MODEL_ID`; comparing the runner's served name
+instead made a switch wait out the whole timeout on a server that was already serving.
+It serves one model per process on port 8080, which means image generation and the other language models are off while
+it runs.
 
 Knobs worth trying one at a time, all of them upstream's and none measured here: `--spec auto` (the DFlash 2 drafter
 comes from the HF cache, which is why it is downloaded; the runner above turns it **off** so the first load is one

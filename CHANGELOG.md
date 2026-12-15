@@ -28,6 +28,12 @@
 
 ### Fixed
 
+- A switch to **arcis** hung until the 600 s readiness timeout even though the engine was already serving. b70-serve
+  names the served model after the Hugging Face repo id it was started with, so the runner's `ARCIS_SERVED_NAME`
+  (`qwen4-35b-w4a16`) never appears in `/v1/models` and the helper waited on an id that can never show up. Its
+  readiness check now reads the id from `/health` (`{"status":"ok","model":…}`), confirms the listing agrees, and
+  prints that id as `MODEL_ID`, so `.env` and the VS Code provider carry the id the engine actually serves.
+
 - `bun run switch:coding` failed with `openvino --model must be an OpenVINO/REPO Hugging Face model` when picking the
   arcis engine. Adding a service means five places, and arcis got four: the allow-list, the presets, the menu and the
   root helper — but not the dispatch chain in `model--switch.ts`, so `--service=arcis` fell into the trailing openvino
