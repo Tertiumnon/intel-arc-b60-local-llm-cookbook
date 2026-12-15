@@ -27,6 +27,35 @@ No completed automated comparison has been published yet. Run
 `bun run test:quality:ctx64k:complex:all-models` to update this section.
 <!-- quality-comparison:end -->
 
+## xe-serve Qwen4-35B EXL3 at 131K: December 15, 2026
+
+The 131,072 rung, measured the way `qwen4-baseline` was measured: three completions after a warm-up, 256-token output
+cap, temperature 0.7, reasoning **off** (`--no-reasoning`), then a version 3 basic quality pass. Saved as
+`test-results/qwen4-35b-exl3-3.65/2026-12-15T14-38-19-337Z.json` and
+`test-results/quality/2026-12-15T14-43-49-104Z-246f951b-b0ac-4922-9d35-d0aa49f545de.json`.
+
+| Configuration | Engine | Weights loaded | Preset (what it adds over the plain unit) | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
+|---|---|---|---|---|---:|---:|---:|---|---|
+| xeserve-qwen4-exl3 at 131,072 | xe-serve `v0.15.0-rc.4`, native Level Zero build | **turboderp/Qwen4-35B-A3B-exl3**, revision `3.65bpw_h5_ng8`, 15.33 GiB, plus a prompt-lookup n-gram table | `qwen4-xeserve` — runner `run-qwen4-35b-exl3-3.65.sh 131072`, `--kv-quant int8 --max-concurrent 1 --ngram-table /models/xe-serve/ple/ngram_lm4_row128.bin` | none; the SYCL switches in `bun run tune:*` belong to llama.cpp | 89.10 | 51 | 5899.9 | 6/10 basic | done |
+
+Per-run spread: decode 86.11–91.29 tok/s, TTFT 43–64 ms, overall throughput 83.30–89.30 tok/s; the warm-up reached
+85.15 tok/s. Prefill came from the server's own prompt timing over 1,344 prompt tokens, and it is the least stable
+figure here (the same preset has measured 28.1, 894.9, 3,975.1 and now 5,899.9 tok/s), so it is not compared with
+anything.
+
+**Engine RAM, first time measured for this engine: 9,316 MiB peak, 9,954 MiB high-water mark.** The probe now reads
+every process of the active engine unit, so this is xe-serve at 131,072, not the unrelated `llama-embed` container the
+old probe matched. It is about three times the ~3.0 GiB the same engine idled at on the 65,536 rung: the prefix cache
+budget and the pinned experts grow with the allocation.
+
+**Quality is 6 of 10**, not the 9 of 10 `qwen4-baseline` scores. The four failures are `parse-query`, `deep-clone`,
+`commit-login` and `commit-rename`. This is a different engine *and* different weights from `qwen4-baseline` (EXL3
+3.65 bpw against UD-IQ4_XS), so the gap is not attributable to the engine alone; both ran at 131,072 with reasoning
+off and the same version 3 basic group, which is what makes the two rows comparable at all.
+
+Decode throughput did not fall between the rungs — 88.40 tok/s at 65,536 with reasoning on, 89.10 tok/s at 131,072
+with reasoning off — so the extra context costs memory, not speed, on this engine.
+
 ## xe-serve Qwen4-35B EXL3 at 64K: December 15, 2026
 
 First run of xe-serve on this host, and the first row here that is neither llama.cpp nor Strata. `bun run
@@ -52,13 +81,12 @@ context, not 131,072). Its 88.40 tok/s is not "+40% over `qwen4-baseline`", and 
 unrelated `llama-embed` container, so the 1,581 MiB recorded in that JSON belongs to a process that was not serving the
 model. The probe now reads every process of the active engine unit (`scripts/model--test/model--test.memory.ts`); idle
 xe-serve then measured about 3.0 GiB RSS with a 3.4 GiB high-water mark, but that is not a per-run figure and is not
-claimed here. The 131,072 attempt on December 15 also failed before measuring — the switch helper's rewrite did not
-match a unit whose `ExecStart` already carried a context argument — so this engine's top rung is still unmeasured.
+claimed here. The same engine at 131,072 measured 9,316 MiB peak on the same evening — see the section above.
 
 What a clean comparison needs, and what `xeserve-qwen4-exl3` in
 [benchmark--suite/matrix.json](../scripts/benchmark--suite/matrix.json) now measures in one step: switch to
 `qwen4-xeserve` (131,072), re-run the speed test with `--no-reasoning`, and add a version 3 basic pass for the quality
-cell.
+cell. That has been done; the row is [above](#xe-serve-qwen4-35b-exl3-at-131k-december-15-2026).
 
 ## Qwen4 vs Terse Coder at 131K: December 14, 2026
 

@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- A third language engine, **arcis**: [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server)
+  1.9.1, hand-written Level Zero kernels under AGPL-3.0, serving Qwen4-35B-A3B from upstream's int4 g64 AutoRound
+  export. It joins the one-service-at-a-time set as a service key in the helper's `SERVICES` map, with
+  `server/etc/systemd/system/arcis.service`, an `arcis` branch that rewrites the unit's `ExecStart` from a runner under
+  `/models/arcis` the way xe-serve's does, three `qwen4-arcis*` presets, a menu entry and a memory-probe unit.
+  **Nothing about it is measured.** Upstream lists this card as `CardSupport::Unsupported`, so the runner sets
+  `ALLOW_B60_EXPERIMENT=1` and the engine runs the B65's kernels; its published figures are 32.5 GB-card figures and
+  this card has 22.71 GiB. Install steps and the unmeasured knobs are in `content/code_generation/INSTALL.md`.
+
 ### Removed
 
 - Deleted every coding model that is not served any more: **143.9 GiB** left `/models/gguf`, which keeps only
@@ -16,6 +27,14 @@
   are still there (about 3 GB).
 
 ### Fixed
+
+- `bun run test:model:quality` failed every run with `Quality sandbox failed: Sandbox failed; install the pinned quality
+  image and check Docker on the AI server`, while the pinned image was present and ran fine by hand. The verifier was
+  sent to the server as `python3 -c '<script>'` with every single quote escaped as `'\''`, and Bun on Windows collapses
+  a backslash level of the ssh argument, so the verifier's `\n` escapes arrived as real newlines and node refused to
+  parse it. The script now travels base64-encoded in one short command
+  (`python3 -c 'import base64;exec(base64.b64decode("…"))'`); base64 carries no quote and no backslash, so no layer can
+  rewrite it, and the answer and its checks still go over stdin, which the shell never sees.
 
 - The speed test's RAM column measured the wrong process. The probe ran `pgrep -x llama-server` over SSH, which matched
   the unrelated `llama-embed` container while xe-serve was serving, so the first xe-serve row recorded 1,581 MiB for a
@@ -55,8 +74,15 @@
 - First xe-serve measurement, at 65,536 context (`content/results.md`,
   `test-results/qwen4-35b-exl3-3.65/2026-12-15T12-17-18-087Z.json`): 88.40 tok/s decode, TTFT 57 ms, reasoning left
   on. The row states why it is not comparable with the llama.cpp Qwen4 rows — engine, quant, reasoning setting and rung
-  all differ — and its quality and its 131,072 rung are still unmeasured. Engine RAM is left blank for that run because
+  all differ — and its quality and its 131,072 rung were still unmeasured. Engine RAM is left blank for that run because
   the probe of the day measured the wrong process (see Fixed).
+
+- xe-serve measured at **131,072**, the rung its runner allows (`content/results.md`,
+  `test-results/qwen4-35b-exl3-3.65/2026-12-15T14-38-19-337Z.json` and the matching version 3 quality run):
+  **89.10 tok/s** decode, TTFT 51 ms, reasoning off, and **6/10 basic tasks** against `qwen4-baseline`'s 9/10 on
+  different weights. Engine RAM measured for the first time with the fixed probe: 9,316 MiB peak, 9,954 MiB high-water
+  mark at that rung, against ~3.0 GiB idle at 65,536. Decode did not fall between the rungs, so the extra context costs
+  memory rather than speed on this engine. `qwen4-xeserve` is `tested: true` again.
 
 - Presets now carry a short measured `note` and the menus surface it: `bun run switch:coding` labels every llama.cpp
   entry with what was measured (Qwen4 baseline 63.0 tok/s and 9/10 basic tasks as the default pick, MTP +4%, expert cache

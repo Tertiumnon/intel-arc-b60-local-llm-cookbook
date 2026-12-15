@@ -53,11 +53,10 @@ measurement exists on this server yet, so every context it offers is untested. I
 ## xe-serve (installed 2026-12-14, measured once)
 
 A second engine is installed beside llama.cpp and Strata: [xe-serve](https://github.com/SergiioB/xe-serve) (Apache-2.0,
-C++20 on Level Zero, no Docker, no oneAPI) serving Qwen4-35B-A3B from EXL3 3.65 bpw. It served its first request on
-2026-12-15 at 65,536 context: **88.4 tok/s** decode, TTFT 57 ms, 3 measured completions, reasoning left on. That number
-is not comparable with the llama.cpp Qwen4 rows (different engine, different quant, reasoning on, one rung lower) and
-its quality is unmeasured; the 131,072 rung has not been served yet. See
-[results.md](../results.md#xe-serve-qwen4-35b-exl3-at-64k-december-15-2026).
+C++20 on Level Zero, no Docker, no oneAPI) serving Qwen4-35B-A3B from EXL3 3.65 bpw. It has been measured twice, on
+2026-12-15: **88.4 tok/s** at 65,536 with reasoning on, and **89.1 tok/s with 6/10 basic tasks at 131,072** with
+reasoning off. Neither is comparable with the llama.cpp Qwen4 rows (different engine, different quant); see
+[results.md](../results.md#xe-serve-qwen4-35b-exl3-at-131k-december-15-2026).
 
 What is on the server:
 
@@ -97,6 +96,87 @@ reasoning off, version 3 basic pass — so the re-measurement is one command ins
 bun run suite:dry              # prints the plan, touches nothing
 bun run suite                  # switches and measures every matrix entry
 ```
+
+## Intel Arc inference server (arcis, experimental on this card)
+
+A third engine, [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server)
+(AGPL-3.0, hand-written Level Zero kernels, no PyTorch or vLLM underneath), serving Qwen4-35B-A3B from upstream's
+int4 g64 AutoRound export. It is **installed but unmeasured**, and its hardware check names this card explicitly:
+`src/cli/hardware_check.h` lists `{0xE211, "Intel Arc Pro B60", CardSupport::Unsupported}`, so the engine refuses the
+B60 unless `ALLOW_B60_EXPERIMENT=1` is set, and then runs the B65's kernels and prints that the run is experimental.
+Upstream's published figures are 32.5 GB-card figures; this card has **22.71 GiB**, so the first question is not speed
+but which context the memory planner accepts at all.
+
+What is on the server:
+
+| Path | What |
+|---|---|
+| Docker image `urakozz/intel-arc-inference-server:1.9.1` | 0.32 GB, kernels precompiled; entrypoint `/opt/b70/build/src/cli/b70-serve` |
+| `/models/.hf-cache/hub/models--urakozz--Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ` | 22.4 GB of int4 g64 weights plus the 20.8 GB `ple-int8/` n-gram table |
+| `/models/.hf-cache/hub/models--urakozz--Qwen4-35B-A3B-DFlash2-W4A16-g64-AutoRound` | the 0.4 GB DFlash 2 drafter, which `--spec auto` picks up from the cache |
+| `/models/arcis/run-qwen4-35b-w4a16.sh` | runner the helper points `arcis.service` at |
+| `/etc/systemd/system/arcis.service` | unit baseline, installed **disabled**; the helper rewrites its `ExecStart` |
+
+The engine never downloads anything itself, so the checkpoints are fetched first with the `hf` CLI already on the box
+(`~/.local/bin/hf`, cache `/models/.hf-cache/hub`). Both downloads ran with the stored Hub token and
+`HF_HUB_DISABLE_XET=1`: unauthenticated Xet transfers stalled at about 1 MiB/s and the plain CDN path ran at 10 MiB/s.
+
+To reinstall on another box:
+
+```bash
+hf download urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ --cache-dir /models/.hf-cache/hub
+hf download urakozz/Qwen4-35B-A3B-DFlash2-W4A16-g64-AutoRound --cache-dir /models/.hf-cache/hub
+docker pull urakozz/intel-arc-inference-server:1.9.1
+```
+
+Then write the runner and install the unit. The runner must `export` literal `ARCIS_CACHE`, `ARCIS_SERVED_NAME`,
+`ARCIS_CONTEXT` and `ARCIS_MAX_CONTEXT` — the helper reads those, and `ARCIS_CACHE` has to be a directory that exists,
+so a missing download fails before anything touches the GPU:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+export ARCIS_REPO=urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ
+export ARCIS_CACHE=/models/.hf-cache/hub/models--urakozz--Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ
+export ARCIS_SERVED_NAME=qwen4-35b-w4a16
+export ARCIS_CONTEXT=32768
+export ARCIS_MAX_CONTEXT=131072
+if [[ $# -ge 1 ]]; then export ARCIS_CONTEXT="$1"; fi
+# 0xe211 is CardSupport::Unsupported upstream; without this the engine refuses the card outright.
+export ALLOW_B60_EXPERIMENT=1
+exec docker run --rm --name "arcis-${ARCIS_SERVED_NAME}" --device /dev/dri \
+  --group-add "$(getent group render | cut -d: -f3)" \
+  -v /models/.hf-cache:/root/.cache/huggingface -e HF_HUB_OFFLINE=1 -e ALLOW_B60_EXPERIMENT \
+  -p 8080:8000 "urakozz/intel-arc-inference-server:1.9.1" \
+  "$ARCIS_REPO" --parallel 1 --spec off --max-len "$ARCIS_CONTEXT"
+```
+
+Save it as `/models/arcis/run-qwen4-35b-w4a16.sh`, `chmod 755`, then
+`sudo install -o root -g root -m 644 arcis.service /etc/systemd/system/arcis.service && sudo systemctl daemon-reload`
+and `bun run install:server -- --apply` for the helper.
+
+Switch to it, and straight back to llama.cpp, with:
+
+```bash
+bun run switch --preset=qwen4-arcis:ctx32k        # the diagnostic rung: find out where it loads at all
+bun run switch --preset=qwen4-35b                 # back to llama.cpp UD-IQ4_XS
+```
+
+It listens on `/v1` like the other language engines and answers `GET /health` with `{"status":"ok"}` once loaded, so
+the readiness check is the same one the helper uses for every engine. It serves one model per process on port 8080,
+which means image generation and the other language models are off while it runs.
+
+Knobs worth trying one at a time, all of them upstream's and none measured here: `--spec auto` (the DFlash 2 drafter
+comes from the HF cache, which is why it is downloaded; the runner above turns it **off** so the first load is one
+engine instead of two), `--kv-cache int8` (halves the KV, so doubles the context that fits — upstream marks it "still
+being measured"), `--prefill-backend l0-int8` (40–47 % faster prompts, and it changes 3 of 585 next tokens in their own
+gate), `--max-num-seqs 4` (up to 4 requests share the card's KV pool), `--n-gram-location ssd|ram` (this box's
+`/models` is a non-rotational SSD, so `ssd` is allowed; `ram` would pin 20.8 GB of the 30 GB of system RAM), and
+`--prefix-split-last`, which upstream says to leave off for benchmarks.
+
+Nothing about this engine has been measured on this box: no speed row, no quality row, and no confirmation yet that
+the planner accepts 32,768 on 22.71 GiB with 19.5 GB of weights. If a switch fails, `journalctl -u arcis.service`
+names what did not fit.
 
 ## Removed: the experimental arc-llm-lab setup (2026-12-14)
 

@@ -7,7 +7,8 @@ The Ubuntu 26.04 host runs one model service at a time on port `8080`:
 | llama.cpp (Intel SYCL) | `/v1` | Main service |
 | Strata | `/v1` | Experimental |
 | Xenithium | `/v1` | Experimental, not installed yet |
-| xe-serve (Level Zero) | `/v1` | Installed 2026-12-14, measured once on 2026-12-15 at 65,536 |
+| xe-serve (Level Zero) | `/v1` | Installed 2026-12-14, measured 2026-12-15 at 65,536 and 131,072 |
+| Intel Arc inference server (Level Zero) | `/v1` | Installed 2026-12-15, experimental B60 support, unmeasured |
 | OpenVINO (OVMS) | `/v3` | Archived, disabled |
 | ComfyUI (Intel XPU) | ComfyUI API | Image generation, see [image_generation](./image_generation/INSTALL.md) |
 
