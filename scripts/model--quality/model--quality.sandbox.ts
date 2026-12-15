@@ -86,6 +86,15 @@ with tempfile.TemporaryFile() as output:
     sys.stdout.buffer.write(output.read(1048576))
 `;
 
+// The ssh command that runs a python script on the server. It travels base64-encoded because on 2026-12-15 the script
+// was inlined as `python3 -c '<script>'` with every single quote escaped as '\''; Bun on Windows then collapsed a
+// backslash level of the argument, so the verifier's \n escapes arrived as real newlines and node refused to parse it.
+// Base64 carries no quote and no backslash, so no layer between Bun, ssh and the remote shell can rewrite it.
+export function sandboxRemoteCommand(script: string): string {
+  const encoded = Buffer.from(script, "utf8").toString("base64");
+  return `python3 -c 'import base64;exec(base64.b64decode("${encoded}"))'`;
+}
+
 export const checkSandbox = async (options: {
   host: string;
   task: Task;
@@ -97,7 +106,7 @@ export const checkSandbox = async (options: {
   if (!symbol || !task.tests) throw new Error(`Missing checker for ${task.id} - update tasks.json and the sandbox`);
   if (!/^[A-Za-z0-9._-]+$/.test(host)) throw new Error("AI_SSH_HOST must be an SSH config alias");
   const token = randomUUID();
-  const command = `python3 -c '${remote.replaceAll("'", "'\\''")}'`;
+  const command = sandboxRemoteCommand(remote);
   const child = Bun.spawn(["ssh", "-o", "BatchMode=yes", host, command], { stdin: "pipe", stdout: "pipe", stderr: "pipe" });
   child.stdin.write(JSON.stringify({ code, tests: task.tests, symbol, fixtures, token }));
   child.stdin.end();

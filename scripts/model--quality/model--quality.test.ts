@@ -3,6 +3,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { ask, countTokens } from "./model--quality.api";
 import { sampling } from "./model--quality.constants";
 import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
+import { sandboxRemoteCommand } from "./model--quality.sandbox";
 import { updateComparisonPage } from "./model--quality.report";
 import type { Comparison, ComparisonRow } from "./model--quality.types";
 import type { Task } from "./model--quality.types";
@@ -163,4 +164,16 @@ test("the results page contains a replaceable comparison section", async () => {
   const updated = updateComparisonPage(page, comparison);
   expect(updated).toContain("## Historical complex sweep coverage");
   expect(updated).toContain("No winner: no fully evaluated model passed a check.");
+});
+
+test("the sandbox script reaches the server without a shell rewriting it", () => {
+  // 2026-12-15: the verifier was inlined into `python3 -c '<script>'` with every quote escaped as '\'' , and Bun on
+  // Windows collapsed a backslash level, so the verifier's \n escapes arrived as real newlines and every quality run
+  // died with "Sandbox failed; install the pinned quality image". Only characters a shell and the Windows command
+  // line cannot touch may appear in the command.
+  const script = String.raw`const s = 'a\nb'; sys.stderr.write('quote \' and a \\ backslash');`;
+  const command = sandboxRemoteCommand(script);
+  expect(command).toMatch(/^python3 -c 'import base64;exec\(base64\.b64decode\("([A-Za-z0-9+/=]+)"\)\)'$/);
+  const encoded = /b64decode\("([A-Za-z0-9+/=]+)"\)/.exec(command)![1]!;
+  expect(Buffer.from(encoded, "base64").toString("utf8")).toBe(script);
 });
