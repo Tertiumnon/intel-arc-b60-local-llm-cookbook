@@ -10,7 +10,7 @@ never compared or applied, since switches rewrite them.
 
 | Path | Installed as | Notes |
 |---|---|---|
-| `usr/local/sbin/llama-model-switch` | `/usr/local/sbin/llama-model-switch` (0755) | The only root helper. Rewrites units, starts/stops services, enforces the context ladder (32,768/65,536/131,072/262,144). Its `SERVICES` map must list every service; change it here, re-copy with the installer, update `scripts/model--switch/model--switch.test.py`. |
+| `usr/local/sbin/llama-model-switch` | `/usr/local/sbin/llama-model-switch` (0755) | The only root helper. Rewrites units, starts/stops services, enforces the context ladder (32,768/65,536/131,072/262,144). Its `SERVICES` map must list every service; change it here, re-copy with the installer, update `scripts/model--switch/model--switch.helper.test.ts`. |
 | `etc/systemd/system/{strata,xenithium,xe-serve,arcis,comfyui,comfyui-3d}.service` | same path (0644) | Baselines installed by hand once. At runtime the helper **rewrites** their `ExecStart` on every switch, so the live file reflects the last switch, not this template. |
 | `etc/sudoers.d/ai-llama-model-switch` | same path (0440) | Lets the `ai` user run the helper without a password. |
 
