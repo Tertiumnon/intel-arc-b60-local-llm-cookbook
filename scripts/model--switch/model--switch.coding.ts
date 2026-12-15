@@ -93,7 +93,21 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       contexts: [32768, 65536, 131072],
       recommended: preferredContext,
       max: 131072,
-      note: "measured only at 65,536 (88.4 tok/s, reasoning on) - not comparable with the llama.cpp Qwen4 rows",
+      note: "89.1 tok/s and 6/10 basic tasks at 131,072 - EXL3 weights, so not comparable with the llama.cpp Qwen4 rows",
+    },
+  ];
+  // urakozz/intel-arc-inference-server. Its hardware check names the B60 (0xe211) `Unsupported` and refuses it unless
+  // the runner sets ALLOW_B60_EXPERIMENT=1, in which case it runs the B65 kernels and prints that the run is
+  // experimental. Its own figures are 32.5 GB-card figures; this card has 22.71 GiB, so the first question is which
+  // rung the planner accepts at all, and every row here is unmeasured.
+  const arcis: CodingModel[] = [
+    {
+      label: "urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound (19.5 GB)",
+      args: ["--service=arcis", "--model=qwen4-35b-w4a16", `--context=${preferredContext}`],
+      contexts: [32768, 65536, 131072],
+      recommended: preferredContext,
+      max: 131072,
+      note: "experimental B60 support, nothing measured: if 131,072 is refused at startup, drop to 32,768 to find where it loads",
     },
   ];
   // llama.cpp models come from the presets: one entry per model + MTP setting, offering only the
@@ -127,6 +141,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     { label: "Strata", models: strata },
     { label: "Xenithium (SYCL, experimental)", models: xenithium },
     { label: "xe-serve (Level Zero, experimental)", models: xeServe },
+    { label: "Intel Arc inference server (Level Zero, experimental B60)", models: arcis },
   ];
 };
 

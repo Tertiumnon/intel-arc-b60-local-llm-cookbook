@@ -190,8 +190,8 @@
     "model": "qwen4-35b-exl3-3.65",
     "context": 131072,
     "mtp": false,
-    "tested": false,
-    "note": "131K not measured: the first run on 2026-12-15 loaded at 65,536 only - compare against qwen4-35b (63.0 tok/s, 9/10 basic)"
+    "tested": true,
+    "note": "89.1 tok/s and 6/10 basic tasks at 131,072, reasoning off - 9/10 for qwen4-35b on different weights"
   },
   "tts-qwen3": {
     "service": "llama",
@@ -201,5 +201,28 @@
     "mtp": false,
     "tested": false,
     "tts": true
+  },
+  "qwen4-arcis:ctx32k": {
+    "service": "arcis",
+    "model": "qwen4-35b-w4a16",
+    "context": 32768,
+    "mtp": false,
+    "tested": false,
+    "note": "urakozz/intel-arc-inference-server on the B60: experimental card support (ALLOW_B60_EXPERIMENT=1), nothing measured yet"
+  },
+  "qwen4-arcis:ctx64k": {
+    "service": "arcis",
+    "model": "qwen4-35b-w4a16",
+    "context": 65536,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen4-arcis": {
+    "service": "arcis",
+    "model": "qwen4-35b-w4a16",
+    "context": 131072,
+    "mtp": false,
+    "tested": false,
+    "note": "19.5 GB of weights on a 22.71 GiB card: whether 131,072 fits at all is the first thing to find out"
   }
 }

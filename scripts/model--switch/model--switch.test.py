@@ -189,11 +189,93 @@ class XeServeSwitchTest(ServerPathsTest):
             self.run_select(["../../etc/passwd"])
 
 
+ARCIS_RUNNER = """#!/usr/bin/env bash
+set -euo pipefail
+export ARCIS_REPO=urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ
+export ARCIS_CACHE=/models/.hf-cache/hub/models--urakozz--Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ
+export ARCIS_SERVED_NAME=qwen4-35b-w4a16
+export ARCIS_CONTEXT=32768
+export ARCIS_MAX_CONTEXT=131072
+if [[ $# -ge 1 ]]; then export ARCIS_CONTEXT="$1"; fi
+exec docker run --rm -p 8080:8000 urakozz/intel-arc-inference-server:1.9.1 "$ARCIS_REPO" --max-len "$ARCIS_CONTEXT"
+"""
+
+
+class ArcisSwitchTest(ServerPathsTest):
+    def install(self, text: str = ARCIS_RUNNER, tag: str = "qwen4-35b-w4a16", checkpoint: bool = True,
+                exec_start: str = "ExecStart=/models/arcis/run-qwen4-35b-w4a16.sh\n") -> Path:
+        runner = self.root / "models" / "arcis" / f"run-{tag}.sh"
+        runner.parent.mkdir(parents=True, exist_ok=True)
+        runner.write_text(text)
+        runner.chmod(0o755)
+        if checkpoint:
+            (self.root / "models" / ".hf-cache" / "hub" / "models--urakozz--Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ").mkdir(
+                parents=True, exist_ok=True)
+        unit = self.root / "arcis.service"
+        unit.write_text(exec_start)
+        return unit
+
+    def run_select(self, args: list[str]) -> None:
+        self.patch(switch, "units", return_value=["arcis.service"])
+        self.patch(switch, "unit_state", return_value=True)
+        self.patch(switch, "service")
+        self.patch(switch, "wait_service")
+        self.patch(switch, "install_unit", side_effect=lambda path, content: path.write_text(content))
+        switch.select("arcis", args)
+
+    def test_switch_points_the_unit_at_the_installed_runner(self):
+        unit = self.install()
+        self.run_select(["qwen4-35b-w4a16"])
+        self.assertIn(f"ExecStart={self.root / 'models/arcis/run-qwen4-35b-w4a16.sh'} 32768", unit.read_text())
+
+    def test_a_unit_that_already_carries_a_context_is_rewritten(self):
+        # Same trap as xe-serve: the hand-written unit keeps the context of the last switch, so the rewrite has to
+        # match the form with the number on it as well as the bare one.
+        unit = self.install(exec_start="ExecStart=/models/arcis/run-qwen4-35b-w4a16.sh 32768\n")
+        self.run_select(["qwen4-35b-w4a16", "131072"])
+        self.assertIn(f"ExecStart={self.root / 'models/arcis/run-qwen4-35b-w4a16.sh'} 131072", unit.read_text())
+        self.assertNotIn(" 32768", unit.read_text())
+
+    def test_a_context_above_the_runner_ceiling_is_refused(self):
+        self.install()
+        with self.assertRaises(ValueError) as raised:
+            self.run_select(["qwen4-35b-w4a16", "262144"])
+        self.assertIn("ARCIS_MAX_CONTEXT", str(raised.exception))
+
+    def test_a_runner_default_off_the_ladder_is_refused_with_guidance(self):
+        self.install(text=ARCIS_RUNNER.replace("export ARCIS_CONTEXT=32768\n", "export ARCIS_CONTEXT=49152\n"))
+        with self.assertRaises(ValueError) as raised:
+            self.run_select(["qwen4-35b-w4a16"])
+        self.assertIn("runner default is 49152", str(raised.exception))
+
+    def test_a_missing_runner_names_the_install_guide(self):
+        self.install()
+        (self.root / "models" / "arcis" / "run-qwen4-35b-w4a16.sh").unlink()
+        with self.assertRaises(FileNotFoundError) as raised:
+            self.run_select(["qwen4-35b-w4a16"])
+        self.assertIn("content/code_generation/INSTALL.md", str(raised.exception))
+
+    def test_a_runner_without_a_downloaded_checkpoint_is_refused(self):
+        # The engine never downloads: a switch that starts an empty cache would only burn a load cycle.
+        self.install(checkpoint=False)
+        with self.assertRaises(FileNotFoundError):
+            self.run_select(["qwen4-35b-w4a16"])
+
+    def test_a_runner_tag_cannot_escape_the_models_folder(self):
+        self.install()
+        with self.assertRaises(ValueError):
+            self.run_select(["../../etc/passwd"])
+
+
 class ServiceMapTest(unittest.TestCase):
     def test_the_removed_arc_lab_engine_is_not_in_the_service_map(self):
         # Its unit and weights were deleted on 2026-12-14; a stale key would start a unit that is gone.
         self.assertNotIn("arc-lab", switch.SERVICES)
         self.assertNotIn("arc-llm-lab.service", switch.SERVICES.values())
+
+    def test_arcis_is_in_the_service_map(self):
+        # 2026-12-15: urakozz/intel-arc-inference-server joins the one-port-at-a-time set as "arcis".
+        self.assertEqual(switch.SERVICES["arcis"], "arcis.service")
 
 
 class ReadinessTest(unittest.TestCase):
@@ -212,6 +294,16 @@ class ReadinessTest(unittest.TestCase):
         ) as opened:
             self.assertEqual(switch.wait_service("xe-serve", "qwen4-35b-exl3-3.65", 5), "qwen4-35b-exl3-3.65")
         self.assertEqual(opened.call_count, 1)
+
+    def test_arcis_is_ready_once_its_model_list_names_it_and_health_says_ok(self):
+        # b70-serve's /health answers {"status": "ok", "model": ...} with no "loaded" field, so the status is the
+        # extra check after the listing, not a second listing.
+        with patch.object(switch, "unit_state", return_value=True), patch.object(
+            switch, "urlopen",
+            side_effect=[BytesIO(b'{"data":[{"id":"qwen4-35b-w4a16"}]}'), BytesIO(b'{"status":"ok"}')],
+        ) as opened:
+            self.assertEqual(switch.wait_service("arcis", "qwen4-35b-w4a16", 5), "qwen4-35b-w4a16")
+        self.assertEqual(opened.call_count, 2)
 
 
 class StrataTagTest(unittest.TestCase):

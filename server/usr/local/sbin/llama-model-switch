@@ -15,12 +15,13 @@ from urllib.request import urlopen
 UNIT = Path("/etc/systemd/system/llama-cpp.service")
 MODELS = Path("/models/gguf")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.gguf\Z")
-SERVICES = {"llama": "llama-cpp.service", "strata": "strata.service", "xenithium": "xenithium.service", "xe-serve": "xe-serve.service", "openvino": "openvino-model-server.service", "comfyui": "comfyui.service", "comfyui3d": "comfyui-3d.service"}
+SERVICES = {"llama": "llama-cpp.service", "strata": "strata.service", "xenithium": "xenithium.service", "xe-serve": "xe-serve.service", "arcis": "arcis.service", "openvino": "openvino-model-server.service", "comfyui": "comfyui.service", "comfyui3d": "comfyui-3d.service"}
 CONTEXTS = (32768, 65536, 131072, 262144)
 CONTEXT_ERROR = f"context must be one of {', '.join(str(size) for size in CONTEXTS)}"
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 TAG = re.compile(r"(?:(?:swift-|coder-)?(?:q2_0|iq2_xs|iq3_xxs|iq3_s|iq1_m)|inkling-2-mini-sq-20|qwen4-ud-q4_k_xl)(?:-ctx(?:32768|65536|131072|262144))?\Z")
-XEN_TAG = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
+# The lowercase runner tag every engine runner is named with (/models/<engine>/run-<tag>.sh).
+RUNNER_TAG = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 
 # Root policy again: Qwen4 needs its engram table out of VRAM and mapped lazily, and a 24 GB card cannot hold the
 # experts next to KV, so llama.cpp has to be told. These fixed flag sets are the only extra llama.cpp arguments a
@@ -363,6 +364,13 @@ def wait_service(kind: str, model_id: str, seconds: int) -> str:
             if model_id in ids:
                 if kind == "openvino":
                     return model_id
+                if kind == "arcis":
+                    # b70-serve's /health answers {"status": "ok", "model": ...} while the container is up; it has no
+                    # "loaded" field, so the status is the extra check and the listing above is the model check.
+                    with urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
+                        if json.load(response).get("status") != "ok":
+                            raise ValueError("health endpoint did not return ok")
+                    return model_id
                 # Xenithium's /health is a bare 200 with no body and xe-serve has no /health at all, so listing the
                 # model is the whole check for both.
                 if kind in ("xenithium", "xe-serve"):
@@ -379,7 +387,7 @@ def wait_service(kind: str, model_id: str, seconds: int) -> str:
 
 def select(kind: str, args: list[str]) -> None:
     if kind not in SERVICES:
-        raise ValueError("service must be llama, strata, xenithium, xe-serve, openvino, comfyui, or comfyui3d")
+        raise ValueError("service must be llama, strata, xenithium, xe-serve, arcis, openvino, comfyui, or comfyui3d")
     unit = Path("/etc/systemd/system") / SERVICES[kind]
     before = unit.read_text()
     updated = before
@@ -420,7 +428,7 @@ def select(kind: str, args: list[str]) -> None:
         if count != 1:
             raise ValueError("strata.service has no runner ExecStart")
     elif kind == "xenithium":
-        if len(args) not in (1, 2) or not XEN_TAG.fullmatch(args[0]):
+        if len(args) not in (1, 2) or not RUNNER_TAG.fullmatch(args[0]):
             raise ValueError("xenithium takes one installed runner tag, e.g. qwen38-27b-w4a16, and optionally its context")
         runner = Path("/models/Xenithium") / f"run-{args[0]}.sh"
         if not runner.is_file() or not os.access(runner, os.X_OK):
@@ -444,7 +452,7 @@ def select(kind: str, args: list[str]) -> None:
         if count != 1:
             raise ValueError("xenithium.service has no runner ExecStart")
     elif kind == "xe-serve":
-        if len(args) not in (1, 2) or not XEN_TAG.fullmatch(args[0]):
+        if len(args) not in (1, 2) or not RUNNER_TAG.fullmatch(args[0]):
             raise ValueError("xe-serve takes one installed runner tag, e.g. qwen4-35b-exl3-3.65, and optionally its context")
         runner = Path("/models/xe-serve") / f"run-{args[0]}.sh"
         if not runner.is_file() or not os.access(runner, os.X_OK):
@@ -468,6 +476,31 @@ def select(kind: str, args: list[str]) -> None:
         updated, count = re.subn(r"(?m)^ExecStart=/models/xe-serve/run-[a-z0-9._-]+\.sh( \d+)?$", lambda match: f"ExecStart={runner} {context}", before)
         if count != 1:
             raise ValueError("xe-serve.service has no runner ExecStart")
+    elif kind == "arcis":
+        if len(args) not in (1, 2) or not RUNNER_TAG.fullmatch(args[0]):
+            raise ValueError("arcis takes one installed runner tag, e.g. qwen4-35b-w4a16, and optionally its context")
+        runner = Path("/models/arcis") / f"run-{args[0]}.sh"
+        if not runner.is_file() or not os.access(runner, os.X_OK):
+            raise FileNotFoundError(f"{runner} is missing; install it as described in content/code_generation/INSTALL.md")
+        # The checkpoint is the Hugging Face cache directory the runner reads, not the repo id it passes to the
+        # container, so this checks the download rather than the name.
+        checkpoint = Path(runner_setting(runner, "ARCIS_CACHE"))
+        if not checkpoint.is_dir():
+            raise FileNotFoundError(checkpoint)
+        model_id = runner_setting(runner, "ARCIS_SERVED_NAME")
+        default = int(runner_setting(runner, "ARCIS_CONTEXT"))
+        if len(args) == 2 and not args[1].isdigit():
+            raise ValueError("arcis context must be a number of tokens")
+        context = int(args[1]) if len(args) == 2 else default
+        if context not in CONTEXTS:
+            raise ValueError(f"{CONTEXT_ERROR}; the {args[0]} runner default is {default}, so pass --context= explicitly (asked for {context})")
+        ceiling = re.search(r"\bARCIS_MAX_CONTEXT=(\d+)", runner.read_text())
+        maximum = int(ceiling.group(1)) if ceiling else default
+        if context > maximum:
+            raise ValueError(f"the {args[0]} runner serves up to {maximum} tokens of context (ARCIS_MAX_CONTEXT); asked for {context}")
+        updated, count = re.subn(r"(?m)^ExecStart=/models/arcis/run-[a-z0-9._-]+\.sh( \d+)?$", lambda match: f"ExecStart={runner} {context}", before)
+        if count != 1:
+            raise ValueError("arcis.service has no runner ExecStart")
     elif kind in ("comfyui", "comfyui3d"):
         if args:
             raise ValueError(f"{kind} takes no arguments")

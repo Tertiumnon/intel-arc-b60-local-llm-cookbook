@@ -26,14 +26,16 @@ export const memoryUnits: readonly string[] = [
   "strata.service",
   "xenithium.service",
   "xe-serve.service",
+  "arcis.service",
   "openvino-model-server.service",
   "comfyui.service",
   "comfyui-3d.service",
 ];
 
 // Units whose server is a Docker container. Xenithium is the exception: its runner names the container after the
-// model it serves (xenithium-${XEN_SERVED_NAME}), so only its prefix can be matched.
-const dockerUnits: readonly string[] = ["llama-cpp", "comfyui", "comfyui-3d", "xenithium"];
+// model it serves (xenithium-${XEN_SERVED_NAME}), so only its prefix can be matched. The arcis runner names its
+// container too (arcis-${ARCIS_SERVED_NAME}), for the same reason.
+const dockerUnits: readonly string[] = ["llama-cpp", "comfyui", "comfyui-3d", "xenithium", "arcis"];
 
 // Resolves the cgroup that holds the engine's processes and then prints `rss <kB>` / `hwm <kB>` for it every 0.5s,
 // for as long as the SSH session's parent is not init (the same keep-alive trick the probe always used).
@@ -55,8 +57,8 @@ done
 stem=\${unit%.service}
 case "${docker}" in
   *" $stem "*)
-    if [ "$stem" = "xenithium" ]; then
-      filter="name=^xenithium-"
+    if [ "$stem" = "xenithium" ] || [ "$stem" = "arcis" ]; then
+      filter="name=^$stem-"
     else
       filter="name=^$stem$"
     fi

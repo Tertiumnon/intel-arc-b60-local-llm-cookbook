@@ -10,4 +10,4 @@ export const preferredContext = 131072;
 
 // The services the client may name. The root helper's SERVICES map is the authority; this list exists so a preset or
 // menu entry that names an unknown service fails here, before SSH, with the usage line instead of inside the helper.
-export const services = ["llama", "strata", "xenithium", "xe-serve", "openvino"] as const;
+export const services = ["llama", "strata", "xenithium", "xe-serve", "arcis", "openvino"] as const;

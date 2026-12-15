@@ -16,8 +16,9 @@ test("the memory probe reads the processes of the engine unit, not a process nam
   expect(script).toContain("cgroup.procs");
   expect(script).toContain("VmRSS");
   expect(script).toContain("VmHWM");
-  // Xenithium names its container after the model, so only its prefix can be matched.
-  expect(script).toContain('filter="name=^xenithium-"');
+  // Xenithium and arcis name their container after the model, so only their prefix can be matched.
+  expect(script).toContain('if [ "$stem" = "xenithium" ] || [ "$stem" = "arcis" ]; then');
+  expect(script).toContain('filter="name=^$stem-"');
 });
 
 test("every unit the probe knows is a service the root helper can start", async () => {

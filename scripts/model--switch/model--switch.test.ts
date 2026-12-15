@@ -47,7 +47,13 @@ test("every Strata model carries its context explicitly at every rung", async ()
 test("coding engines group models by engine with recommended and max contexts", async () => {
   const presets = await Bun.file("scripts/model--switch/presets.json").json() as Parameters<typeof codingEngines>[0];
   const engines = codingEngines(presets);
-  expect(engines.map((engine) => engine.label)).toEqual(["llama.cpp", "Strata", "Xenithium (SYCL, experimental)", "xe-serve (Level Zero, experimental)"]);
+  expect(engines.map((engine) => engine.label)).toEqual([
+    "llama.cpp",
+    "Strata",
+    "Xenithium (SYCL, experimental)",
+    "xe-serve (Level Zero, experimental)",
+    "Intel Arc inference server (Level Zero, experimental B60)",
+  ]);
   for (const engine of engines) {
     expect(engine.models.length).toBeGreaterThan(0);
     for (const model of engine.models) {

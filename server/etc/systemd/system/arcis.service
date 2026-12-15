@@ -1,0 +1,21 @@
+[Unit]
+Description=Intel Arc inference server (urakozz/intel-arc-inference-server, Arc B60)
+After=network-online.target
+Conflicts=llama-cpp.service
+
+[Service]
+User=ai
+Group=ai
+SupplementaryGroups=render
+WorkingDirectory=/models/arcis
+# The runner is rewritten by /usr/local/sbin/llama-model-switch --service arcis RUNNER_TAG. Install this unit
+# disabled and create the first runner by hand: content/code_generation/INSTALL.md, section "arcis".
+ExecStart=/models/arcis/run-qwen4-35b-w4a16.sh
+Restart=on-failure
+RestartSec=10
+# The card is an Arc Pro B60 with 22.71 GiB, so this engine runs it under ALLOW_B60_EXPERIMENT=1 with the B65
+# kernels; a cold load of a 20 GiB checkpoint plus a 21 GiB n-gram table takes minutes. Do not give up on it.
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
