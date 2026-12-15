@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
-import { spawn } from "node:child_process";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { monitorServerMemory } from "./model--test.memory";
 
 /**
  * model--test.ts
@@ -13,7 +13,8 @@ import path from "node:path";
  *   - Token generation throughput     — tokens/sec after the first token
  *   - Overall throughput              — tokens/sec over the whole request
  *   - Prompt / completion token counts (from the server `usage` field)
- *   - Remote llama-server RAM          — sampled over SSH during the request
+ *   - Engine RAM                      — every process of the active engine unit, sampled over SSH during the request
+ *                                        (model--test.memory.ts; no figure when AI_SSH_HOST is unset or no unit is up)
  *
  * Runs on Bun with no dependencies: it uses the built-in `fetch` + streaming
  * to parse the SSE response.
@@ -68,10 +69,6 @@ interface RunResult {
   promptMs: number | null;
   ramPeakMiB: number | null;
   ramHighWaterMiB: number | null;
-}
-
-interface MemoryMonitor {
-  stop(): Promise<{ peakMiB: number | null; highWaterMiB: number | null }>;
 }
 
 // --- helpers ---------------------------------------------------------------
@@ -129,32 +126,6 @@ function stats(values: number[]) {
   };
 }
 
-function monitorServerMemory(): MemoryMonitor {
-  const host = Bun.env.AI_SSH_HOST?.trim();
-  if (!host) return { stop: async () => ({ peakMiB: null, highWaterMiB: null }) };
-  const script = `while [ "$(ps -o ppid= -p $$ | tr -d ' ')" != 1 ]; do p=$(pgrep -x llama-server | head -1); if [ -n "$p" ]; then sed -n 's/^VmRSS:[[:space:]]*\\([0-9]*\\).*/rss \\1/p; s/^VmHWM:[[:space:]]*\\([0-9]*\\).*/hwm \\1/p' /proc/$p/status; fi; sleep 0.5; done`;
-  const child = spawn("ssh", ["-o", "BatchMode=yes", host, script], { stdio: ["ignore", "pipe", "ignore"] });
-  let output = "";
-  child.on("error", () => {});
-  child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
-  return {
-    stop: async () => {
-      if (child.exitCode === null && child.signalCode === null) {
-        child.kill();
-        await new Promise<void>((resolve) => child.once("close", () => resolve()));
-      }
-      const values = (name: string) =>
-        [...output.matchAll(new RegExp(`^${name} (\\d+)$`, "gm"))].map((match) => Number(match[1]) / 1024);
-      const rss = values("rss");
-      const hwm = values("hwm");
-      return {
-        peakMiB: rss.length ? Math.max(...rss) : null,
-        highWaterMiB: hwm.length ? Math.max(...hwm) : null,
-      };
-    },
-  };
-}
-
 // --- API calls -------------------------------------------------------------
 
 async function listModels(cfg: Config): Promise<string[]> {
@@ -190,7 +161,7 @@ async function runCompletion(cfg: Config): Promise<RunResult> {
   let completionTokens: number | null = null;
   let reasoningTokens: number | null = null;
   let promptMs: number | null = null;
-  const memory = monitorServerMemory();
+  const memory = monitorServerMemory(Bun.env.AI_SSH_HOST?.trim());
 
   const body: Record<string, unknown> = {
     model: cfg.model,
