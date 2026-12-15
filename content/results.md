@@ -123,9 +123,11 @@ The single failure is an answer defect. `complex-ttl-cache` keeps a `liveCount` 
 
 The same engine with the default prompt target derived from the server's allocation instead of a fixed 30,000: on the
 131,072 rung the long tasks now run at 109,413 and 114,425 prompt tokens, close to filling the allocation the server
-reports. Saved as `test-results/quality/2026-12-15T18-45-56-523Z-023ef212-66ab-4f0a-b6c3-9a5e4a0873b6.json`.
-16 of 17, the same single failure (`complex-ttl-cache`, the `liveCount` defect above), 0 incomplete, 0 error, 213.3 s
-of generation. The suite version is still 4 — the default is an option, not part of the suite hash.
+reports. 16 of 17, the same single failure (`complex-ttl-cache`, the `liveCount` defect above), 0 incomplete, 0 error.
+Reproduced across two runs the same day with identical per-task token counts:
+`test-results/quality/2026-12-15T18-45-56-523Z-023ef212-66ab-4f0a-b6c3-9a5e4a0873b6.json` and
+`test-results/quality/2026-12-15T19-07-36-312Z-18221db9-0ba6-4c04-8d69-87173ef03bdf.json`. The suite version is
+still 4 — the default is an option, not part of the suite hash.
 
 The measure path needed a fix for this. The filler's token density rises with length, so the rate estimated from a
 small sample understates it and the first probe can exceed the server's context; the engine answers such a request
