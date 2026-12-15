@@ -27,6 +27,38 @@ No completed automated comparison has been published yet. Run
 `bun run test:quality:ctx64k:complex:all-models` to update this section.
 <!-- quality-comparison:end -->
 
+## arcis Qwen4-35B W4A16 at 131K: December 15, 2026
+
+The first measurement of [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server) on
+this host, and the answer to the question the install left open: **the 131,072 rung loads on 22.71 GiB beside 19.5 GB
+of weights**, with the engine running the B65's kernels under `ALLOW_B60_EXPERIMENT=1`. Three completions after a
+warm-up, 256-token output cap, temperature 0.7, reasoning **on** and counted in the throughput. Saved as
+`test-results/urakozz_Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ/2026-12-15T15-42-09-870Z.json`.
+
+| Configuration | Engine | Weights loaded | Preset (what it adds over the plain unit) | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
+|---|---|---|---|---|---:|---:|---:|---|---|
+| arcis-qwen4-w4a16 at 131,072 | urakozz/intel-arc-inference-server `1.9.1`, Docker, hand-written Level Zero kernels | **urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ**, int4 g64 AutoRound, 19.5 GB of weights plus the 20.8 GB `ple-int8` n-gram table | `qwen4-arcis` — runner `run-qwen4-35b-w4a16.sh 131072`, `--parallel 1 --spec off --max-len 131072`, `ALLOW_B60_EXPERIMENT=1` | none; the SYCL switches in `bun run tune:*` belong to llama.cpp | 114.06 | 14 | 4,326.8 | — | speed only |
+
+Per-run spread: decode 112.09–115.22 tok/s, TTFT 12–17 ms, overall throughput 111.52–114.53 tok/s; the warm-up reached
+114.09 tok/s. Each measured run sent 32 prompt tokens and came back with 256 completion tokens of which 97–252 were
+reasoning tokens, so the reported throughput includes chain-of-thought. Prefill came from the server's own prompt
+timing over 1,343 prompt tokens (334 ms to the first token); it stays unreported as a comparison because the same
+figure has ranged from 28.1 to 5,899.9 tok/s across engines on this host.
+
+**Do not compare this row with the December 14 or the 131K xe-serve row.** A different engine, different weights and a
+different reasoning setting are all in play: this ran with reasoning **on**, the 131,072 xe-serve row with it **off**.
+What it does establish is that the planner accepts the top rung on this card and that the engine serves OpenAI-shaped
+`/v1` at 114 tok/s on a 35B-A3B MoE.
+
+**Engine RAM: 928 MiB peak in the run window, 4,779 MiB high-water for the container.** The probe sums `VmRSS` over the
+`arcis` container's cgroup, so this is the engine's host-side memory: the weights live in device memory and the 20.8 GB
+n-gram table is mapped rather than resident. The high-water mark is the kernel's own `memory.peak` for the container's
+lifetime, so it covers the load, not just the three completions.
+
+**Quality is unmeasured.** No version 3 basic pass has been run against this engine, and the 32,768 and 65,536 rungs
+are still unmeasured — only the 131,072 row above has a number. A `bun run test:quality` pass at this rung is what
+would make it comparable with `qwen4-xeserve`'s 6/10.
+
 ## xe-serve Qwen4-35B EXL3 at 131K: December 15, 2026
 
 The 131,072 rung, measured the way `qwen4-baseline` was measured: three completions after a warm-up, 256-token output

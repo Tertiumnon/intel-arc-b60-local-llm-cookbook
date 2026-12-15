@@ -222,7 +222,7 @@
     "model": "qwen4-35b-w4a16",
     "context": 131072,
     "mtp": false,
-    "tested": false,
-    "note": "19.5 GB of weights on a 22.71 GiB card: whether 131,072 fits at all is the first thing to find out"
+    "tested": true,
+    "note": "114.1 tok/s and no quality pass at 131,072 with reasoning on; the 32k and 64k rungs are unmeasured"
   }
 }

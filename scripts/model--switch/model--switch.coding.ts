@@ -98,8 +98,9 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
   ];
   // urakozz/intel-arc-inference-server. Its hardware check names the B60 (0xe211) `Unsupported` and refuses it unless
   // the runner sets ALLOW_B60_EXPERIMENT=1, in which case it runs the B65 kernels and prints that the run is
-  // experimental. Its own figures are 32.5 GB-card figures; this card has 22.71 GiB, so the first question is which
-  // rung the planner accepts at all, and every row here is unmeasured.
+  // experimental. Its own figures are 32.5 GB-card figures; this card has 22.71 GiB.
+  // Measured 2026-12-15 at 131,072: the top rung loads beside 19.5 GB of weights and decode is 114.06 tok/s on
+  // average with reasoning on. The 32,768 and 65,536 rungs have no number, so they stay untested.
   const arcis: CodingModel[] = [
     {
       label: "urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound (19.5 GB)",
@@ -107,7 +108,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       contexts: [32768, 65536, 131072],
       recommended: preferredContext,
       max: 131072,
-      note: "experimental B60 support, nothing measured: if 131,072 is refused at startup, drop to 32,768 to find where it loads",
+      note: "experimental B60 support; 114.1 tok/s at 131,072 with reasoning on, no quality pass yet, and nothing measured at 32,768 or 65,536",
     },
   ];
   // llama.cpp models come from the presets: one entry per model + MTP setting, offering only the

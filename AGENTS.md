@@ -25,7 +25,7 @@ drive the server over SSH and call its API on port `8080`.
 One service owns port `8080` at a time: `llama-cpp` (`/v1`), `strata` (`/v1`), `xenithium` (`/v1`, experimental,
 not measured here), `xe-serve` (Level Zero, installed 2026-12-14, measured 2026-12-15 at 65,536 and 131,072), `arcis`
 (Level Zero, installed 2026-12-15, upstream lists the B60 as unsupported, so it runs under `ALLOW_B60_EXPERIMENT=1`;
-unmeasured), `openvino-model-server` (`/v3`, archived),
+measured 2026-12-15 at 131,072 only), `openvino-model-server` (`/v3`, archived),
 `comfyui` (images), `comfyui3d` (Hunyuan3D).
 Speech (Qwen3-TTS) is a llama preset. Starting one
 disables the others, so image generation and the language models are mutually exclusive.

@@ -4,6 +4,12 @@
 
 ### Added
 
+- **arcis measured at the 131,072 rung**: 114.06 tok/s decode on average (112.09–115.22), 14 ms TTFT, 4,326.8 tok/s
+  prefill over 1,343 prompt tokens, reasoning on and counted in the throughput, 928 MiB of host RAM in the run window
+  against a 4,779 MiB container high-water mark. The planner accepts the top rung beside 19.5 GB of weights on this
+  22.71 GiB card. No quality pass yet, and the 32,768 and 65,536 rungs stay unmeasured —
+  `content/results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026`.
+
 - A third language engine, **arcis**: [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server)
   1.9.1, hand-written Level Zero kernels under AGPL-3.0, serving Qwen4-35B-A3B from upstream's int4 g64 AutoRound
   export. It joins the one-service-at-a-time set as a service key in the helper's `SERVICES` map, with

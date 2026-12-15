@@ -181,9 +181,11 @@ gate), `--max-num-seqs 4` (up to 4 requests share the card's KV pool), `--n-gram
 `/models` is a non-rotational SSD, so `ssd` is allowed; `ram` would pin 20.8 GB of the 30 GB of system RAM), and
 `--prefix-split-last`, which upstream says to leave off for benchmarks.
 
-Nothing about this engine has been measured on this box: no speed row, no quality row, and no confirmation yet that
-the planner accepts 32,768 on 22.71 GiB with 19.5 GB of weights. If a switch fails, `journalctl -u arcis.service`
-names what did not fit.
+Nothing about this engine has been measured on this box except the top rung: **131,072 loads on 22.71 GiB beside the
+19.5 GB of weights and decode averaged 114.06 tok/s** (three completions after a warm-up, reasoning on, 256-token cap —
+see [results.md](../results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026)). No quality pass has been run against
+it, and the 32,768 and 65,536 rungs have no number. If a switch fails, `journalctl -u arcis.service` names what did
+not fit.
 
 ## Removed: the experimental arc-llm-lab setup (2026-12-14)
 
