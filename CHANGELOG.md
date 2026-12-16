@@ -47,6 +47,23 @@
 
 ### Changed
 
+- **A preset can now carry the request fields a model needs.** `presets.json` grew an optional `params` object -
+  `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty`, `repeat_penalty`,
+  `thinking_budget_tokens`, `reasoning_effort` - which the switch validates against one table and writes into
+  `dist/pi.json` as `samplingParams`, so a model can be tested with its own sampling and reasoning level without
+  editing a client. `sampling.json` stays what it was: llama.cpp **server** flags keyed by GGUF basename. An unknown
+  name is refused with the allowed list before SSH, because b70-serve accepts `presence_penalty`, `frequency_penalty`,
+  `min_p` and `logit_bias` in chat requests and drops them, which would read as a measurement. The loop cut is no
+  longer hidden in the client either: every arcis preset carries `thinking_budget_tokens` in the file, the arcis
+  default for a switch with no preset is unchanged, and the switch prints the fields it sent.
+
+- **Two arcis presets isolate the repetition loops, one knob at a time.** `qwen4-arcis:temp06` names Qwen4's
+  recommended thinking-mode sampling (0.6 / 0.95 / 20) because b70-serve samples at the checkpoint's own
+  **temperature 1.00** for any request that does not name one - the journal prints it at every start, and the withdrawn
+  penalty attempt had bundled 0.6 with the penalties, so 1.0 came back with them. `qwen4-arcis:effort-low` asks for
+  `reasoning_effort: low`, because b70-serve runs Qwen4 at **high** unless a request asks otherwise and the loops are
+  inside the reasoning. Both are untested on this card and marked so.
+
 - **The 256,144 rung is offered on arcis.** Upstream's recipe serves Qwen4-35B-A3B at 262,144 on one 32 GB card and
   at 524,288 with `--kv-cache int8`; this card has 22.71 GiB beside 19.5 GB of weights, so the rung needs the KV
   halved and the planner decides at startup. The menu and a `qwen4-arcis:ctx256k` preset now name it; the helper

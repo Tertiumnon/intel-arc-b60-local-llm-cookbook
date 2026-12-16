@@ -3,6 +3,43 @@ import { expect, test } from "bun:test";
 import { codingArgs, codingEngines } from "./model--switch.coding";
 import { services } from "./model--switch.constants";
 import { describeHardware } from "./model--switch.hardware";
+import { paramsText, validateParams } from "./model--switch.params";
+
+test("preset params are request fields the engines accept, and nothing else", () => {
+  // 2026-12-16: the loop knobs had to travel with the model, and a field an engine ignores is worse than no field -
+  // b70-serve accepts presence_penalty, frequency_penalty, min_p and logit_bias in chat requests and drops them. The
+  // table is the only list of names a preset may use, and every one of them has to be checked before SSH.
+  expect(validateParams("terse", undefined)).toBeUndefined();
+  expect(validateParams("qwen4-arcis", { thinking_budget_tokens: 8192 })).toEqual({ thinking_budget_tokens: 8192 });
+  expect(validateParams("qwen4-arcis:temp06", { temperature: 0.6, top_p: 0.95, top_k: 20 })).toEqual({ temperature: 0.6, top_p: 0.95, top_k: 20 });
+  expect(() => validateParams("p", { repetition_penalty: 1.1 } as unknown as Parameters<typeof validateParams>[1])).toThrow("a preset may carry temperature, top_p, top_k, min_p, presence_penalty, frequency_penalty, repeat_penalty, thinking_budget_tokens, reasoning_effort only");
+  expect(() => validateParams("p", { temperature: 3 } as unknown as Parameters<typeof validateParams>[1])).toThrow("params.temperature must be a number in 0..2");
+  expect(() => validateParams("p", { temperature: "0.6" } as unknown as Parameters<typeof validateParams>[1])).toThrow("params.temperature must be a number");
+  expect(() => validateParams("p", { reasoning_effort: "max" } as unknown as Parameters<typeof validateParams>[1])).toThrow("params.reasoning_effort must be one of none, low, medium, high, xhigh");
+  expect(paramsText({ temperature: 0.6, reasoning_effort: "low" })).toBe("temperature=0.6 reasoning_effort=low");
+  expect(paramsText(undefined)).toBe("-");
+});
+
+test("every arcis preset carries the loop cut it was measured with", async () => {
+  // The thinking budget is the only repetition-loop setting this engine has been shown to honour, so it is no longer
+  // hidden in the client: it is a field on each arcis preset, and the two loop-test presets vary one knob at a time.
+  const presets = await Bun.file("scripts/model--switch/presets.json").json() as Record<string, { service?: string; params?: Record<string, number | string>; tested?: boolean }>;
+  const arcis = Object.entries(presets).filter(([, preset]) => preset.service === "arcis");
+  expect(arcis.length).toBeGreaterThanOrEqual(4);
+  for (const [name, preset] of arcis) {
+    expect(typeof preset.params?.thinking_budget_tokens, name).toBe("number");
+  }
+  for (const name of ["qwen4-arcis", "qwen4-arcis:ctx32k", "qwen4-arcis:ctx64k", "qwen4-arcis:ctx256k", "qwen4-arcis:temp06"]) {
+    expect(presets[name]?.params?.thinking_budget_tokens, name).toBe(8192);
+  }
+  const sampling = presets["qwen4-arcis:temp06"]?.params;
+  const effort = presets["qwen4-arcis:effort-low"]?.params;
+  expect(sampling?.temperature).toBe(0.6);
+  expect(effort?.reasoning_effort).toBe("low");
+  // Neither is a measurement yet: both have to be run on the card before results.md may quote them.
+  expect(presets["qwen4-arcis:temp06"]?.tested).toBe(false);
+  expect(presets["qwen4-arcis:effort-low"]?.tested).toBe(false);
+});
 
 test("every service the client names exists in the root helper and in the presets", async () => {
   // 2026-12-14: adding xe-serve reached the presets, the menu and the usage text, but not the allow-list that

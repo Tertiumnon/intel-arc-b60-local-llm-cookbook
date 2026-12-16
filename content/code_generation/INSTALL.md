@@ -167,6 +167,34 @@ upstream but no released image carries it — 1.9.1 exits at startup with `unkno
 server-wide `--reasoning-budget N` is deliberately not set because it would silently bound the quality suite's long
 reasoning too. Once upstream ships the flag in an image, a server-side default could cover clients that send nothing.
 
+What `journalctl -u arcis.service` shows about the loops (read 2026-12-17, nothing run): the engine's loop guard fired
+**193 times over December 15–16**, in sessions at `max_len 131072` with `kv cache bf16` and at `max_len 262144` with
+`kv cache int8` alike, so **the loops are not a long-context effect on this engine**. It comes in two forms:
+
+```
+loop guard: request chatcmpl-10 ended its thinking: a 57-id cycle repeated 3 times at 2295 of its output
+loop guard: request chatcmpl-9 stopped a 26-id cycle repeated 3 times at 12362 of its output
+```
+
+The first closes the reasoning and the model answers; the second ends the whole request, which is why the December 16
+`debounce` row reads `finish: length` at 12,362 generated ids although the run asked for 16,384 — **the guard stopped
+it, not the token cap** — and why its `repeatedLines` is `false` (a 26-id cycle is too short for the line detector).
+Those requests had prompts of 77–95 ids and reached 5 % of the allocation, so a `length` row in the quality results is
+a repetition event worth reading in the journal, not a context problem.
+
+The two knobs the journal puts in front of you, neither measured here yet:
+
+- **Sampling.** Every start prints `sampling defaults: temperature 1.00, top-p 0.95, top-k 20 (generation_config.json;
+  a request's own fields win)`. Qwen4's thinking mode is recommended at 0.6, and the withdrawn penalty attempt had
+  bundled 0.6 with the penalties, so temperature 1.0 came back with them. Try `bun run switch --preset=qwen4-arcis:temp06`.
+- **Reasoning effort.** b70-serve runs Qwen4 at `high` unless a request names a level (upstream refuses `medium` for
+  this family, which is why `bun run pi`'s probe lands on `high`). The loops are inside the reasoning, so
+  `bun run switch --preset=qwen4-arcis:effort-low` halves the surface; `reasoning_effort` can also be sent per request.
+
+Both are in `presets.json` as `params`, marked untested. The `qwen4-arcis:ctx256k` rung is a separate question: at
+262,144 the planner prints `free 0.0` GB and drops the prefill chunk from 4,096 rows to 2,048, so that rung runs a
+different memory plan than the measured one even before any sampling change.
+
 Save it as `/models/arcis/run-qwen4-35b-w4a16.sh`, `chmod 755`, then
 `sudo install -o root -g root -m 644 arcis.service /etc/systemd/system/arcis.service && sudo systemctl daemon-reload`
 and `bun run install:server -- --apply` for the helper.

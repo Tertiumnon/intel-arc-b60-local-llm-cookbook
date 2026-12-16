@@ -4,6 +4,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { contextSizes, services } from "./model--switch.constants";
+import { paramsText, validateParams, type RequestParams } from "./model--switch.params";
 
 const root = path.resolve(import.meta.dir, "../..");
 const envFile = path.join(root, ".env");
@@ -73,7 +74,7 @@ function vscodePath(): string {
 type VsModel = Record<string, unknown> & { id?: string; url?: string };
 type VsProvider = Record<string, unknown> & { models: VsModel[] };
 
-async function updateVsCode(modelId: string, context: number, vision: boolean, service: string, url: string) {
+async function updateVsCode(modelId: string, context: number, vision: boolean, service: string, url: string, samplingParams: RequestParams | undefined) {
   const file = vscodePath();
   let providers: VsProvider[];
   let original = "";
@@ -123,11 +124,11 @@ async function updateVsCode(modelId: string, context: number, vision: boolean, s
   await mkdir(path.join(root, "dist"), { recursive: true });
   await writeFile(path.join(root, "dist", "vscode.json"), `${JSON.stringify(current, null, 2)}\n`);
   const baseUrl = url.replace(/\/chat\/completions$/, "");
-  // Loop fix, arcis only, per request: penalties are measured-harmful on this checkpoint (presence/frequency 0.3 broke
-  // the quality suite and did not fix live loops; see CHANGELOG), so the cut is the engine's thinking budget instead -
-  // a field b70-serve honors from 1.5.2 that ends reasoning only when it overflows, forcing the model to answer.
-  // Other engines get no sampling fields; they never showed the loops and have their own model-card settings.
-  const samplingParams = service === "arcis" ? { thinking_budget_tokens: 8192 } : undefined;
+  // The request fields a client puts on every completion. A preset names them (see model--switch.params.ts); without a
+  // preset, arcis keeps the loop cut this engine needs and every other engine sends nothing, because they never showed
+  // the repetition loops and have their own model-card settings. Penalties are measured-harmful on this Qwen4
+  // checkpoint (presence/frequency 0.3 broke the quality suite and did not fix live loops; see CHANGELOG), so the cut
+  // is the engine's thinking budget - a field b70-serve honors from 1.5.2 that ends reasoning only when it overflows.
   const piConfig = {
     $schema: "https://pi.dev/schemas/models.schema.json",
     providers: {
@@ -189,7 +190,7 @@ async function checkModel(url: string, modelId: string, service: string) {
   console.log(`Health and response checks passed: ${modelId}`);
 }
 
-type Preset = { service: string; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; profile?: string; tts?: boolean; note?: string };
+type Preset = { service: string; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; profile?: string; tts?: boolean; note?: string; params?: RequestParams };
 const presetsFile = path.join(import.meta.dir, "presets.json");
 const samplingFile = path.join(import.meta.dir, "sampling.json");
 const samplingKeys = { temperature: [0, 2], top_p: [0, 1], top_k: [1, 1000], min_p: [0, 1], presence_penalty: [-100, 100], repeat_penalty: [0, 100] } as const;
@@ -218,7 +219,7 @@ async function main() {
   if (options.includes("--list-presets")) {
     for (const [name, preset] of Object.entries(await loadPresets())) {
       const measured = preset.tested ? "tested" : "untested";
-      console.log(`${name.padEnd(28)} ${preset.service.padEnd(6)} ctx ${String(preset.context).padStart(6)}  MTP ${preset.mtp ? "on " : "off"}  ${measured.padEnd(7)} ${preset.model.split("/").pop()}${preset.note ? ` - ${preset.note}` : ""}`);
+      console.log(`${name.padEnd(28)} ${preset.service.padEnd(6)} ctx ${String(preset.context).padStart(6)}  MTP ${preset.mtp ? "on " : "off"}  ${measured.padEnd(7)} ${preset.model.split("/").pop()}${preset.params ? `  ${paramsText(preset.params)}` : ""}${preset.note ? ` - ${preset.note}` : ""}`);
     }
     return;
   }
@@ -241,7 +242,7 @@ async function main() {
       Bun.env.HF_MMPROJ_REPO = projector[1];
       Bun.env.HF_MMPROJ_FILE = projector[2];
     }
-    console.log(`Preset ${presetName}: ${preset.service} ${preset.model} ctx=${contextArg ?? preset.context} MTP=${preset.mtp ? 1 : 0} (${preset.tested && (!contextArg || Number(contextArg) === preset.context) ? "tested" : "untested"})${preset.note ? ` - ${preset.note}` : ""}`);
+    console.log(`Preset ${presetName}: ${preset.service} ${preset.model} ctx=${contextArg ?? preset.context} MTP=${preset.mtp ? 1 : 0} params: ${paramsText(preset.params)} (${preset.tested && (!contextArg || Number(contextArg) === preset.context) ? "tested" : "untested"})${preset.note ? ` - ${preset.note}` : ""}`);
   }
   const service = preset?.service ?? options.find((arg) => arg.startsWith("--service="))?.slice(10) ?? "llama";
   const modelArg = preset?.model ?? options.find((arg) => arg.startsWith("--model="))?.slice(8);
@@ -251,6 +252,8 @@ async function main() {
     throw new Error(`Usage: --preset=NAME | --service=${services.join("|")} [--model=MODEL] [--context=${contextSizes.join("|")} (not for openvino)] [--profile=NAME (llama.cpp only)] | --list-presets`);
   }
   if (contextArg && service === "llama") Bun.env.MODEL_CONTEXT_TOKENS = contextArg;
+  // A preset's fields win outright; an arcis switch with no preset still gets the loop cut, and nothing else does.
+  const params = validateParams(presetName ?? `--service=${service}`, preset?.params ?? (service === "arcis" ? { thinking_budget_tokens: 8192 } : undefined));
   const sshHost = required("AI_SSH_HOST");
   if (!/^[A-Za-z0-9._-]+$/.test(sshHost)) throw new Error("AI_SSH_HOST must be an SSH config alias");
   const port = 8080;
@@ -428,9 +431,9 @@ fi
   Bun.env.AI_API_URL = url;
   Bun.env.AI_MODEL_ID = id;
   Bun.env.SPEED_TEST_MODEL = id;
-  await updateVsCode(id, context, vision, service, url);
+  await updateVsCode(id, context, vision, service, url, params);
 
-  console.log(`Selected ${service}: ${description}${details}`);
+  console.log(`Selected ${service}: ${description}${details}; request params: ${paramsText(params)}`);
 }
 
 main().catch((error) => {
