@@ -52,7 +52,10 @@ export const hasForbiddenEvaluation = (text: string): boolean => {
 
 export const checkCommit = (task: Task, text: string): boolean => {
   if (!task.pattern || !task.terms) throw new Error(`Missing commit checks for ${task.id} - update tasks.json`);
-  const subject = text.trim().split("\n")[0];
+  // The prompt asks for the commit message and nothing else, but a model that wraps it in a code fence must not be
+  // failed for the fence: 2026-12-16, `commit-rename` answered with a fenced Conventional Commit and the check read
+  // the opening ``` as the subject. Strip the fence the way the code tasks do before taking the first line.
+  const subject = extractCode(text).trim().split("\n")[0];
   return new RegExp(task.pattern).test(subject) && task.terms.every((alternatives) => alternatives.some((term) => text.toLowerCase().includes(term)));
 };
 

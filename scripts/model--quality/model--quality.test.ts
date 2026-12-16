@@ -179,8 +179,8 @@ test("sampling parameters are sent explicitly to the model", async () => {
   expect(request.temperature).toBe(0.6);
   expect(request.top_p).toBe(0.95);
   expect(request.top_k).toBe(20);
-  expect(request.presence_penalty).toBe(0.3);
-  expect(request.frequency_penalty).toBe(0.3);
+  expect(request.presence_penalty).toBe(0);
+  expect(request.frequency_penalty).toBe(0);
   expect(request.seed).toBe(42);
   expect(request.reasoning_effort).toBe("low");
 });
