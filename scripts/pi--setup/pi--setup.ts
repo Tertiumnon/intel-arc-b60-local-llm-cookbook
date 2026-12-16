@@ -89,6 +89,10 @@ const config = {
           contextWindow,
           maxTokens: Math.min(MAX_OUTPUT_TOKENS, Math.floor(contextWindow / 4)),
           compat: { thinkingTokenBudgetField: "thinking_budget_tokens" },
+          // Breaks the short repetition loops the Qwen4 reasoning stream falls into on this card. The fields are
+          // honored by llama.cpp and by the arcis engine from 1.5.2 (installed: 1.9.1); engines that do not
+          // implement them ignore the fields. Untested on the server until the next quality run.
+          samplingParams: { presence_penalty: 0.3, frequency_penalty: 0.3 },
         },
       ],
     },

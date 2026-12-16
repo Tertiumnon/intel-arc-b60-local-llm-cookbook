@@ -4,6 +4,14 @@
 
 ### Fixed
 
+- **The repetition loops in the Qwen4 reasoning stream get penalties.** The arcis logs show the model stuck in a
+  three-sentence cycle (`Let me do it. / Let me run. / Let me write.`); the engine's loop guard only cuts cycles of
+  16–256 ids repeated three times verbatim, so the short cycle slips through. The quality suite and the Pi setup now
+  send `presence_penalty: 0.3` and `frequency_penalty: 0.3` with every request. The fields are honored by llama.cpp
+  and by the arcis engine from 1.5.2 (installed image: 1.9.1; before that they were silently ignored, upstream issue
+  #11). `min_p` stays 0 — it was never the suspect. Untested on the server until the next quality run; the report
+  records the sampling it used, so the comparison baseline shifts but `suiteVersion` stays 4.
+
 - **The padded-prompt estimate keeps correcting until a candidate fits.** The walk that lands a long prompt on its token
   target gave up after three passes and reported `The <task> fixture exceeds <target> tokens - increase --context`.
   On 2026-12-15 that fired on both long tasks against an engine with no `/tokenize`: the proportional correction had

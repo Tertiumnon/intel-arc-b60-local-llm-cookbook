@@ -123,6 +123,7 @@ async function updateVsCode(modelId: string, context: number, vision: boolean, s
   await mkdir(path.join(root, "dist"), { recursive: true });
   await writeFile(path.join(root, "dist", "vscode.json"), `${JSON.stringify(current, null, 2)}\n`);
   const baseUrl = url.replace(/\/chat\/completions$/, "");
+  // The penalties break the Qwen4 reasoning repetition loops; engines without these fields ignore them.
   const piConfig = {
     $schema: "https://pi.dev/schemas/models.schema.json",
     providers: {
@@ -130,7 +131,7 @@ async function updateVsCode(modelId: string, context: number, vision: boolean, s
         baseUrl,
         api: "openai-completions",
         apiKey: "local",
-        models: [{ id: modelId, reasoning: true, input: vision ? ["text", "image"] : ["text"] }],
+        models: [{ id: modelId, reasoning: true, input: vision ? ["text", "image"] : ["text"], samplingParams: { presence_penalty: 0.3, frequency_penalty: 0.3 } }],
       },
     },
   };
