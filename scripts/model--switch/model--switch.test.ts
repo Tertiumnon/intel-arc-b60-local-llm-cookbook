@@ -168,6 +168,14 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(codingArgs(inkling, 65536)).toEqual(["--service=strata", "--model=inkling-2-mini:SQ-20", "--context=65536"]);
   expect(() => codingArgs(inkling, 32768)).toThrow();
   expect(() => codingArgs(inkling, 131072)).toThrow();
+  // The arcis rung needs ARCIS_MAX_CONTEXT=262144 and --kv-cache int8 in the runner; the helper refuses above it.
+  const arcis = engines[4].models;
+  expect(arcis).toHaveLength(1);
+  expect(arcis[0]?.contexts).toEqual([32768, 65536, 131072, 262144]);
+  expect(arcis[0]?.max).toBe(262144);
+  expect(codingArgs(arcis[0]!, 262144)).toEqual(["--service=arcis", "--model=qwen4-35b-w4a16", "--context=262144"]);
+  expect(codingArgs(arcis[0]!, 131072)).toEqual(["--service=arcis", "--model=qwen4-35b-w4a16", "--context=131072"]);
+  expect(() => codingArgs(arcis[0]!, 49152)).toThrow();
 });
 
 test("hardware description lists every GPU and the system RAM", () => {

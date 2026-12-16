@@ -188,6 +188,20 @@ Nothing about this engine has been measured on this box except the top rung: **1
 all (no `/tokenize` endpoint), and the 32,768 and 65,536 rungs have no number. If a switch fails, `journalctl -u arcis.service` names what did
 not fit.
 
+### 256,144 context on arcis (untested)
+
+Upstream's own recipe serves Qwen4-35B-A3B at **262,144 on one 32 GB card** and at **524,288 with `--kv-cache int8`**.
+This card has 22.71 GiB and the checkpoint loads 19.5 GB of weights, so the 256k rung only has a chance with the KV
+halved; the engine measures what is left at startup and refuses if it does not fit. To enable it, edit
+`/models/arcis/run-qwen4-35b-w4a16.sh` by hand:
+
+1. raise `ARCIS_MAX_CONTEXT` from `131072` to `262144` — the helper reads this value and refuses a switch above it;
+2. add `--kv-cache int8` to the `docker run` line (upstream marks it "still being measured").
+
+Then `bun run switch --preset=qwen4-arcis:ctx256k`; the runner already passes the context through `--max-len`, and if
+the planner refuses, `journalctl -u arcis.service` names what did not fit. Nothing on this rung has been measured on
+this card: no tok/s, no quality pass, and the long tasks still cannot run (no `/tokenize`).
+
 ## Removed: the experimental arc-llm-lab setup (2026-12-14)
 
 The patched Vulkan engine, `arc-llm-lab.service` and both GGUF files (`unsloth/Qwen3.8-27B-GGUF` UD-Q4_K_M and

@@ -224,5 +224,13 @@
     "mtp": false,
     "tested": true,
     "note": "114.1 tok/s and no quality pass at 131,072 with reasoning on; the 32k and 64k rungs are unmeasured"
+  },
+  "qwen4-arcis:ctx256k": {
+    "service": "arcis",
+    "model": "qwen4-35b-w4a16",
+    "context": 262144,
+    "mtp": false,
+    "tested": false,
+    "note": "needs ARCIS_MAX_CONTEXT=262144 and --kv-cache int8 in the runner; the upstream 262k recipe is a 32 GB card figure and this card's planner refuses what does not fit; untested here"
   }
 }

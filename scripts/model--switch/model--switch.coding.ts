@@ -101,13 +101,17 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
   // experimental. Its own figures are 32.5 GB-card figures; this card has 22.71 GiB.
   // Measured 2026-12-15 at 131,072: the top rung loads beside 19.5 GB of weights and decode is 114.06 tok/s on
   // average with reasoning on. The 32,768 and 65,536 rungs have no number, so they stay untested.
+  // The 256,144 rung needs two server-side changes the helper checks before switching: ARCIS_MAX_CONTEXT raised in
+  // the runner, and --kv-cache int8 in its docker line. Upstream serves 262k on one 32 GB card without the int8 KV
+  // and 524k with it; this card has 22.71 GiB, so the planner measures what is left at startup and refuses what does
+  // not fit. Untested here — see content/code_generation/INSTALL.md#256144-context-on-arcis-untested.
   const arcis: CodingModel[] = [
     {
       label: "urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound (19.5 GB)",
       args: ["--service=arcis", "--model=qwen4-35b-w4a16", `--context=${preferredContext}`],
-      contexts: [32768, 65536, 131072],
+      contexts: [32768, 65536, 131072, 262144],
       recommended: preferredContext,
-      max: 131072,
+      max: 262144,
       note: "experimental B60 support; 114.1 tok/s at 131,072 with reasoning on, no quality pass yet, and nothing measured at 32,768 or 65,536",
     },
   ];

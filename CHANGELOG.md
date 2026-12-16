@@ -22,6 +22,14 @@
 
 ### Changed
 
+- **The 256,144 rung is offered on arcis.** Upstream's recipe serves Qwen4-35B-A3B at 262,144 on one 32 GB card and
+  at 524,288 with `--kv-cache int8`; this card has 22.71 GiB beside 19.5 GB of weights, so the rung needs the KV
+  halved and the planner decides at startup. The menu and a `qwen4-arcis:ctx256k` preset now name it; the helper
+  refuses the switch until the runner raises `ARCIS_MAX_CONTEXT` and passes `--kv-cache int8`, and the error says so.
+  Untested on this card — the enablement steps are in `content/code_generation/INSTALL.md#256144-context-on-arcis-untested`.
+  Strata, Xenithium and xe-serve keep their installed rungs: no 256k config variant exists for them, and the menu only
+  offers what the server has.
+
 - **The default prompt target fills the server's allocation.** `--context` used to default to a fixed 30,000, which
   left most of the 131,072 rung untested. It is now derived from the allocation the server reports (131,072 → a
   114,432-token prompt), so a padded run uses the whole rung, and the compare script's ladder is derived from the same
