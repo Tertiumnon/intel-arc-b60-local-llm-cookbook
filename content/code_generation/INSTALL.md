@@ -152,17 +152,19 @@ exec docker run --rm --name "arcis-${ARCIS_SERVED_NAME}" --device /dev/dri \
   --group-add "$(getent group render | cut -d: -f3)" \
   -v /models/.hf-cache:/root/.cache/huggingface -e HF_HUB_OFFLINE=1 -e ALLOW_B60_EXPERIMENT \
   -p 8080:8000 "urakozz/intel-arc-inference-server:1.9.1" \
-  "$ARCIS_REPO" --parallel 1 --spec off --max-len "$ARCIS_CONTEXT" \
-  --override-generation-config '{"presence_penalty": 0.3, "frequency_penalty": 0.3}'
+  "$ARCIS_REPO" --parallel 1 --spec off --max-len "$ARCIS_CONTEXT"
 ```
 
-The penalties are the server-side half of the loop fix: Qwen4's reasoning stream falls into short three-sentence
-cycles the engine's loop guard (verbatim cycles of 16–256 ids repeated three times) does not cut, and clients that send
-no sampling fields get the model's `generation_config.json` defaults, which carry none. This flag makes every request
-sample with them; a request's own fields still win, so the Pi configs and the quality suite (which send 0.3/0.3 per
-request) behave exactly as before. Upstream notes any penalty makes the server read each token's whole vocabulary row
-(a few percent slower decode on one card), and none of this is measured on this box until the next switch and quality
-run.
+The loop fix is **per request** on this image: `b70-serve` 1.9.1 has no server-side sampling defaults —
+`--override-generation-config` exists in upstream's docs but has not shipped in any released image (1.9.1 exits at
+startup with `unknown option`, tested 2026-12-16). The author's loop-fix set for Qwen4 (his
+docs/17-running-models.md) is **temperature 0.6, top_p 0.95, top_k 20, presence_penalty 1.5** over the checkpoint's
+`generation_config.json` defaults (temperature 1.0, no penalties); live testing on this card showed the earlier
+mild 0.3/0.3 did not break the thinking loops. The Pi setup and the switch send that set per request whenever
+arcis is served, so any agent client should send it too; once upstream ships the flag in an image, add
+`--override-generation-config '{"temperature": 0.6, "presence_penalty": 1.5}'` to the runner so clients that send
+nothing get it as well. Note a penalty makes the server read each token's whole vocabulary row (a few percent slower
+decode on one card), untested here.
 
 Save it as `/models/arcis/run-qwen4-35b-w4a16.sh`, `chmod 755`, then
 `sudo install -o root -g root -m 644 arcis.service /etc/systemd/system/arcis.service && sudo systemctl daemon-reload`

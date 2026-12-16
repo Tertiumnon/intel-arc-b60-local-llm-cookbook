@@ -123,7 +123,11 @@ async function updateVsCode(modelId: string, context: number, vision: boolean, s
   await mkdir(path.join(root, "dist"), { recursive: true });
   await writeFile(path.join(root, "dist", "vscode.json"), `${JSON.stringify(current, null, 2)}\n`);
   const baseUrl = url.replace(/\/chat\/completions$/, "");
-  // The penalties break the Qwen4 reasoning repetition loops; engines without these fields ignore them.
+  // Loop fix, arcis only: the engine's per-request penalties are the only server-side mechanism in 1.9.1 (--override-generation-config
+  // exists upstream but no released image carries it). Values are the author's loop-fix set from docs/17-running-models.md
+  // (temperature 0.6, presence_penalty 1.5 over the checkpoint's 1.0/none defaults); live testing on 2026-12-16 showed the
+  // earlier 0.3/0.3 did not break the Qwen4 thinking loops on this engine. Other engines keep the mild penalties.
+  const samplingParams = service === "arcis" ? { temperature: 0.6, presence_penalty: 1.5 } : { presence_penalty: 0.3, frequency_penalty: 0.3 };
   const piConfig = {
     $schema: "https://pi.dev/schemas/models.schema.json",
     providers: {
@@ -131,7 +135,7 @@ async function updateVsCode(modelId: string, context: number, vision: boolean, s
         baseUrl,
         api: "openai-completions",
         apiKey: "local",
-        models: [{ id: modelId, reasoning: true, input: vision ? ["text", "image"] : ["text"], samplingParams: { presence_penalty: 0.3, frequency_penalty: 0.3 } }],
+        models: [{ id: modelId, reasoning: true, input: vision ? ["text", "image"] : ["text"], samplingParams }],
       },
     },
   };

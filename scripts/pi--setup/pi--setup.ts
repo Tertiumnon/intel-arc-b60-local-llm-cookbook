@@ -89,10 +89,14 @@ const config = {
           contextWindow,
           maxTokens: Math.min(MAX_OUTPUT_TOKENS, Math.floor(contextWindow / 4)),
           compat: { thinkingTokenBudgetField: "thinking_budget_tokens" },
-          // Breaks the short repetition loops the Qwen4 reasoning stream falls into on this card. The fields are
-          // honored by llama.cpp and by the arcis engine from 1.5.2 (installed: 1.9.1); engines that do not
-          // implement them ignore the fields. Untested on the server until the next quality run.
-          samplingParams: { presence_penalty: 0.3, frequency_penalty: 0.3 },
+          // Loop fix, arcis only: arcis serves under the repo id (no --served-model-name in the runner), and 1.9.1 has no
+          // server-side sampling defaults (--override-generation-config is upstream but unreleased), so per-request is the
+          // only carrier. Values are the author's loop-fix set from docs/17-running-models.md (temperature 0.6,
+          // presence_penalty 1.5); live testing on 2026-12-16 showed 0.3/0.3 did not break the Qwen4 thinking loops there.
+          // Other engines keep the mild penalties; engines without these fields ignore them. Untested until the next session.
+          samplingParams: model.id.startsWith("urakozz/")
+            ? { temperature: 0.6, presence_penalty: 1.5 }
+            : { presence_penalty: 0.3, frequency_penalty: 0.3 },
         },
       ],
     },

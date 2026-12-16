@@ -10,21 +10,23 @@
   drivers that expose no counter. The label stays a report, not a measurement — the engine's planner is still the
   authority on what fits.
 
-- **The repetition loops in the Qwen4 reasoning stream get penalties.** The arcis logs show the model stuck in a
-  three-sentence cycle (`Let me do it. / Let me run. / Let me write.`); the engine's loop guard only cuts cycles of
-  16–256 ids repeated three times verbatim, so the short cycle slips through. The quality suite and the Pi setup now
-  send `presence_penalty: 0.3` and `frequency_penalty: 0.3` with every request. The fields are honored by llama.cpp
-  and by the arcis engine from 1.5.2 (installed image: 1.9.1; before that they were silently ignored, upstream issue
-  #11). `min_p` stays 0 — it was never the suspect. Untested on the server until the next quality run; the report
-  records the sampling it used, so the comparison baseline shifts but `suiteVersion` stays 4.
+- **The repetition loops in the Qwen4 reasoning stream get the author's loop-fix set on arcis.** The arcis logs show the
+  model stuck in short cycles (`Let me do it. / Let me run. / Let me write.`) that degenerate further; the engine's loop
+  guard only cuts verbatim cycles of 16–256 ids repeated three times, so they slip through. Live testing on this card on
+  2026-12-16 showed the first attempt (`presence_penalty`/`frequency_penalty` 0.3 per request) did **not** break them.
+  The Pi setup and the switch now send the author's set from upstream's docs — `temperature: 0.6` and
+  `presence_penalty: 1.5` — per request whenever arcis is served (arcis identifies itself by serving under its repo id);
+  other engines keep the mild 0.3/0.3, and the quality suite keeps its own recorded sampling. Penalty fields are honored
+  by the arcis engine from 1.5.2 and by llama.cpp; `min_p` stays 0 — it was never the suspect. Untested until the next
+  session on arcis.
 
-- **The arcis runner carries the penalties as server-side defaults.** The per-request fix above only reaches the Pi
-  configs and the quality suite; every other client of port 8080 sampled with the model's `generation_config.json`
-  defaults, which carry no penalties, and the engine's loop guard does not cut short reasoning cycles. The documented
-  runner now passes `--override-generation-config '{"presence_penalty": 0.3, "frequency_penalty": 0.3}'` to
-  `b70-serve`, so every request samples with them; a request's own fields still win. Upstream warns any penalty reads
-  each token's whole vocabulary row (a few percent slower decode), and the flag is untested here: edit
-  `/models/arcis/run-qwen4-35b-w4a16.sh` by hand as described in `content/code_generation/INSTALL.md` to apply it.
+- **The arcis runner cannot carry server-side penalty defaults yet.** Upstream documents
+  `--override-generation-config` (vLLM's flag) for exactly this, but no released image has it: image 1.9.1 — the newest —
+  exits at startup with `unknown option '--override-generation-config'`, and the switch restored xe-serve cleanly after
+  the refusal. The runner is unchanged; per-request fields are the only carrier until upstream ships the flag, and
+  `content/code_generation/INSTALL.md` records what to add once it does. `--reasoning-budget N` does exist in 1.9.1 and is
+  noted there as the other runaway-thinking cut, but no default is set: a server-side cap would silently bound the
+  quality suite's complex-task reasoning.
 
 - **The padded-prompt estimate keeps correcting until a candidate fits.** The walk that lands a long prompt on its token
   target gave up after three passes and reported `The <task> fixture exceeds <target> tokens - increase --context`.
