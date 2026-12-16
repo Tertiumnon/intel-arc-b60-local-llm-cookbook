@@ -10,23 +10,25 @@
   drivers that expose no counter. The label stays a report, not a measurement — the engine's planner is still the
   authority on what fits.
 
-- **The repetition loops in the Qwen4 reasoning stream get the author's loop-fix set on arcis.** The arcis logs show the
-  model stuck in short cycles (`Let me do it. / Let me run. / Let me write.`) that degenerate further; the engine's loop
-  guard only cuts verbatim cycles of 16–256 ids repeated three times, so they slip through. Live testing on this card on
-  2026-12-16 showed the first attempt (`presence_penalty`/`frequency_penalty` 0.3 per request) did **not** break them.
-  The Pi setup and the switch now send the author's set from upstream's docs — `temperature: 0.6` and
-  `presence_penalty: 1.5` — per request whenever arcis is served (arcis identifies itself by serving under its repo id);
-  other engines keep the mild 0.3/0.3, and the quality suite keeps its own recorded sampling. Penalty fields are honored
-  by the arcis engine from 1.5.2 and by llama.cpp; `min_p` stays 0 — it was never the suspect. Untested until the next
-  session on arcis.
+- **The repetition loops in the Qwen4 reasoning stream get a thinking budget on arcis, and penalties are withdrawn.**
+  The arcis logs show the model stuck in short cycles (`Let me do it. / Let me run. / Let me write.`) that degenerate
+  into keyword soup; the engine's loop guard only cuts verbatim cycles of 16–256 ids repeated three times, so they slip
+  through. Penalties were the first attempt and are **measured-harmful on this checkpoint**: live use showed
+  `presence_penalty`/`frequency_penalty` 0.3 did not break the loops, and the 2026-12-16 quality runs showed the same
+  penalties turning green December 15 baseline tasks red — `debounce` ran away to 12,362 reasoning tokens with no answer
+  (`finish: length`, deterministic at seed 42 across two runs) and `parse-query` produced code that did not compile,
+  where both passed at penalties 0 in 832 and 2,621–6,471 tokens. The quality suite is back to penalties 0 (its recorded
+  sampling matches the December 15 baseline; `suiteVersion` stays 4), and the Pi setup and the switch now send
+  `thinking_budget_tokens: 8192` per request whenever arcis is served (detected by the repo-id model name) — the cut
+  that matches the mechanism: reasoning past the cap is closed and the model must answer, so it only binds when thinking
+  runs away. Other engines send no sampling fields; they never showed the loops. Untested until the next session on arcis.
 
-- **The arcis runner cannot carry server-side penalty defaults yet.** Upstream documents
-  `--override-generation-config` (vLLM's flag) for exactly this, but no released image has it: image 1.9.1 — the newest —
-  exits at startup with `unknown option '--override-generation-config'`, and the switch restored xe-serve cleanly after
-  the refusal. The runner is unchanged; per-request fields are the only carrier until upstream ships the flag, and
-  `content/code_generation/INSTALL.md` records what to add once it does. `--reasoning-budget N` does exist in 1.9.1 and is
-  noted there as the other runaway-thinking cut, but no default is set: a server-side cap would silently bound the
-  quality suite's complex-task reasoning.
+- **The arcis runner carries no server-side defaults.** Upstream documents `--override-generation-config` (vLLM's flag)
+  for sampling defaults, but no released image has it: image 1.9.1 — the newest — exits at startup with
+  `unknown option '--override-generation-config'`, and the switch restored xe-serve cleanly after the refusal. A
+  server-wide `--reasoning-budget N` does exist in 1.9.1 but is deliberately not set: it would silently bound the
+  quality suite's long reasoning too. `content/code_generation/INSTALL.md` records both, per-request fields being the
+  only carrier until upstream ships the flag.
 
 - **The padded-prompt estimate keeps correcting until a candidate fits.** The walk that lands a long prompt on its token
   target gave up after three passes and reported `The <task> fixture exceeds <target> tokens - increase --context`.

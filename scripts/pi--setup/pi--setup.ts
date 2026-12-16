@@ -89,14 +89,13 @@ const config = {
           contextWindow,
           maxTokens: Math.min(MAX_OUTPUT_TOKENS, Math.floor(contextWindow / 4)),
           compat: { thinkingTokenBudgetField: "thinking_budget_tokens" },
-          // Loop fix, arcis only: arcis serves under the repo id (no --served-model-name in the runner), and 1.9.1 has no
-          // server-side sampling defaults (--override-generation-config is upstream but unreleased), so per-request is the
-          // only carrier. Values are the author's loop-fix set from docs/17-running-models.md (temperature 0.6,
-          // presence_penalty 1.5); live testing on 2026-12-16 showed 0.3/0.3 did not break the Qwen4 thinking loops there.
-          // Other engines keep the mild penalties; engines without these fields ignore them. Untested until the next session.
-          samplingParams: model.id.startsWith("urakozz/")
-            ? { temperature: 0.6, presence_penalty: 1.5 }
-            : { presence_penalty: 0.3, frequency_penalty: 0.3 },
+          // Loop fix, arcis only, per request: arcis serves under the repo id (no --served-model-name in the runner).
+          // Penalties are measured-harmful on this checkpoint (presence/frequency 0.3 broke the quality suite and did not
+          // fix live loops; see CHANGELOG), so the cut is the engine's thinking budget - a field b70-serve honors from
+          // 1.5.2 - capped at 8,192 tokens per response; it only binds when reasoning overflows and forces the model to
+          // answer. Other engines get no sampling fields; they never showed the loops and keep their model-card settings.
+          // Untested until the next session on arcis.
+          samplingParams: model.id.startsWith("urakozz/") ? { thinking_budget_tokens: 8192 } : undefined,
         },
       ],
     },

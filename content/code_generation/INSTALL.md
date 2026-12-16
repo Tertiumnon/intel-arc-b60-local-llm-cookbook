@@ -155,16 +155,17 @@ exec docker run --rm --name "arcis-${ARCIS_SERVED_NAME}" --device /dev/dri \
   "$ARCIS_REPO" --parallel 1 --spec off --max-len "$ARCIS_CONTEXT"
 ```
 
-The loop fix is **per request** on this image: `b70-serve` 1.9.1 has no server-side sampling defaults —
-`--override-generation-config` exists in upstream's docs but has not shipped in any released image (1.9.1 exits at
-startup with `unknown option`, tested 2026-12-16). The author's loop-fix set for Qwen4 (his
-docs/17-running-models.md) is **temperature 0.6, top_p 0.95, top_k 20, presence_penalty 1.5** over the checkpoint's
-`generation_config.json` defaults (temperature 1.0, no penalties); live testing on this card showed the earlier
-mild 0.3/0.3 did not break the thinking loops. The Pi setup and the switch send that set per request whenever
-arcis is served, so any agent client should send it too; once upstream ships the flag in an image, add
-`--override-generation-config '{"temperature": 0.6, "presence_penalty": 1.5}'` to the runner so clients that send
-nothing get it as well. Note a penalty makes the server read each token's whole vocabulary row (a few percent slower
-decode on one card), untested here.
+The loop fix is **a per-request thinking budget, not penalties — measured**: on 2026-12-16 the quality suite showed
+`presence_penalty`/`frequency_penalty` 0.3 (the previous attempt) made this checkpoint worse, not better — `debounce`
+ran away to 12,362 reasoning tokens with no answer (deterministic at seed 42, twice) and `parse-query` produced code
+that did not compile, where both passed at penalties 0 — and live use showed the penalties did not stop the thinking
+loops either. The cut that matches the mechanism is `thinking_budget_tokens` per request (honored by `b70-serve` from
+1.5.2): reasoning past the cap is closed and the model must answer, so it only binds when thinking runs away.
+The Pi setup and the switch send `thinking_budget_tokens: 8192` whenever arcis is served; any agent client should send
+it too. The runner stays as shipped: 1.9.1 has no server-side sampling defaults (`--override-generation-config` exists
+upstream but no released image carries it — 1.9.1 exits at startup with `unknown option`, tested 2026-12-16), and a
+server-wide `--reasoning-budget N` is deliberately not set because it would silently bound the quality suite's long
+reasoning too. Once upstream ships the flag in an image, a server-side default could cover clients that send nothing.
 
 Save it as `/models/arcis/run-qwen4-35b-w4a16.sh`, `chmod 755`, then
 `sudo install -o root -g root -m 644 arcis.service /etc/systemd/system/arcis.service && sudo systemctl daemon-reload`

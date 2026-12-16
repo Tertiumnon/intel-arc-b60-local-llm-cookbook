@@ -15,8 +15,10 @@ export const defaultContextFor = (serverContext: number, maxTokens: number): num
 // Pinned by digest and pulled on the host: the sandbox runs Bun so the answers and the fixtures stay TypeScript.
 export const sandboxImage = "oven/bun@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b";
 
-// presence_penalty/frequency_penalty break the short repetition loops seen in the arcis reasoning stream
-// ("Let me do it. Let me run. …"). The engine honors these fields from 1.5.2 (before that they were silently
-// ignored, upstream issue #11); the installed image is 1.9.1. min_p stays 0 because it was never the suspect.
-// Untested on the server until the next quality run; the report records the sampling it used.
-export const sampling = { temperature: 0.5, top_p: 0.95, top_k: 20, min_p: 0, repeat_penalty: 1, repetition_penalty: 1, presence_penalty: 0.3, frequency_penalty: 0.3, seed: 42 } as const;
+// Penalties are NOT used, measured: on 2026-12-16, presence/frequency_penalty 0.3 with this exact seed turned the
+// December 15 arcis baseline green runs red - `debounce` ran away to 12,362 reasoning tokens with no answer
+// (finish length, deterministic across two runs) and `parse-query` produced code that did not compile, while both
+// passed at 832 and 2,621-6,471 tokens with penalties 0. Penalties also did not fix the thinking loops in live use.
+// The loop cut for arcis is the per-request thinking budget instead (see scripts/pi--setup); it only binds when
+// reasoning overflows. The report records the sampling each run used; this restores the December 15 baseline.
+export const sampling = { temperature: 0.5, top_p: 0.95, top_k: 20, min_p: 0, repeat_penalty: 1, repetition_penalty: 1, presence_penalty: 0, frequency_penalty: 0, seed: 42 } as const;

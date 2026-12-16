@@ -123,11 +123,11 @@ async function updateVsCode(modelId: string, context: number, vision: boolean, s
   await mkdir(path.join(root, "dist"), { recursive: true });
   await writeFile(path.join(root, "dist", "vscode.json"), `${JSON.stringify(current, null, 2)}\n`);
   const baseUrl = url.replace(/\/chat\/completions$/, "");
-  // Loop fix, arcis only: the engine's per-request penalties are the only server-side mechanism in 1.9.1 (--override-generation-config
-  // exists upstream but no released image carries it). Values are the author's loop-fix set from docs/17-running-models.md
-  // (temperature 0.6, presence_penalty 1.5 over the checkpoint's 1.0/none defaults); live testing on 2026-12-16 showed the
-  // earlier 0.3/0.3 did not break the Qwen4 thinking loops on this engine. Other engines keep the mild penalties.
-  const samplingParams = service === "arcis" ? { temperature: 0.6, presence_penalty: 1.5 } : { presence_penalty: 0.3, frequency_penalty: 0.3 };
+  // Loop fix, arcis only, per request: penalties are measured-harmful on this checkpoint (presence/frequency 0.3 broke
+  // the quality suite and did not fix live loops; see CHANGELOG), so the cut is the engine's thinking budget instead -
+  // a field b70-serve honors from 1.5.2 that ends reasoning only when it overflows, forcing the model to answer.
+  // Other engines get no sampling fields; they never showed the loops and have their own model-card settings.
+  const samplingParams = service === "arcis" ? { thinking_budget_tokens: 8192 } : undefined;
   const piConfig = {
     $schema: "https://pi.dev/schemas/models.schema.json",
     providers: {
