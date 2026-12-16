@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- **Hardware detection reports the card's real VRAM, not the PCI BAR window.** The menu said "max for … 32 GB"
+  on a 22.71 GiB B60: `lspci -v` on Arc exposes the 32G Resizable-BAR aperture, and the detection read that size as
+  VRAM. It now reads the DRM driver's `mem_info_vram_total` from sysfs, keeping the BAR size as the fallback for
+  drivers that expose no counter. The label stays a report, not a measurement — the engine's planner is still the
+  authority on what fits.
+
 - **The repetition loops in the Qwen4 reasoning stream get penalties.** The arcis logs show the model stuck in a
   three-sentence cycle (`Let me do it. / Let me run. / Let me write.`); the engine's loop guard only cuts cycles of
   16–256 ids repeated three times verbatim, so the short cycle slips through. The quality suite and the Pi setup now

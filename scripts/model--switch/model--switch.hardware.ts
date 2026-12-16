@@ -5,8 +5,11 @@ export type Gpu = { name: string; vramGb: number };
 export type Hardware = { gpus: Gpu[]; systemRamGb: number };
 
 // The server is the machine that owns the hardware, so detection runs there.
+// VRAM comes from the DRM driver's own counter, not from the PCI BAR window: on Arc the BAR is the 32G
+// Resizable-BAR aperture, so the BAR size overstates a 24 GB card by 8 GB (the menu said "max for … 32 GB" on a
+// 22.71 GiB B60). The BAR size stays as the fallback for cards whose driver exposes no counter.
 const detectScript = `python3 - <<'PY'
-import json, re, subprocess
+import json, os, re, subprocess
 
 def run(cmd):
     return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
@@ -30,7 +33,25 @@ for line in run(["lspci", "-v"]).splitlines():
     elif current:
         sections[current].append(line)
 
+mem = [line for line in open("/proc/meminfo") if line.startswith("MemTotal")][0]
+
+vram = {}
+for entry in os.listdir("/sys/class/drm"):
+    if not entry.startswith("card"):
+        continue
+    dev = f"/sys/class/drm/{entry}/device"
+    try:
+        slot = os.path.basename(os.path.realpath(dev))
+        with open(f"{dev}/mem_info_vram_total") as fh:
+            vram[slot] = int(fh.read().strip())
+    except OSError:
+        continue
+
 for gpu in gpus:
+    total = vram.get(gpu["slot"])
+    if total is not None:
+        gpu["vramGb"] = round(total / 1024 ** 3, 1)
+        continue
     sizes = []
     for line in sections.get(gpu["slot"], []):
         match = re.search(r"(?:Region 0: |Memory at )\\S.*size=(\\d+)([KMGT]?)", line)
@@ -40,7 +61,6 @@ for gpu in gpus:
     if sizes:
         gpu["vramGb"] = round(max(sizes), 1)
 
-mem = [line for line in open("/proc/meminfo") if line.startswith("MemTotal")][0]
 print(json.dumps({"gpus": [{"name": g["name"], "vramGb": g["vramGb"]} for g in gpus], "systemRamGb": round(int(re.search(r"(\\d+)", mem).group(1)) / 1024 / 1024, 1)}))
 PY
 `;
