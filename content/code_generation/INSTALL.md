@@ -152,8 +152,17 @@ exec docker run --rm --name "arcis-${ARCIS_SERVED_NAME}" --device /dev/dri \
   --group-add "$(getent group render | cut -d: -f3)" \
   -v /models/.hf-cache:/root/.cache/huggingface -e HF_HUB_OFFLINE=1 -e ALLOW_B60_EXPERIMENT \
   -p 8080:8000 "urakozz/intel-arc-inference-server:1.9.1" \
-  "$ARCIS_REPO" --parallel 1 --spec off --max-len "$ARCIS_CONTEXT"
+  "$ARCIS_REPO" --parallel 1 --spec off --max-len "$ARCIS_CONTEXT" \
+  --override-generation-config '{"presence_penalty": 0.3, "frequency_penalty": 0.3}'
 ```
+
+The penalties are the server-side half of the loop fix: Qwen4's reasoning stream falls into short three-sentence
+cycles the engine's loop guard (verbatim cycles of 16–256 ids repeated three times) does not cut, and clients that send
+no sampling fields get the model's `generation_config.json` defaults, which carry none. This flag makes every request
+sample with them; a request's own fields still win, so the Pi configs and the quality suite (which send 0.3/0.3 per
+request) behave exactly as before. Upstream notes any penalty makes the server read each token's whole vocabulary row
+(a few percent slower decode on one card), and none of this is measured on this box until the next switch and quality
+run.
 
 Save it as `/models/arcis/run-qwen4-35b-w4a16.sh`, `chmod 755`, then
 `sudo install -o root -g root -m 644 arcis.service /etc/systemd/system/arcis.service && sudo systemctl daemon-reload`
@@ -179,7 +188,9 @@ engine instead of two), `--kv-cache int8` (halves the KV, so doubles the context
 being measured"), `--prefill-backend l0-int8` (40–47 % faster prompts, and it changes 3 of 585 next tokens in their own
 gate), `--max-num-seqs 4` (up to 4 requests share the card's KV pool), `--n-gram-location ssd|ram` (this box's
 `/models` is a non-rotational SSD, so `ssd` is allowed; `ram` would pin 20.8 GB of the 30 GB of system RAM), and
-`--prefix-split-last`, which upstream says to leave off for benchmarks.
+`--prefix-split-last`, which upstream says to leave off for benchmarks. `--reasoning-budget N` is the other runaway-
+thinking cut: chat requests get at most N reasoning tokens before the server closes the reasoning and makes the model
+answer; a request's own `thinking_budget_tokens` (which Pi sends) still wins over it.
 
 Nothing about this engine has been measured on this box except the top rung: **131,072 loads on 22.71 GiB beside the
 19.5 GB of weights, decode averaged 114.06 tok/s** (three completions after a warm-up, reasoning on, 256-token cap), and

@@ -18,6 +18,14 @@
   #11). `min_p` stays 0 — it was never the suspect. Untested on the server until the next quality run; the report
   records the sampling it used, so the comparison baseline shifts but `suiteVersion` stays 4.
 
+- **The arcis runner carries the penalties as server-side defaults.** The per-request fix above only reaches the Pi
+  configs and the quality suite; every other client of port 8080 sampled with the model's `generation_config.json`
+  defaults, which carry no penalties, and the engine's loop guard does not cut short reasoning cycles. The documented
+  runner now passes `--override-generation-config '{"presence_penalty": 0.3, "frequency_penalty": 0.3}'` to
+  `b70-serve`, so every request samples with them; a request's own fields still win. Upstream warns any penalty reads
+  each token's whole vocabulary row (a few percent slower decode), and the flag is untested here: edit
+  `/models/arcis/run-qwen4-35b-w4a16.sh` by hand as described in `content/code_generation/INSTALL.md` to apply it.
+
 - **The padded-prompt estimate keeps correcting until a candidate fits.** The walk that lands a long prompt on its token
   target gave up after three passes and reported `The <task> fixture exceeds <target> tokens - increase --context`.
   On 2026-12-15 that fired on both long tasks against an engine with no `/tokenize`: the proportional correction had
