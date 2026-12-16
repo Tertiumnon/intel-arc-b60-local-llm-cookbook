@@ -25,7 +25,7 @@ export const parseOptions = (args: string[]): QualityInput => {
   if (contextTokens !== null && (!Number.isInteger(contextTokens) || contextTokens < 1)) throw new Error("Invalid --context - enter a positive token count");
   if (!Number.isFinite(depth) || depth < 0 || depth > 1) throw new Error("Invalid --depth - enter a number from 0 to 1");
   if (!/^[A-Za-z0-9_-]+$/.test(rep)) throw new Error("Invalid --rep - use letters, digits, underscores, or hyphens");
-  if (group !== undefined && group !== "basic" && group !== "complex" && group !== "long") throw new Error("Invalid --group - choose basic, complex, or long");
+  if (group !== undefined && group !== "basic" && group !== "complex" && group !== "long" && group !== "sourced") throw new Error("Invalid --group - choose basic, complex, long, or sourced");
   if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error("Invalid --temperature - choose 0 to 2");
   if (!Number.isSafeInteger(seed) || seed < 1) throw new Error("Invalid --seed - choose a positive integer");
   if (!Number.isInteger(limit) || limit < 1 || limit > 5 || (values.has("limit") && group !== "complex")) throw new Error("Invalid --limit - use 1 to 5 with --group=complex");
@@ -74,7 +74,9 @@ export const looping = (text: string): boolean => {
 };
 
 export const orderTasks = (tasks: Task[]): Task[] => {
-  const order = { basic: 0, complex: 1, long: 2 };
+  // Sourced tasks run last: they come from an external benchmark and must not change the ordering of the hand-written
+  // suite that the December 15 baseline was measured against.
+  const order = { basic: 0, complex: 1, long: 2, sourced: 3 };
   return [...tasks].sort((left, right) => order[left.group ?? "basic"] - order[right.group ?? "basic"]);
 };
 

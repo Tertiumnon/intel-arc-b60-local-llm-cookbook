@@ -167,7 +167,8 @@ export const checkSandbox = async (options: {
   fixtures: Record<string, string>;
 }): Promise<{ pass: boolean; note: string }> => {
   const { host, task, code, fixtures } = options;
-  const symbol = symbols[task.id];
+  // Sourced tasks carry their symbol on the task (derived from the prompt's signature); hand-written tasks use the map.
+  const symbol = task.symbol ?? symbols[task.id];
   if (!symbol || !task.tests) throw new Error(`Missing checker for ${task.id} - update tasks.json and the sandbox`);
   if (!/^[A-Za-z0-9._-]+$/.test(host)) throw new Error("AI_SSH_HOST must be an SSH config alias");
   const token = randomUUID();

@@ -4,6 +4,13 @@
 
 ### Fixed
 
+- **The commit check no longer fails a correct answer for its code fence.** `commit-rename` answered with a fenced
+  Conventional Commit and the check read the opening ``` as the subject. `checkCommit` now strips the fence the way the
+  code tasks do before taking the first line.
+
+- **The sampling test matches the measured penalties.** It asserted `presence_penalty`/`frequency_penalty` 0.3, but the
+  December 16 measurement set both to 0 (see the entry above). The test now expects 0.
+
 - **Hardware detection reports the card's real VRAM, not the PCI BAR window.** The menu said "max for … 32 GB"
   on a 22.71 GiB B60: `lspci -v` on Arc exposes the 32G Resizable-BAR aperture, and the detection read that size as
   VRAM. It now reads the DRM driver's `mem_info_vram_total` from sysfs, keeping the BAR size as the fallback for
@@ -58,6 +65,14 @@
   `long-shipping` at 114,425 prompt tokens — in a run of 16 pass, 1 fail, 0 incomplete, 0 error.
 
 ### Added
+
+- **Sourced coding tasks are imported from nuprl/MultiPL-E and run last.** `bun run tasks:import` (`scripts/tasks--import/tasks--import.ts`)
+  fetches a MultiPL-E config (default `humaneval-ts`: HumanEval translated to TypeScript with a complete test file per
+  task) and appends the rows to `tasks.json` as `group: "sourced"`. The `tests` column is exactly what the sandbox
+  writes to `checks.ts`, so it needs no adaptation; the symbol the tests reference is derived from the prompt's
+  signature and carried on the task, so the sandbox no longer needs a hand-written map entry per sourced task. Sourced
+  tasks sort to index 3 (`orderTasks`), after the hand-written basic/complex/long suite, so they never change the
+  ordering the December 15 baseline measured. 153 sourced tasks were appended on 2026-12-16 (suite now 170).
 
 - **The quality suite asks for TypeScript, and the sandbox runs Bun.** Every code task's prompt now says "Write a
   TypeScript function" and asks for a ` ```typescript ` block; `extractCode` recognises that fence alongside the

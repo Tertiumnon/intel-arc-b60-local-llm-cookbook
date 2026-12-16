@@ -1,12 +1,16 @@
 export type Task = {
   id: string;
   kind: "code" | "commit";
-  group?: "basic" | "complex" | "long";
+  group?: "basic" | "complex" | "long" | "sourced";
   prompt: string;
   tests?: string;
   pattern?: string;
   terms?: string[][];
   planted?: string[];
+  /** Provenance for externally sourced tasks, e.g. "nuprl/MultiPL-E humaneval-ts". Hand-written tasks omit it. */
+  source?: string;
+  /** Symbol the tests reference. Sourced tasks derive it from the prompt's signature; hand-written tasks use the sandbox map. */
+  symbol?: string;
 };
 
 export type QualityResult = {
@@ -45,7 +49,7 @@ export type QualityOptions = {
   limit: number;
   depth: number;
   rep: string;
-  group?: "basic" | "complex" | "long";
+  group?: "basic" | "complex" | "long" | "sourced";
 };
 
 /**

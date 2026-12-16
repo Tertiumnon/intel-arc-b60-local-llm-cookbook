@@ -1,0 +1,72 @@
+#!/usr/bin/env bun
+// Import externally sourced coding tasks into tasks.json. Sourced tasks are appended to the hand-written suite and
+// run last (orderTasks puts them at index 3), so they never change the ordering the December 15 baseline measured.
+//
+// The default source is nuprl/MultiPL-E, config humaneval-ts: HumanEval translated to TypeScript with a test file per
+// task. The `tests` column is a complete TypeScript test file - exactly what the sandbox writes to checks.ts - so it
+// needs no adaptation. Run with --dry-run to preview, or --source=<config> for another MultiPL-E config.
+
+import path from "node:path";
+
+type Row = { name: string; prompt: string; tests: string; language?: string };
+type Task = { id: string; kind: "code" | "commit"; group?: string; prompt: string; tests?: string; symbol?: string; source?: string };
+
+const TASKS = path.join(import.meta.dir, "..", "model--quality", "tasks.json");
+const DATASETS = "https://datasets-server.huggingface.co/rows";
+
+const slugify = (name: string): string => name
+  // HumanEval names are `HumanEval_12_has_close_elements`; keep the readable tail and drop the counter. The prefix is
+  // capitalised, so the strip has to be case-insensitive or the counter survives into the id.
+  .replace(/^humaneval_\d+_/i, "")
+  .replace(/_/g, "-")
+  .toLowerCase();
+
+const symbolFor = (prompt: string): string | undefined =>
+  // HumanEval prompts carry the signature: `function has_close_elements(numbers: number[], threshold: number): boolean {`
+  /function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1];
+
+const fetchRows = async (config: string): Promise<Row[]> => {
+  const rows: Row[] = [];
+  let offset = 0;
+  for (;;) {
+    const url = `${DATASETS}?dataset=nuprl/MultiPL-E&config=${config}&split=test&offset=${offset}&length=100`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`datasets-server returned HTTP ${response.status} for ${config}`);
+    const body = await response.json() as { rows?: Array<{ row: Row }>; }
+    const page = body.rows ?? [];
+    for (const entry of page) rows.push(entry.row);
+    if (page.length < 100) break;
+    offset += 100;
+  }
+  return rows;
+};
+
+const main = async (): Promise<void> => {
+  const args = process.argv.slice(2);
+  const dryRun = args.includes("--dry-run");
+  const config = args.find((arg) => arg.startsWith("--source="))?.slice("--source=".length) ?? "humaneval-ts";
+  const existing = await Bun.file(TASKS).json() as Task[];
+  const taken = new Set(existing.map((task) => task.id));
+  const rows = await fetchRows(config);
+  const added: Task[] = [];
+  for (const row of rows) {
+    const id = slugify(row.name);
+    if (taken.has(id)) continue;
+    taken.add(id);
+    added.push({ id, kind: "code", group: "sourced", prompt: row.prompt, tests: row.tests, symbol: symbolFor(row.prompt), source: `nuprl/MultiPL-E ${config}` });
+  }
+  if (!added.length) {
+    console.log(`No new tasks from ${config} - ${rows.length} rows, all already present.`);
+    return;
+  }
+  if (dryRun) {
+    console.log(`Dry run: ${added.length} new tasks from ${config}.`);
+    for (const task of added.slice(0, 5)) console.log(`  ${task.id}  tests=${task.tests ? task.tests.split("\n").length : 0} lines`);
+    if (added.length > 5) console.log(`  ... and ${added.length - 5} more`);
+    return;
+  }
+  await Bun.write(TASKS, JSON.stringify([...existing, ...added], null, 2) + "\n");
+  console.log(`Appended ${added.length} sourced tasks from ${config} to tasks.json (now ${existing.length + added.length}).`);
+};
+
+await main();
