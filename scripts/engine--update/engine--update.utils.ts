@@ -89,12 +89,13 @@ export const checkoutBranch = async (host: string, dir: string, branch: string):
     `git rev-parse -q --verify "refs/heads/${branch}" > /dev/null || { echo "No local branch ${branch} in ${dir}; list them with: git -C ${dir} branch -a" >&2; exit 3; }`,
     `git checkout "${branch}"`,
     `git merge --ff-only "origin/${branch}"`,
-    "git describe --tags",
   ].join("\n");
-  const out = requireSuccess(host, await runOnServer(host, script)).trim();
-  const last = out.split("\n").pop() ?? "";
-  if (!/^v?\d/.test(last)) throw new Error(`Could not read a tag for ${dir} after moving to ${branch}; check it by hand: ssh <host> git -C ${dir} describe --tags`);
-  return last;
+  requireSuccess(host, await runOnServer(host, script));
+  // The tag gets its own call: runOnServer appends stderr after stdout, and git writes its
+  // fetch/checkout messages to stderr, so the last line of a combined script would be one of those.
+  const tag = requireSuccess(host, await runOnServer(host, `git -C ${dir} describe --tags`)).trim();
+  if (!/^v?\d/.test(tag)) throw new Error(`Could not read a tag for ${dir} after moving to ${branch}; check it by hand: ssh <host> git -C ${dir} describe --tags`);
+  return tag;
 };
 
 // A component whose installed version the feed cannot tell us about is left alone: printing
