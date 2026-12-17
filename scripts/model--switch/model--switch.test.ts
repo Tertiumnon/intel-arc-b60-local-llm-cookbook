@@ -4,7 +4,7 @@ import { loadYaml } from "../yaml/yaml";
 import { codingArgs, codingEngines } from "./model--switch.coding";
 import { services } from "./model--switch.constants";
 import { describeHardware } from "./model--switch.hardware";
-import { paramsText, validateParams } from "./model--switch.params";
+import { paramRanges, paramsText, validateParams } from "./model--switch.params";
 
 test("preset params are request fields the engines accept, and nothing else", () => {
   // 2026-12-16: the loop knobs had to travel with the model, and a field an engine ignores is worse than no field -
@@ -13,10 +13,12 @@ test("preset params are request fields the engines accept, and nothing else", ()
   expect(validateParams("terse", undefined)).toBeUndefined();
   expect(validateParams("qwen4-arcis", { thinking_budget_tokens: 8192 })).toEqual({ thinking_budget_tokens: 8192 });
   expect(validateParams("qwen4-arcis:temp06", { temperature: 0.6, top_p: 0.95, top_k: 20 })).toEqual({ temperature: 0.6, top_p: 0.95, top_k: 20 });
-  expect(() => validateParams("p", { repetition_penalty: 1.1 } as unknown as Parameters<typeof validateParams>[1])).toThrow("a preset may carry temperature, top_p, top_k, min_p, presence_penalty, frequency_penalty, repeat_penalty, thinking_budget_tokens, reasoning_effort only");
+  // llama.cpp's name is not b70-serve's. `repeat_penalty` is the field a preset used to carry and the engine drops, so
+  // it has to be refused with the list of names it may carry instead - a no-op that reads like a measurement.
+  expect(() => validateParams("p", { repeat_penalty: 1.1 } as unknown as Parameters<typeof validateParams>[1])).toThrow("a preset may carry temperature, top_p, top_k, min_p, presence_penalty, frequency_penalty, repetition_penalty, thinking_budget_tokens, reasoning_effort only");
   expect(() => validateParams("p", { temperature: 3 } as unknown as Parameters<typeof validateParams>[1])).toThrow("params.temperature must be a number in 0..2");
   expect(() => validateParams("p", { temperature: "0.6" } as unknown as Parameters<typeof validateParams>[1])).toThrow("params.temperature must be a number");
-  expect(() => validateParams("p", { reasoning_effort: "max" } as unknown as Parameters<typeof validateParams>[1])).toThrow("params.reasoning_effort must be one of none, low, medium, high, xhigh");
+  expect(() => validateParams("p", { reasoning_effort: "max" } as unknown as Parameters<typeof validateParams>[1])).toThrow("params.reasoning_effort must be one of none, low, high, xhigh, got max");
   expect(paramsText({ temperature: 0.6, reasoning_effort: "low" })).toBe("temperature=0.6 reasoning_effort=low");
   expect(paramsText(undefined)).toBe("-");
 });
@@ -237,6 +239,42 @@ test("the strata switch enforces the registry's engine floor before it touches a
     expect(gate).toBeGreaterThan(0);
     expect(gate).toBeLessThan(setup);
   });
+});
+
+test("every sampling field the helper names is a field the client carries, in a range no wider than the helper's", async () => {
+  // The root helper is the authority on which sampling fields a switch may send, so its table is read from the mirror in
+  // `server/` rather than restated here: a preset field crosses SSH once, and a name the helper does not know is dropped
+  // after the connection is up. A field the client refuses is a failure before SSH; a field the client cannot carry at
+  // all is a request that falls back to the checkpoint's own generation_config - a measurement that looks like a control.
+  const helper = await Bun.file("server/usr/local/sbin/llama-model-switch").text();
+  const table = /SAMPLING\s*=\s*\{([\s\S]*?)\n\}/.exec(helper)?.[1];
+  if (!table) throw new Error("llama-model-switch has no SAMPLING table; the client's paramRanges cannot be checked against it");
+  const rows: Record<string, { min: number; max: number }> = {};
+  for (const line of table.split("\n")) {
+    const row = /"([a-z_]+)":\s*\("[^"]+",\s*(-?[0-9.]+),\s*(-?[0-9.]+)\)/.exec(line);
+    if (row) rows[row[1]!] = { min: Number(row[2]), max: Number(row[3]) };
+  }
+  // Chat-request fields ride in a body to b70-serve, not as a llama-model-switch flag, so the helper has no row for them.
+  // Same knob, two names: llama-model-switch's flag is `--repeat-penalty` (llama.cpp's `repeat_penalty`), while the chat
+  // request field b70-serve reads is `repetition_penalty`. The helper is the authority on the flag name, so the alias is
+  // the mapping the client owes it - and a preset carrying the chat name for the flag is a field dropped after SSH.
+  const HELPER_TO_CLIENT: Record<string, string> = { repeat_penalty: "repetition_penalty" };
+  // Fields that ride in a chat-request body rather than as a llama-model-switch flag, so the helper has no row for them.
+  const CLIENT_ONLY = ["frequency_penalty", "repetition_penalty", "thinking_budget_tokens"] as const;
+  const shared = Object.keys(paramRanges).filter((key) => key in rows);
+  expect(shared.length, "the client carries fewer sampling fields than the helper names").toBeGreaterThanOrEqual(5);
+  for (const key of shared) {
+    const bounds = rows[key]!;
+    const [low, high] = paramRanges[key as keyof typeof paramRanges]!;
+    // Narrower is the client failing early, which the helper allows. Wider is a value refused here but accepted after
+    // SSH - the drift these tests exist for.
+    expect(low, `${key} is wider than llama-model-switch accepts (${bounds.min}..${bounds.max})`).toBeGreaterThanOrEqual(bounds.min);
+    expect(high, `${key} is wider than llama-model-switch accepts (${bounds.min}..${bounds.max})`).toBeLessThanOrEqual(bounds.max);
+  }
+  const dropped = Object.keys(rows).filter(
+    (key) => !(key in paramRanges) && !(CLIENT_ONLY as readonly string[]).includes(key) && !(HELPER_TO_CLIENT[key]! in paramRanges),
+  );
+  expect(dropped, `llama-model-switch names sampling fields the client silently drops: ${dropped.join(", ")}`).toEqual([]);
 });
 
 test("hardware description lists every GPU and the system RAM", () => {

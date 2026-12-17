@@ -9,8 +9,9 @@
 // those fields and nothing else.
 //
 // Everything here is validated before SSH: a name the engines do not know is refused with the list of allowed names,
-// because a field a server silently ignores (b70-serve ignores `logit_bias`, `presence_penalty`, `frequency_penalty`
-// and `min_p` in chat requests) would look like a measurement.
+// because a field a server silently ignores would look like a measurement. b70-serve drops `logit_bias` in chat
+// requests; `presence_penalty`, `frequency_penalty` and `min_p` are honoured (release 1.4.2: "now work. They were
+// ignored before"), so only `logit_bias` is a field a preset may not send.
 
 /** Accepted numeric request fields and the range each engine set accepts. */
 export const paramRanges = {
@@ -20,12 +21,12 @@ export const paramRanges = {
   min_p: [0, 1],
   presence_penalty: [-2, 2],
   frequency_penalty: [-2, 2],
-  repeat_penalty: [0, 2],
+  repetition_penalty: [0, 2],
   thinking_budget_tokens: [0, 262144],
 } as const;
 
-/** `reasoning_effort` levels. b70-serve refuses `medium` for Qwen4 and maps `none` to no reasoning. */
-export const reasoningEfforts = ["none", "low", "medium", "high", "xhigh"] as const;
+/** `reasoning_effort` levels. b70-serve refuses `medium` and maps `none` to no reasoning; `xhigh` is its ceiling. */
+export const reasoningEfforts = ["none", "low", "high", "xhigh"] as const;
 
 export type RequestParams = Partial<Record<keyof typeof paramRanges | "reasoning_effort", number | string>>;
 

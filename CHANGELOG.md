@@ -4,6 +4,21 @@
 
 ### Fixed
 
+- **Sampling presets now carry the field b70-serve actually reads.** `scripts/model--switch/model--switch.params.ts`
+  named the knobs after llama.cpp (`repeat_penalty`, `repeat_penalty: [0, 2]`) and the preset text echoed that name.
+  b70-serve reads `repetition_penalty` in a chat request and has no field named `repeat_penalty` - `logit_bias` is the
+  field it drops (release 1.4.2: `presence_penalty`, `frequency_penalty` and `min_p` "now work. They were ignored
+  before"). A preset naming the old key is refused with the list of names it may carry, so a field no engine reads can
+  no longer look like a measurement. `reasoning_effort` refuses `medium` on this server and maps `none` to no reasoning;
+  `xhigh` is the ceiling.
+
+- **The loop-guard test that refused the wrong name no longer passes by doing nothing.** `model--switch.test.ts`
+  asserted `{ repeat_penalty: 1.1 }` is refused with the list of fields a preset may carry, and listed `repeat_penalty`
+  among them - the name b70-serve drops. The rename made `repetition_penalty` a field a preset may carry, which turned
+  the assertion into a no-op: it passed while the field it was written to refuse sailed through. A guard that stops
+  refusing the name it was written to refuse is worse than no guard, so the test now names both sides - the refused
+  field and the list of names it may carry instead - and fails when either side drifts.
+
 - **`update:engine:strata` no longer says "already at <app version>" while an engine component is stale.** The
   checkout/app and the installed engine components update on their own schedules: the feed offered `q4_lite 0.1.83`
   while the checkout sat at `0.2.33`, and the command compared only the app version, exited before the engine swap,
