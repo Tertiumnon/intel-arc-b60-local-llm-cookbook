@@ -1,0 +1,6 @@
+[test]
+# `bun test` scans the repo recursively and ignores .gitignore (only node_modules
+# is excluded), so the model-comparison fixtures generated under test-results/ -
+# each a sandbox repo carrying its own *.test.ts - would be collected and run as
+# if they were this repo's tests. Prune that directory from discovery.
+pathIgnorePatterns = ["test-results/**"]
