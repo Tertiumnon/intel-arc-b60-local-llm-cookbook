@@ -5,7 +5,7 @@
 // family:quant regex and three ad-hoc cross-checks in model--switch.ts, the `strataMaxContext` table, the
 // `installedTag` special-case, the hand-written Strata menu entries in model--switch.coding.ts, and the helper's
 // `TAG` regex on the server. A quant wired in one place but not another failed only at switch time - or worse,
-// loaded a pack the engine could not run (the 2026-12-17 GSQ-RCO incident; see ADDING_NEW_ENGINES_OR_MODELS.md).
+// loaded a pack the engine could not run (the 2026-12-17 GSQ-RCO incident; see the adding-new-engines-or-models skill).
 // Now the switch and the menu both derive from this table, and model--switch.registry.test.ts asserts every tag
 // here still fullmatches the helper's `TAG` and that the menu mirrors the table.
 //
@@ -80,7 +80,7 @@ export const strataModels: readonly StrataModel[] = [
     // Installed 2026-12-17 from the alesha-pro/Strata fork's HF pack; the engine is the installed upstream SYCL build
     // (the fork changes only its CUDA path). Uncensored by default through the pack's control vector. Nothing has been
     // measured on this card yet, so every rung stays untested. The pack's GSQ-RCO experts need engine 0.1.83+, so the
-    // floor below is the load-bearing fact: see ADDING_NEW_ENGINES_OR_MODELS.md#the-engine-capability-gate.
+    // floor below is the load-bearing fact: see .agents/skills/adding-new-engines-or-models/SKILL.md#the-engine-capability-gate.
     spec: "qwen4-gsq:IQ3_XXS",
     tag: "qwen4-gsq-iq3_xxs",
     label: "alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF (IQ3_XXS)",
@@ -106,7 +106,7 @@ export const strataModelFor = (spec: string): StrataModel => {
     throw new Error(
       `unknown Strata model "${spec}"; the registry knows ${strataModels.map((model) => model.spec).join(", ")}. ` +
         `To add one, add an entry to scripts/model--switch/model--switch.registry.ts and install the matching ` +
-        `run-<tag>.sh and strata-<tag>.json on the server; see ADDING_NEW_ENGINES_OR_MODELS.md.`,
+        `run-<tag>.sh and strata-<tag>.json on the server; see the adding-new-engines-or-models skill.`,
     );
   }
   return found;

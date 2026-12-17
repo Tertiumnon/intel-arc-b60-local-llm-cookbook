@@ -33,7 +33,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
   // Strata models come from the registry: one entry per model, offering only the contexts that have an installed
   // config and runner on the B60 (a ladder size without both files makes the helper fail). The registry is the single
   // source of truth the switch reads too; its comments carry the fit/measured history, and
-  // ADDING_NEW_ENGINES_OR_MODELS.md walks through adding an entry.
+  // The adding-new-engines-or-models skill walks through adding an entry.
   const strata: CodingModel[] = strataModels.map((model) => ({
     label: model.label,
     args: ["--service=strata", `--model=${model.spec}`],

@@ -83,6 +83,17 @@
 
 ### Added
 
+- **The model switcher has a typed Strata registry and an `adding-new-engines-or-models` skill runbook.** The Strata model
+  set (spec → server tag, context rungs, hardware ceiling, engine floor) was scattered across a regex, three ad-hoc
+  cross-checks, a `strataMaxContext` table, an `installedTag` special-case and the hand-written menu, so every addition
+  touched four places and a mismatch surfaced only at switch time — or as a pack the engine could not load. Now
+  `scripts/model--switch/model--switch.registry.ts` is the single source of truth, the switch and `switch:coding` derive
+  from it, and `Preset.service` is typed as the `Service` union. New registry tests pin internal consistency, the
+  lookup refusing unknown specs, the GSQ pack's `0.1.83` engine floor, the menu mirroring the registry, and every tag
+  still fullmatching the helper's `TAG`. The runbook documents the three layers that must agree (client / helper /
+  server files), the engine capability gate, the wiring checklist and a failure-mode catalogue.
+  `bun test scripts/model--switch/` (47 tests) and `bun run typecheck` are green.
+
 - **The alesha-pro GSQ-RCO IQ3_XXS pack is installed for Strata, ready to switch to but not measured.**
   The [alesha-pro/Strata](https://github.com/alesha-pro/Strata) fork targets NVIDIA RTX 3090 cards (its own kernels
   and configs are CUDA-only); on the B60 the install runs on the **installed upstream Strata's SYCL engine**, which

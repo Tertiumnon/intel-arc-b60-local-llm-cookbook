@@ -324,7 +324,7 @@ async function main() {
   } else if (service === "strata") {
     // The registry is the single source of truth for the family:quant set, the server tag and each model's hardware
     // ceiling. An unknown spec - or a family paired with the wrong quant - is refused here instead of reaching the
-    // helper as a confusing FileNotFoundError; ADDING_NEW_ENGINES_OR_MODELS.md walks through adding one.
+    // helper as a confusing FileNotFoundError; the adding-new-engines-or-models skill walks through adding one.
     const selected = modelArg ?? defaultStrataSpec;
     const strataModel = strataModelFor(selected);
     const colon = strataModel.spec.indexOf(":");

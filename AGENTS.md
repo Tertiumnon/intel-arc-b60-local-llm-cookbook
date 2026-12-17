@@ -11,6 +11,10 @@ drive the server over SSH and call its API on port `8080`.
   `3d_generation/`, `text_to_speech/`, each with `INSTALL.md`, `TEST.md`, `USAGE.md`. Change docs together with the code they describe.
 - `scripts/` — Bun + TypeScript commands, one directory each, named `area--action/area--action.ts`
   (`model--switch`, `model--test`, `image--start`, ...). Run them through `package.json` scripts.
+- `.agents/skills/adding-new-engines-or-models/SKILL.md` — the project skill (runbook) for adding a model or an
+  engine: the three layers that must agree
+  (client, helper, server files), the engine capability gate, a wiring checklist and a failure-mode catalogue. Read it
+  before touching `scripts/model--switch/` or the root helper.
 - `server/` — server-side files mirrored at their real absolute paths: `server/usr/local/sbin/llama-model-switch`
   installs to `/usr/local/sbin/llama-model-switch`, and so on. It holds the only root helper (allowed
   through sudoers), the hand-installed systemd units under `etc/systemd/system/` (`strata`, `xenithium`,
@@ -68,6 +72,10 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 - Prefer the newest projects built for Intel Arc (Strata, Intel `llm-scaler`, current models) over
   older generic stacks. Check a model's Hugging Face repo and license before adding it; do not
   invent file names — list the repo tree first.
+- Adding a model or engine follows the `adding-new-engines-or-models` skill: a Strata model is one entry in
+  `scripts/model--switch/model--switch.registry.ts` (the single source of truth the switch and the menu derive from),
+  the helper's `SERVICES`/`TAG` are the authority, and a Strata pack needs an engine new enough for its expert codecs —
+  check `strata.py update --check` before switching, and never update an engine while a model may be loaded.
 - Servers are reached only through the SSH alias in `AI_SSH_HOST`. Do not hardcode hosts, keys or
   tokens; the API key in `dist/*.json` is a placeholder.
 - Mark anything not run on the real server as untested in the docs.
