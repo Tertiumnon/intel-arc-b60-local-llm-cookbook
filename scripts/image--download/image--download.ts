@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { $ } from "bun";
-import models from "./models.json";
+import rawModelCatalog from "./image--download.model.yml";
 
 /**
  * image--download.ts
@@ -8,8 +8,11 @@ import models from "./models.json";
  * Files already there are reused.
  *
  * Usage: bun run update:model:qwen-image | update:model:z-image | update:model:hunyuan3d | update:model:trellis2
- *        bun scripts/image--download/image--download.ts NAME   (names in models.json)
+ *        bun scripts/image--download/image--download.ts NAME   (names in image--download.model.yml)
  */
+
+type ModelFile = { repo: string; file: string; dir?: string };
+const models = rawModelCatalog as Record<string, { note: string; files: ModelFile[] }>;
 
 const remoteScript = `set -euo pipefail
 repo="$1"; file="$2"; dir="$3"
@@ -33,6 +36,6 @@ const sshHost = required("AI_SSH_HOST");
 if (!/^[A-Za-z0-9._-]+$/.test(sshHost)) throw new Error("AI_SSH_HOST must be an SSH config alias");
 
 console.log(models[name].note);
-for (const { repo, file, dir } of models[name].files as Array<{ repo: string; file: string; dir?: string }>) {
+for (const { repo, file, dir } of models[name].files) {
   await $`ssh -o BatchMode=yes ${sshHost} bash -s -- ${repo} ${file} ${dir ?? ""} < ${new Response(remoteScript)}`;
 }

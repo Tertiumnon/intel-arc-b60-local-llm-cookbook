@@ -89,7 +89,7 @@ The runner deliberately carries one engine, one quant, int8 KV, one slot and no 
 comparable with the llama.cpp Qwen4 rows. Upstream's own B60 recipe adds `--mtp-weights`, `--mtp-k 3` and
 `--prefill-layer-slice 2`; add those one at a time afterwards. Measuring it takes the GPU away from llama.cpp, so it is
 a manual switch. `xeserve-qwen4-exl3` in
-[matrix.json](../../scripts/benchmark--suite/matrix.json) measures it the way `qwen4-baseline` was measured — 131,072,
+[benchmark--suite.matrix.yml](../../scripts/benchmark--suite/benchmark--suite.matrix.yml) measures it the way `qwen4-baseline` was measured — 131,072,
 reasoning off, version 3 basic pass — so the re-measurement is one command instead of a hand-typed sequence:
 
 ```bash
@@ -191,7 +191,7 @@ The two knobs the journal puts in front of you, neither measured here yet:
   this family, which is why `bun run pi`'s probe lands on `high`). The loops are inside the reasoning, so
   `bun run switch --preset=qwen4-arcis:effort-low` halves the surface; `reasoning_effort` can also be sent per request.
 
-Both are in `presets.json` as `params`, marked untested. The `qwen4-arcis:ctx256k` rung is a separate question: at
+Both are in `model--switch.preset.yml` as `params`, marked untested. The `qwen4-arcis:ctx256k` rung is a separate question: at
 262,144 the planner prints `free 0.0` GB and drops the prefill chunk from 4,096 rows to 2,048, so that rung runs a
 different memory plan than the measured one even before any sampling change.
 

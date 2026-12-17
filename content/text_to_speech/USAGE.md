@@ -27,7 +27,7 @@ Output is `audio/*.wav` (git-ignored). The API is OpenAI-compatible, so other cl
 
 1. Find the GGUF and its `mmproj` in the model's Hugging Face repo and confirm llama.cpp lists it in
    `docs/multimodal/tts.md`.
-2. Add a preset to [presets.json](../../scripts/model--switch/presets.json) like `tts-qwen3`:
+2. Add a preset to [model--switch.preset.yml](../../scripts/model--switch/model--switch.preset.yml) like `tts-qwen3`:
    `"model"` and `"mmproj"` as `owner/repo/file.gguf`, `"tts": true`, a small `"context"`, and `"tested": false`.
 3. Add a `switch:<name>` script to `package.json`, then run it and the checks in [TEST.md](./TEST.md).
 

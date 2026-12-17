@@ -25,7 +25,7 @@ bun run image:test --only=harry-potter # book-style wizard comparison prompt
 bun run image:test                     # all prompts
 ```
 
-Prompts are in [scripts/image--test/prompts.json](../../scripts/image--test/prompts.json): goblin, elf, dwarf, orc,
+Prompts are in [scripts/image--test/image--test.prompt.yml](../../scripts/image--test/image--test.prompt.yml): goblin, elf, dwarf, orc,
 dragon, wizard, Harry Potter, a hands check (five fingers) and a signboard text check ("THE GRINNING GOBLIN").
 Images land in `test-results/images/<run>/`; each run adds a line to `test-results/image-runs.jsonl`
 (name, selected style, size, seconds, file).
@@ -88,7 +88,7 @@ and attachment flow was not tested for these styles.
 ## Harry Potter book/cartoon comparison: November 28, 2026
 
 All 15 configurations generated a 1024×1024 image on the B60 with seed 42 and
-the `harry-potter` prompt in `prompts.json`. LoRA workflows add their own
+the `harry-potter` prompt in `image--test.prompt.yml`. LoRA workflows add their own
 trigger. FLUX and SDXL used 20 Euler/simple steps; Qwen used its eight-step
 workflow. Each model family uses different sampling, so equal seeds do not
 produce identical compositions. Times include loading and polling; Qwen and

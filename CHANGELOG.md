@@ -47,6 +47,16 @@
 
 ### Changed
 
+- **The `scripts/` configs are YAML now, each named for the directory that owns it.** All nine JSON configs became
+  `.yml` under a `{dirname}.{config}.yml` scheme - `model--switch.preset.yml` and `model--switch.sampling.yml`,
+  `benchmark--suite.matrix.yml`, `image--download.model.yml`, `image--generate.style.yml` and
+  `image--generate.workflow.yml`, `image--test.prompt.yml`, `model--quality.task.yml` and `model--quality.agent.yml` -
+  so a config's name says where it lives and its prose comments survive the move. One `loadYaml`/`dumpYaml` pair in
+  `scripts/yaml/` is the only code that reads or writes them: the four configs a module imports at its top level stay
+  synchronous Bun `.yml` imports, the rest load through `loadYaml`. Every file was converted by a parse-round-trip
+  assert, so the data is identical and nothing behaves differently. `tasks:import` is still the one config the tools
+  write back, now as YAML.
+
 - **A preset can now carry the request fields a model needs.** `presets.json` grew an optional `params` object -
   `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty`, `repeat_penalty`,
   `thinking_budget_tokens`, `reasoning_effort` - which the switch validates against one table and writes into

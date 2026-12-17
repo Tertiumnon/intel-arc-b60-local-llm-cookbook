@@ -145,7 +145,7 @@ The switch stops the other services, starts the chosen one, waits for the model,
 checks health and one reply, and updates `.env` and the VS Code provider.
 If the new model fails to load, the previous unit is restored.
 
-Presets are in [scripts/model--switch/presets.json](../scripts/model--switch/presets.json). `bun run switch:coding`
+Presets are in [scripts/model--switch/model--switch.preset.yml](../scripts/model--switch/model--switch.preset.yml). `bun run switch:coding`
 offers the same choices as an interactive menu: engine, then model, then context. The Strata list only offers a
 context that has both a config and a runner installed on the host (`/models/Strata/strata-*.json` and `run-*.sh`).
 

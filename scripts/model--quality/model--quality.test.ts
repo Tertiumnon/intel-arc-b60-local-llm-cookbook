@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 
+import { loadYaml } from "../yaml/yaml";
 import { ask, countTokens, hasTokenEndpoint, measurePrompt } from "./model--quality.api";
 import { sampling, defaultMaxTokens, defaultContextFor, contextHeadroom, sandboxImage } from "./model--quality.constants";
 import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
@@ -80,7 +81,7 @@ test("the default output cap clears the largest recorded answer and the default 
 });
 
 test("commit check requires both changes and allows conventional custom types", async () => {
-  const tasks = await Bun.file("scripts/model--quality/tasks.json").json() as Task[];
+  const tasks = await loadYaml<Task[]>("scripts/model--quality/model--quality.task.yml");
   const task = tasks.find((entry) => entry.id === "commit-login");
   if (!task) throw new Error("Missing commit-login task");
   expect(checkCommit(task, "feat: x")).toBe(false);

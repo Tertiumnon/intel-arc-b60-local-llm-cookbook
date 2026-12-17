@@ -1,7 +1,7 @@
 // Per-preset request parameters: the sampling and reasoning knobs a client puts on every completion, written into the
 // Pi config (`samplingParams`) by the switch.
 //
-// Why these live in presets.json and not in sampling.json: sampling.json holds llama.cpp *server flags* keyed by GGUF
+// Why these live in model--switch.preset.yml and not in model--switch.sampling.yml: model--switch.sampling.yml holds llama.cpp *server flags* keyed by GGUF
 // basename, and only llama.cpp has them. The engines that need per-request knobs are the ones whose defaults come from
 // the checkpoint's own `generation_config.json` - arcis (b70-serve) prints `temperature 1.00, top-p 0.95, top-k 20` at
 // startup and takes whatever the request does not name - so the setting has to travel with the model, not with the

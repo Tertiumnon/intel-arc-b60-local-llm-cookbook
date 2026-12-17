@@ -2,13 +2,14 @@
 import { spawn } from "node:child_process";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import YAML from "yaml";
 
 // Usage (from the repository root):
 //   bun run suite -- --dry-run                        show the plan and touch nothing
 //   bun run suite                                     update the engines, then switch, tune and measure every entry
 //   bun run suite -- --only=qwen4-baseline,sparsefa    a subset of the matrix
 //   bun run suite -- --no-updates                     skip the engine update phase
-//   bun run suite -- --matrix=plans/my-matrix.json    your own plan file
+//   bun run suite -- --matrix=plans/my-matrix.yml    your own plan file
 //   bun run suite -- --keep-going                     carry on after a failing step instead of stopping
 //   bun run suite -- --resume                         continue the newest run: finished rows are copied, not re-measured
 //   bun run suite -- --resume=test-results/suite/<timestamp>   continue a specific run
@@ -28,7 +29,7 @@ import type { Entry, StepResult, SuiteRun, UpdatePhase } from "./benchmark--suit
 
 const root = path.resolve(import.meta.dir, "../..");
 const runsLog = path.join(root, "test-results", "runs.jsonl");
-const presetsFile = path.join(root, "scripts", "model--switch", "presets.json");
+const presetsFile = path.join(root, "scripts", "model--switch", "model--switch.preset.yml");
 
 const required = (name: string): string => {
   const value = Bun.env[name]?.trim();
@@ -39,7 +40,7 @@ const required = (name: string): string => {
 type Options = { matrix: string; only: readonly string[]; updates: boolean; keepGoing: boolean; dryRun: boolean; yes: boolean; resume?: string | true };
 
 const parseOptions = (argv: readonly string[]): Options => {
-  const options: Options = { matrix: "scripts/benchmark--suite/matrix.json", only: [], updates: true, keepGoing: false, dryRun: false, yes: false };
+  const options: Options = { matrix: "scripts/benchmark--suite/benchmark--suite.matrix.yml", only: [], updates: true, keepGoing: false, dryRun: false, yes: false };
   for (const arg of argv) {
     if (arg === "--dry-run") options.dryRun = true;
     else if (arg === "--no-updates" || arg === "--skip-updates") options.updates = false;
@@ -194,9 +195,9 @@ const main = async (): Promise<void> => {
   try {
     raw = await readFile(matrixFile, "utf8");
   } catch {
-    throw new Error(`No plan file at ${matrixFile} - copy scripts/benchmark--suite/matrix.json and edit it`);
+    throw new Error(`No plan file at ${matrixFile} - copy scripts/benchmark--suite/benchmark--suite.matrix.yml and edit it`);
   }
-  const all = parseMatrix(JSON.parse(raw));
+  const all = parseMatrix(YAML.parse(raw));
   const plan = options.only.length ? all.filter((entry) => options.only.includes(entry.name)) : all;
   if (!plan.length) throw new Error(`--only= matched none of the matrix entries: ${all.map((entry) => entry.name).join(", ")}`);
   const carried = options.resume ? await resumedSteps(options.resume) : null;

@@ -1,16 +1,17 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import YAML from "yaml";
 import { knobs as tunableKnobs } from "../engine--tune/engine--tune.knobs";
 import type { Entry, Matrix, StepResult } from "./benchmark--suite.types";
 
 /** The plan file's shape and its contents are checked here, before anything on the server is touched. */
 export const parseMatrix = (raw: unknown): readonly Entry[] => {
   if (typeof raw !== "object" || raw === null || !Array.isArray((raw as Matrix).entries)) {
-    throw new Error("matrix.json must be an object with an 'entries' array - copy scripts/benchmark--suite/matrix.json");
+    throw new Error("The matrix must be an object with an 'entries' array - copy scripts/benchmark--suite/benchmark--suite.matrix.yml");
   }
   const entries = (raw as Matrix).entries;
-  if (!entries.length) throw new Error("matrix.json has no entries; add at least one configuration to measure");
-  const presets = new Map(Object.entries(loadPresets(path.join(import.meta.dir, "..", "model--switch", "presets.json"))));
+  if (!entries.length) throw new Error("The matrix has no entries; add at least one configuration to measure");
+  const presets = new Map(Object.entries(loadPresets(path.join(import.meta.dir, "..", "model--switch", "model--switch.preset.yml"))));
   const seen = new Set<string>();
   for (const entry of entries) {
     if (!entry.name || !/^[a-z0-9][a-z0-9._-]*$/.test(entry.name)) {
@@ -43,7 +44,7 @@ export const parseMatrix = (raw: unknown): readonly Entry[] => {
 };
 
 export const loadPresets = (file: string): Record<string, Record<string, unknown>> =>
-  JSON.parse(readFileSync(file, "utf8")) as Record<string, Record<string, unknown>>;
+  YAML.parse(readFileSync(file, "utf8")) as Record<string, Record<string, unknown>>;
 
 /** Which engine a preset serves. The SYCL switches only reach llama.cpp, so the runner skips them elsewhere. */
 export const presetService = (file: string, name: string): string => {
@@ -51,7 +52,7 @@ export const presetService = (file: string, name: string): string => {
   const preset = presets[name];
   if (!preset) throw new Error(`Unknown preset ${name} - run: bun run switch:list`);
   const service = preset.service;
-  if (typeof service !== "string" || !service) throw new Error(`Preset ${name} has no service in scripts/model--switch/presets.json`);
+  if (typeof service !== "string" || !service) throw new Error(`Preset ${name} has no service in scripts/model--switch/model--switch.preset.yml`);
   return service;
 };
 

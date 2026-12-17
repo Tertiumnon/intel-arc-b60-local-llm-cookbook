@@ -2,7 +2,7 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { generateImage, requireEnv } from "../image--generate/image--generate.utils";
-import prompts from "./prompts.json";
+import rawPrompts from "./image--test.prompt.yml";
 
 /**
  * image--test.ts
@@ -14,6 +14,8 @@ import prompts from "./prompts.json";
  *        bun run image:test --size=768x1344
  * Output: test-results/images/<run>/*.png and test-results/image-runs.jsonl (git-ignored)
  */
+
+const prompts = rawPrompts as Record<string, string>;
 
 const flag = (name: string): string | undefined => Bun.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 
@@ -27,7 +29,7 @@ const run = new Date().toISOString().replace(/[:.]/g, "-");
 await mkdir(root, { recursive: true });
 
 for (const name of names) {
-  const { file, seconds, style } = await generateImage({ prompt: prompts[name as keyof typeof prompts], size, directory: path.join(root, "images", run) });
+  const { file, seconds, style } = await generateImage({ prompt: prompts[name], size, directory: path.join(root, "images", run) });
   const row = { run, name, style, size, seconds: Number(seconds.toFixed(1)), file: path.relative(root, file), server: requireEnv("AI_SERVER_HOST") };
   await appendFile(path.join(root, "image-runs.jsonl"), `${JSON.stringify(row)}\n`);
   console.log(`${name.padEnd(8)} ${size}  ${seconds.toFixed(1).padStart(6)} s  ${row.file}`);

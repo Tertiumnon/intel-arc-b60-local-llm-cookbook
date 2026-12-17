@@ -13,7 +13,7 @@ port `8080` (`/v1`, OpenAI-compatible).
 | Chat with images | Gemma 4 26B-A4B Q4_0 + mmproj | same, set `HF_MMPROJ_REPO` and `HF_MMPROJ_FILE` |
 
 Model details and fit are in [models.md](../models.md). Presets come from
-[presets.json](../../scripts/model--switch/presets.json).
+[model--switch.preset.yml](../../scripts/model--switch/model--switch.preset.yml).
 
 ## 1. Server (once)
 
@@ -34,7 +34,7 @@ The helper (`/usr/local/sbin/llama-model-switch`) must be re-copied whenever the
 
 - Keep `--parallel 1` and the `q8_0` KV cache (set by the unit; the switch keeps them).
 - Context is chosen by the preset. If a model does not load, use a smaller `ctx` preset first.
-- Per-model sampling defaults live in [sampling.json](../../scripts/model--switch/sampling.json), keyed by GGUF basename. On switch, the helper writes them as `--temp`, `--top-p`, `--top-k`, `--min-p`, `--presence-penalty` and `--repeat-penalty` flags; remove the entry (or set no keys) to fall back to llama-server defaults. Clients can still override per request.
+- Per-model sampling defaults live in [model--switch.sampling.yml](../../scripts/model--switch/model--switch.sampling.yml), keyed by GGUF basename. On switch, the helper writes them as `--temp`, `--top-p`, `--top-k`, `--min-p`, `--presence-penalty` and `--repeat-penalty` flags; remove the entry (or set no keys) to fall back to llama-server defaults. Clients can still override per request.
 - Docker images live on `/models` (bind mount `/var/lib/containerd` to `/models/containerd`),
   so the 98 GB root disk does not fill up.
 - Pull a newer llama.cpp image only on purpose (`docker pull ghcr.io/ggml-org/llama.cpp:server-intel`),

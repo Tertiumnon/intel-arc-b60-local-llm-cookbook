@@ -13,7 +13,7 @@ Local speed measurements and published scores are in
 ### Recommended vs used settings for Qwen3.8 27B
 
 Sources are not measured on this B60. Our used values are in the
-[presets](../scripts/model--switch/presets.json) and the Strata config.
+[presets](../scripts/model--switch/model--switch.preset.yml) and the Strata config.
 
 | Setting | Recommended | Used here | Notes |
 |---|---|---|---|
@@ -248,7 +248,7 @@ those are not verified B60 server settings.
 
 How the values are provided:
 
-- **llama.cpp via the switch:** [scripts/model--switch/sampling.json](../scripts/model--switch/sampling.json)
+- **llama.cpp via the switch:** [scripts/model--switch/model--switch.sampling.yml](../scripts/model--switch/model--switch.sampling.yml)
   maps each GGUF basename to flags the switch helper writes into `llama-cpp.service`
   (`--temp`, `--top-p`, `--top-k`, `--min-p`, `--presence-penalty`, `--repeat-penalty`).
   Clients can still override them per request.

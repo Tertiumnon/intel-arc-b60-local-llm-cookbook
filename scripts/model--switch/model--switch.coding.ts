@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
+import { loadYaml } from "../yaml/yaml";
 import { preferredContext, type Service } from "./model--switch.constants";
 import { detectHardware, describeHardware } from "./model--switch.hardware";
 import { strataModels } from "./model--switch.registry";
@@ -106,7 +107,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     const base = `${preset.model} (MTP ${preset.mtp ? "on" : "off"}${preset.profile ? `, profile ${preset.profile}` : ""})`;
     llama.push({
       // The menu is where MTP and the expert-cache variants get chosen, so the presets carry their measured remark
-      // (`note` in presets.json) rather than leaving three near-identical Qwen4 entries unexplained.
+      // (`note` in model--switch.preset.yml) rather than leaving three near-identical Qwen4 entries unexplained.
       label: preset.note ? `${base} - ${preset.note}` : base,
       args: [`--preset=${name}`],
       contexts,
@@ -157,7 +158,7 @@ const main = async (): Promise<void> => {
   if (!sshHost) throw new Error("Set AI_SSH_HOST in the root .env");
   const detected = await detectHardware(sshHost);
   const hardware = describeHardware(detected);
-  const presets = await Bun.file(new URL("./presets.json", import.meta.url)).json() as Record<string, Preset | string>;
+  const presets = await loadYaml<Record<string, Preset | string>>(new URL("./model--switch.preset.yml", import.meta.url));
   const engines = codingEngines(presets);
   const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
   const lines = input[Symbol.asyncIterator]();

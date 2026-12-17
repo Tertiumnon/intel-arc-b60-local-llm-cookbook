@@ -1,4 +1,4 @@
-// Shapes for the benchmark suite runner. The plan is data (`matrix.json`), everything here is checked before a single
+// Shapes for the benchmark suite runner. The plan is data (`benchmark--suite.matrix.yml`), everything here is checked before a single
 // service is touched.
 
 export type Measure = "speed" | "quality";

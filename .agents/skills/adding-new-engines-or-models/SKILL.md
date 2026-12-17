@@ -28,7 +28,7 @@ What "can be served" is decided in three layers, and a new model or engine must 
 
 | Layer | Where | Decides |
 |---|---|---|
-| **Client** | `scripts/model--switch/*.ts`, `presets.json`, `sampling.json` | Which specs/presets the menu and `--model=`/`--preset=` accept, which contexts are offered, and which tag/config a Strata spec maps to. |
+| **Client** | `scripts/model--switch/*.ts`, `model--switch.preset.yml`, `model--switch.sampling.yml` | Which specs/presets the menu and `--model=`/`--preset=` accept, which contexts are offered, and which tag/config a Strata spec maps to. |
 | **Helper** | `server/usr/local/sbin/llama-model-switch` | Which services exist (`SERVICES`), which tag shapes are legal (`TAG`, `RUNNER_TAG`), which contexts are legal (`CONTEXTS`), which flags may be injected (`PROFILES`, `SAMPLING`, `SYCL_KNOBS`). **The authority** — the client only fails early. |
 | **Server files** | `/models/<engine>/...` on `ai-b60` | What is actually installed: weights, `run-<tag>.sh`, `strata-<tag>.json`. The helper refuses a tag whose files are absent. |
 
@@ -75,7 +75,7 @@ Pick the sub-path that matches the engine.
 3. **Widen the helper's `TAG`** only if needed. A new quant of an existing family usually already
    matches (`coder-iq2_xs` does); a new family needs a new alternative in the regex. The helper is
    the authority: a tag it does not accept is refused even when the client builds it.
-4. **Add a preset** to `presets.json` only if you want `bun run switch --preset=<name>`; the
+4. **Add a preset** to `model--switch.preset.yml` only if you want `bun run switch --preset=<name>`; the
    `switch:coding` Strata rows come from the registry automatically.
 5. **Docs + CHANGELOG.**
 
@@ -94,13 +94,13 @@ These engines serve a free-form runner tag; there is no table. The helper checks
 
 ### A3. llama.cpp model (a preset)
 
-llama.cpp is preset-driven: `presets.json` is the source of truth and the menu derives its rows.
+llama.cpp is preset-driven: `model--switch.preset.yml` is the source of truth and the menu derives its rows.
 
 1. **Download the GGUF** to `/models` on the server; the helper checks the file exists.
-2. **Add the preset** (and `:ctxNNN` variants) to `presets.json`: `service: llama`, `model`,
+2. **Add the preset** (and `:ctxNNN` variants) to `model--switch.preset.yml`: `service: llama`, `model`,
    `context`, `mtp`, optional `profile` (a key of the helper's `PROFILES` — the only allowed extra
    flags), `note`, `tested`.
-3. **Add per-model sampling** to `sampling.json` if it needs flags (llama.cpp only).
+3. **Add per-model sampling** to `model--switch.sampling.yml` if it needs flags (llama.cpp only).
 4. **Docs + CHANGELOG.**
 
 ## Path B — a whole new engine
@@ -161,7 +161,7 @@ The part that gets forgotten. Every row is a place that must agree; tick each on
 |---|---|---|---|---|
 | Strata model | registry entry (+ preset) | `TAG`, if a new family | `run-<tag>.sh`, `strata-<tag>.json`, weights | setup.md, CHANGELOG |
 | xenithium / xe-serve / arcis model | menu row | none — `RUNNER_TAG` is generic | `run-<tag>.sh` | setup.md, CHANGELOG |
-| llama.cpp model | preset + `sampling.json` | none | GGUF in `/models` | setup.md, CHANGELOG |
+| llama.cpp model | preset + `model--switch.sampling.yml` | none | GGUF in `/models` | setup.md, CHANGELOG |
 | New engine | `services` + dispatch + menu | `SERVICES` + `select()` branch | unit, sudoers | setup.md, scripts/README, CHANGELOG |
 | New context rung | `contextSizes` | `CONTEXTS` | — | — |
 | New llama flag set | preset `profile` | `PROFILES` | — | CHANGELOG |
@@ -203,7 +203,7 @@ Real incidents, and how each is — or now is — caught:
 - **KV does not fit**: Inkling at 131K crashes the engine (not a missing file). → the registry
   `maxContext`; the switch refuses before SSH.
 - **Profile flag leakage**: a preset names a `profile` the helper does not define. → the helper
-  refuses unknown profiles; `PROFILES` is the only source and `presets.json` the only client-side
+  refuses unknown profiles; `PROFILES` is the only source and `model--switch.preset.yml` the only client-side
   reference.
 
 ## Code map
@@ -214,8 +214,8 @@ Real incidents, and how each is — or now is — caught:
 | `scripts/model--switch/model--switch.ts` | Switch client: arg parsing, per-service dispatch, SSH to the helper, VS Code/.env updates. |
 | `scripts/model--switch/model--switch.coding.ts` | `switch:coding` menu; derives Strata from the registry and llama from presets, tag engines hand-written. |
 | `scripts/model--switch/model--switch.constants.ts` | `contextSizes`, `preferredContext`, `services`, the `Service` union. |
-| `scripts/model--switch/presets.json` | llama.cpp presets (and the Strata presets behind `--preset=`). |
-| `scripts/model--switch/sampling.json` | Per-GGUF llama.cpp sampling flags. |
+| `scripts/model--switch/model--switch.preset.yml` | llama.cpp presets (and the Strata presets behind `--preset=`). |
+| `scripts/model--switch/model--switch.sampling.yml` | Per-GGUF llama.cpp sampling flags. |
 | `server/usr/local/sbin/llama-model-switch` | Root helper (authority): `SERVICES`, `TAG`, `RUNNER_TAG`, `CONTEXTS`, `PROFILES`, `SAMPLING`, `SYCL_KNOBS`, `select()`. |
 | `server/etc/systemd/system/*.service` | Unit baselines; the helper rewrites `ExecStart` at runtime. |
 | `scripts/helper/helper.ts` + `helper.executor.py` | The offline harness that runs helper functions in tests. |

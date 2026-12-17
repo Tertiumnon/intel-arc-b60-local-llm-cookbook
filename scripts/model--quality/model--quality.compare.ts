@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { loadYaml } from "../yaml/yaml";
 import { contextHeadroom, defaultContextFor, defaultMaxTokens, sampling } from "./model--quality.constants";
 import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
 import { updateComparisonPage } from "./model--quality.report";
@@ -65,16 +66,16 @@ const main = async (): Promise<void> => {
   const seed = options.has("seed") ? Number(options.get("seed")) : sampling.seed;
   if (!Number.isSafeInteger(seed) || seed < 1) throw new Error("Invalid --seed - choose a positive integer");
   if (!["low", "medium", "high", "xhigh"].includes(effort) || !Number.isInteger(limit) || limit < 1 || limit > 5 || !Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error("Invalid effort, limit or temperature - see benchmark usage");
-  const presets = JSON.parse(await readFile(path.join(import.meta.dir, "../model--switch/presets.json"), "utf8"));
+  const presets = await loadYaml<Parameters<typeof codingModels>[0]>(path.join(import.meta.dir, "../model--switch/model--switch.preset.yml"));
   const choices: Choice[] = codingModels(presets).filter((choice) => !options.has("models") || choice.label.toLowerCase().includes(options.get("models")!.toLowerCase()));
   if (!choices.length) throw new Error("No model choices match --models - check switch:coding");
   const directory = path.resolve("test-results/quality");
   await mkdir(directory, { recursive: true });
   const file = path.join(directory, `comparison-${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID()}.json`);
   const rows: ComparisonRow[] = [];
-  const tasks = await Bun.file(path.join(import.meta.dir, "tasks.json")).json() as Task[];
+  const tasks = await loadYaml<Task[]>(path.join(import.meta.dir, "model--quality.task.yml"));
   const comparison: Comparison = { completedAt: "", allocation, promptTarget: inputs[allocation], effort, limit, sampling: { ...sampling, temperature, seed }, maxTokens, filter: options.has("models") ? options.get("models")! : null, tasks: tasks.filter((task) => task.group === "complex").slice(0, limit).map((task) => task.id), rows };
-  if (comparison.tasks.length !== limit) throw new Error("Not enough complex tasks - check tasks.json");
+  if (comparison.tasks.length !== limit) throw new Error("Not enough complex tasks - check model--quality.task.yml");
   const page = path.resolve("content/results.md");
   updateComparisonPage(await readFile(page, "utf8"), comparison);
   const save = async (): Promise<void> => {

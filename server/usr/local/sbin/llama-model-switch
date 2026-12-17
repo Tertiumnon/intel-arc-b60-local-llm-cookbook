@@ -25,7 +25,7 @@ RUNNER_TAG = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 
 # Root policy again: Qwen4 needs its engram table out of VRAM and mapped lazily, and a 24 GB card cannot hold the
 # experts next to KV, so llama.cpp has to be told. These fixed flag sets are the only extra llama.cpp arguments a
-# switch may inject; `presets.json` names one with "profile" and nothing here can be widened from the client side.
+# switch may inject; `model--switch.preset.yml` names one with "profile" and nothing here can be widened from the client side.
 # All of it is untested on this B60 (plans/add-more-effective-approach.md phase 5); measure before trusting a number.
 PROFILES = {
     # Engram/PLE table in system RAM, weights mapped lazily: what Unsloth documents for a 24 GB card.
@@ -59,7 +59,7 @@ SYCL_PORT = re.compile(r"(?<!\S)-p[ \t]+\d+:8000")
 
 # Root policy, not data: these flags and ranges are the only sampling that may be injected into
 # system units, so a config writable by non-root users can never widen them. The per-model
-# recommended values live client-side in scripts/model--switch/sampling.json; this dict decides
+# recommended values live client-side in scripts/model--switch/model--switch.sampling.yml; this dict decides
 # what the helper accepts on the way to the unit file.
 SAMPLING = {
     "temperature": ("--temp", 0.0, 2.0),

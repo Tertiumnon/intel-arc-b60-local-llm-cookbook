@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 import path from "node:path";
 
+import { loadYaml } from "../yaml/yaml";
 import { knobs } from "../engine--tune/engine--tune.knobs";
 import { commandLine, sameMeasurement, knobCommands, parseMatrix, presetService, qualityCommand, renderPlan, renderTable, speedCommand, summariseRuns } from "./benchmark--suite.plan";
 import type { Entry, StepResult } from "./benchmark--suite.types";
 
-const presetsFile = path.join(import.meta.dir, "..", "model--switch", "presets.json");
-const shipped = await Bun.file(path.join(import.meta.dir, "matrix.json")).json();
+const presetsFile = path.join(import.meta.dir, "..", "model--switch", "model--switch.preset.yml");
+const shipped = await loadYaml<unknown>(path.join(import.meta.dir, "benchmark--suite.matrix.yml"));
 
 test("the shipped matrix parses against the real presets", () => {
   const entries = parseMatrix(shipped);

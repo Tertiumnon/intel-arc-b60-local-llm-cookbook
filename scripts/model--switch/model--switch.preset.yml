@@ -1,0 +1,279 @@
+_comment: Switch presets for bun run switch --preset=NAME. context is the server
+  context in tokens; tested indicates whether the exact setting was run on the
+  B60; note is a short measured remark shown in the switch:coding menu and the
+  switch output. params are the request fields the switch puts on every
+  completion for that model (the allowed names and ranges are in
+  model--switch.params.ts); they exist for engines whose sampling defaults come
+  from the checkpoint rather than a flag, so a model can be tested with its own
+  settings without editing the client.
+terse:no-mtp:ctx32k:
+  service: llama
+  model: mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf
+  context: 32768
+  mtp: false
+  tested: false
+terse:ctx32k:
+  service: llama
+  model: mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf
+  context: 32768
+  mtp: true
+  tested: false
+terse:no-mtp:ctx64k:
+  service: llama
+  model: mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf
+  context: 65536
+  mtp: false
+  tested: false
+terse:ctx64k:
+  service: llama
+  model: mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf
+  context: 65536
+  mtp: true
+  tested: false
+terse:
+  service: llama
+  model: mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf
+  context: 131072
+  mtp: true
+  note: 37.4 tok/s at 131K; MTP on is the measured pick for this model
+  tested: true
+terse:no-mtp:
+  service: llama
+  model: mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf
+  context: 131072
+  mtp: false
+  tested: false
+terse:no-mtp:ctx256k:
+  service: llama
+  model: mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf
+  context: 262144
+  mtp: false
+  tested: false
+terse:ctx256k:
+  service: llama
+  model: mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf
+  context: 262144
+  mtp: true
+  tested: false
+qwen4-35b:ctx32k:
+  service: llama
+  model: unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  context: 32768
+  mtp: false
+  tested: false
+  profile: qwen4
+qwen4-35b:ctx64k:
+  service: llama
+  model: unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  context: 65536
+  mtp: false
+  tested: false
+  profile: qwen4
+qwen4-35b:
+  service: llama
+  model: unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  context: 131072
+  mtp: false
+  note: 63.0 tok/s and 9/10 basic tasks at 131K - the default coding pick
+  tested: true
+  profile: qwen4
+qwen4-35b:ctx256k:
+  service: llama
+  model: unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  context: 262144
+  mtp: false
+  tested: false
+  profile: qwen4
+qwen4-35b-mtp:ctx32k:
+  service: llama
+  model: unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  context: 32768
+  mtp: true
+  tested: false
+  profile: qwen4
+qwen4-35b-mtp:ctx64k:
+  service: llama
+  model: unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  context: 65536
+  mtp: true
+  tested: false
+  profile: qwen4
+qwen4-35b-mtp:
+  service: llama
+  model: unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  context: 131072
+  mtp: true
+  note: +4% decode over qwen4-35b (65.6 tok/s); its answers were not measured
+  tested: true
+  profile: qwen4
+qwen4-35b-mtp:ctx256k:
+  service: llama
+  model: unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  context: 262144
+  mtp: true
+  tested: false
+  profile: qwen4
+qwen4-35b-moe:ctx32k:
+  service: llama
+  model: unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  context: 32768
+  mtp: false
+  tested: false
+  profile: qwen4-moe-cache
+qwen4-35b-moe:ctx64k:
+  service: llama
+  model: unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  context: 65536
+  mtp: false
+  tested: false
+  profile: qwen4-moe-cache
+qwen4-35b-moe:
+  service: llama
+  model: unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  context: 131072
+  mtp: false
+  note: +2% decode over qwen4-35b (64.1 tok/s); its answers were not measured
+  tested: true
+  profile: qwen4-moe-cache
+qwen4-35b-moe:ctx256k:
+  service: llama
+  model: unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  context: 262144
+  mtp: false
+  tested: false
+  profile: qwen4-moe-cache
+qwen4-strata:
+  service: strata
+  model: qwen4:UD-Q4_K_XL
+  context: 65536
+  mtp: false
+  tested: false
+qwen4-strata:ctx32k:
+  service: strata
+  model: qwen4:UD-Q4_K_XL
+  context: 32768
+  mtp: false
+  tested: false
+qwen4-strata:ctx128k:
+  service: strata
+  model: qwen4:UD-Q4_K_XL
+  context: 131072
+  mtp: false
+  tested: true
+qwen4-gsq-strata:ctx32k:
+  service: strata
+  model: qwen4-gsq:IQ3_XXS
+  context: 32768
+  mtp: false
+  tested: false
+qwen4-gsq-strata:ctx64k:
+  service: strata
+  model: qwen4-gsq:IQ3_XXS
+  context: 65536
+  mtp: false
+  tested: false
+qwen4-gsq-strata:
+  service: strata
+  model: qwen4-gsq:IQ3_XXS
+  context: 131072
+  mtp: false
+  tested: false
+  note: alesha-pro GSQ-RCO IQ3_XXS on the installed SYCL engine, uncensored by
+    default (control vector); installed 2026-12-17, not measured on this card
+    yet
+qwen4-xeserve:ctx32k:
+  service: xe-serve
+  model: qwen4-35b-exl3-3.65
+  context: 32768
+  mtp: false
+  tested: false
+qwen4-xeserve:ctx64k:
+  service: xe-serve
+  model: qwen4-35b-exl3-3.65
+  context: 65536
+  mtp: false
+  tested: true
+  note: 88.4 tok/s at 65,536 with reasoning on; not comparable with the llama.cpp
+    Qwen4 rows (different engine, weights and reasoning)
+qwen4-xeserve:
+  service: xe-serve
+  model: qwen4-35b-exl3-3.65
+  context: 131072
+  mtp: false
+  tested: true
+  note: 89.1 tok/s and 6/10 basic tasks at 131,072, reasoning off - 9/10 for
+    qwen4-35b on different weights
+tts-qwen3:
+  service: llama
+  model: ggml-org/Qwen3-TTS-12Hz-1.7B-Base-GGUF/Qwen3-TTS-12Hz-1.7B-Base-Q8_0.gguf
+  mmproj: ggml-org/Qwen3-TTS-12Hz-1.7B-Base-GGUF/mmproj-Qwen3-TTS-12Hz-1.7B-Base-Q8_0.gguf
+  context: 4096
+  mtp: false
+  tested: false
+  tts: true
+qwen4-arcis:ctx32k:
+  service: arcis
+  model: qwen4-35b-w4a16
+  context: 32768
+  mtp: false
+  tested: false
+  params:
+    thinking_budget_tokens: 8192
+  note: "urakozz/intel-arc-inference-server on the B60: experimental card support
+    (ALLOW_B60_EXPERIMENT=1), nothing measured yet"
+qwen4-arcis:ctx64k:
+  service: arcis
+  model: qwen4-35b-w4a16
+  context: 65536
+  mtp: false
+  tested: false
+  params:
+    thinking_budget_tokens: 8192
+qwen4-arcis:
+  service: arcis
+  model: qwen4-35b-w4a16
+  context: 131072
+  mtp: false
+  tested: true
+  params:
+    thinking_budget_tokens: 8192
+  note: 114.1 tok/s and no quality pass at 131,072 with reasoning on; the 32k and
+    64k rungs are unmeasured
+qwen4-arcis:ctx256k:
+  service: arcis
+  model: qwen4-35b-w4a16
+  context: 262144
+  mtp: false
+  tested: false
+  params:
+    thinking_budget_tokens: 8192
+  note: needs ARCIS_MAX_CONTEXT=262144 and --kv-cache int8 in the runner; the
+    upstream 262k recipe is a 32 GB card figure and this card's planner refuses
+    what does not fit; untested here
+qwen4-arcis:temp06:
+  service: arcis
+  model: qwen4-35b-w4a16
+  context: 131072
+  mtp: false
+  tested: false
+  params:
+    temperature: 0.6
+    top_p: 0.95
+    top_k: 20
+    thinking_budget_tokens: 8192
+  note: "the repetition-loop test, sampling half: b70-serve samples at the
+    checkpoint's own temperature 1.00 unless a request names one, and Qwen4's
+    thinking mode is recommended at 0.6; untested on this card"
+qwen4-arcis:effort-low:
+  service: arcis
+  model: qwen4-35b-w4a16
+  context: 131072
+  mtp: false
+  tested: false
+  params:
+    reasoning_effort: low
+    thinking_budget_tokens: 4096
+  note: "the repetition-loop test, reasoning half: b70-serve runs Qwen4 at effort
+    high unless a request asks otherwise, and the loops are inside the
+    reasoning; bun run pi writes its own thinking level, so check it too;
+    untested here"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Import externally sourced coding tasks into tasks.json. Sourced tasks are appended to the hand-written suite and
+// Import externally sourced coding tasks into model--quality.task.yml. Sourced tasks are appended to the hand-written suite and
 // run last (orderTasks puts them at index 3), so they never change the ordering the December 15 baseline measured.
 //
 // The default source is nuprl/MultiPL-E, config humaneval-ts: HumanEval translated to TypeScript with a test file per
@@ -8,10 +8,12 @@
 
 import path from "node:path";
 
+import { loadYaml, dumpYaml } from "../yaml/yaml";
+
 type Row = { name: string; prompt: string; tests: string; language?: string };
 type Task = { id: string; kind: "code" | "commit"; group?: string; prompt: string; tests?: string; symbol?: string; source?: string };
 
-const TASKS = path.join(import.meta.dir, "..", "model--quality", "tasks.json");
+const TASKS = path.join(import.meta.dir, "..", "model--quality", "model--quality.task.yml");
 const DATASETS = "https://datasets-server.huggingface.co/rows";
 
 const slugify = (name: string): string => name
@@ -45,7 +47,7 @@ const main = async (): Promise<void> => {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
   const config = args.find((arg) => arg.startsWith("--source="))?.slice("--source=".length) ?? "humaneval-ts";
-  const existing = await Bun.file(TASKS).json() as Task[];
+  const existing = await loadYaml<Task[]>(TASKS);
   const taken = new Set(existing.map((task) => task.id));
   const rows = await fetchRows(config);
   const added: Task[] = [];
@@ -65,8 +67,8 @@ const main = async (): Promise<void> => {
     if (added.length > 5) console.log(`  ... and ${added.length - 5} more`);
     return;
   }
-  await Bun.write(TASKS, JSON.stringify([...existing, ...added], null, 2) + "\n");
-  console.log(`Appended ${added.length} sourced tasks from ${config} to tasks.json (now ${existing.length + added.length}).`);
+  await Bun.write(TASKS, dumpYaml([...existing, ...added]));
+  console.log(`Appended ${added.length} sourced tasks from ${config} to model--quality.task.yml (now ${existing.length + added.length}).`);
 };
 
 await main();

@@ -60,7 +60,7 @@ Run the helper's cases with the rest of the suite after changing its knob table:
 ## The whole evening in one command (`suite`)
 
 `bun run suite` does the update, the switches and the measurements in order and saves everything. The plan is data:
-`scripts/benchmark--suite/matrix.json`, one entry per configuration.
+`scripts/benchmark--suite/benchmark--suite.matrix.yml`, one entry per configuration.
 
 ```bash
 bun run suite:dry                                  # print the plan, touch nothing
@@ -84,7 +84,7 @@ and `plan.json`. The sub-commands keep their own copies under `test-results/`.
 
 Guards, in the order they fire:
 
-- every matrix entry is checked against `presets.json` before anything runs — an unknown preset, a context that does not
+- every matrix entry is checked against `model--switch.preset.yml` before anything runs — an unknown preset, a context that does not
   match the preset, a knob name outside the helper's table or an entry that measures nothing stops the run at once;
 - `install:server` must report no drift, because a stale root helper does not know the current knob names;
 - it will not ask you in a non-interactive shell, so pipe it or pass `--yes`;
@@ -166,7 +166,7 @@ Set `AI_SSH_HOST=ai-b60` in `.env`.
 
 ## switch
 
-Presets are in [model--switch/presets.json](./model--switch/presets.json): model file,
+Presets are in [model--switch/model--switch.preset.yml](./model--switch/model--switch.preset.yml): model file,
 context, MTP on or off, whether the exact setting was tested, and optionally `params`.
 
 ```bash
@@ -187,13 +187,13 @@ define, so a client cannot widen what a switch injects. A switch clears the prev
 own, so a preset without a profile really starts from the plain unit — otherwise `--moe-cache-mib` from a Qwen4
 measurement would break the next non-MoE model. If a switched-to server crash-loops, the helper reports the journal's
 last error lines and rolls back instead of waiting out its 360 second readiness timeout. For a new model, add an entry
-to `presets.json`.
+to `model--switch.preset.yml`.
 
 Each switch also writes `dist/vscode.json` (the VS Code provider) and `dist/pi.json`
 (for the Pi coding agent). Both have a placeholder key.
 
 `params` are the **request fields** the switch puts on every completion for that preset, and they end up in
-`dist/pi.json` as `samplingParams`. They exist because [sampling.json](./model--switch/sampling.json) only covers
+`dist/pi.json` as `samplingParams`. They exist because [model--switch.sampling.yml](./model--switch/model--switch.sampling.yml) only covers
 llama.cpp: those are server flags keyed by GGUF basename, while arcis/b70-serve takes its sampling from the
 checkpoint's `generation_config.json` and prints `temperature 1.00, top-p 0.95, top-k 20` at startup. Allowed names and
 ranges are in [model--switch.params.ts](./model--switch/model--switch.params.ts) - `temperature`, `top_p`, `top_k`,
@@ -235,7 +235,7 @@ and a line in `runs.jsonl`. If every run hits the output cap, the reply was cut 
 
 ## test:model:quality
 
-The [quality tasks](./model--quality/tasks.json) check TypeScript and commit messages.
+The [quality tasks](./model--quality/model--quality.task.yml) check TypeScript and commit messages.
 Code answers run on the AI server in a network-disabled, resource-limited Docker
 container with no host mounts, under Bun, so the answers and the fixtures stay
 TypeScript and are imported as they are. Install the pinned image on the server before running:
@@ -281,7 +281,7 @@ Suite version 3 records explicit sampling settings and strengthens the checks an
 scores are not directly comparable to earlier results. `repeated-lines` counts only lines of at least 40 characters, so
 repetitive generated code no longer trips it. Functional checks cannot
 prove the TTL cache's required O(1) complexity. The tracked
-[agent benchmark fixtures](./model--quality/model--quality.agent.json) contain
+[agent benchmark fixtures](./model--quality/model--quality.agent.yml) contain
 the earlier Pi batch and board prompts, starting files, and separate hidden
 checks; keep hidden checks outside the agent workspace and execute generated code
 only in an appropriately isolated environment.
@@ -355,7 +355,7 @@ Hugging Face cache blob and its symlinks are removed with it.
 
 | Kind | Where | Git |
 |---|---|---|
-| Code, presets, quality tasks | `scripts/`, `presets.json`, `tasks.json` | Yes |
+| Code, presets, quality tasks | `scripts/`, `model--switch.preset.yml`, `model--quality.task.yml` | Yes |
 | Results summary and conclusions | `content/results.md`, `content/models.md` | Yes |
 | Raw run logs and replies | `test-results/` (`runs.jsonl`, JSON per run, `work/`) | No, ignored |
 | Server secrets and private notes | `.env`, `local-notes.md` | No, ignored |

@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { loadYaml } from "../yaml/yaml";
 import { contextSizes, services, type Service } from "./model--switch.constants";
 import { defaultStrataSpec, strataModelFor } from "./model--switch.registry";
 import { paramsText, validateParams, type RequestParams } from "./model--switch.params";
@@ -192,26 +193,26 @@ async function checkModel(url: string, modelId: string, service: string) {
 }
 
 type Preset = { service: Service; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; profile?: string; tts?: boolean; note?: string; params?: RequestParams };
-const presetsFile = path.join(import.meta.dir, "presets.json");
-const samplingFile = path.join(import.meta.dir, "sampling.json");
+const presetsFile = path.join(import.meta.dir, "model--switch.preset.yml");
+const samplingFile = path.join(import.meta.dir, "model--switch.sampling.yml");
 const samplingKeys = { temperature: [0, 2], top_p: [0, 1], top_k: [1, 1000], min_p: [0, 1], presence_penalty: [-100, 100], repeat_penalty: [0, 100] } as const;
 type SamplingKey = keyof typeof samplingKeys;
 
 async function samplingFor(file: string): Promise<string> {
-  const data = JSON.parse(await readFile(samplingFile, "utf8")) as Record<string, Partial<Record<SamplingKey, number>> | string>;
+  const data = await loadYaml<Record<string, Partial<Record<SamplingKey, number>> | string>>(samplingFile);
   const entry = data[file];
   if (typeof entry === "string" || entry === undefined) return "-";
   const parts = Object.entries(samplingKeys).map(([key, range]): string | null => {
     const value = entry[key as SamplingKey];
     if (value === undefined) return null;
-    if (!Number.isFinite(value) || value < range[0] || value > range[1]) throw new Error(`sampling.json ${file}.${key} must be a number in ${range[0]}..${range[1]}`);
+    if (!Number.isFinite(value) || value < range[0] || value > range[1]) throw new Error(`model--switch.sampling.yml ${file}.${key} must be a number in ${range[0]}..${range[1]}`);
     return `${key}=${value}`;
   });
   return parts.filter((part): part is string => part !== null).join(" ") || "-";
 }
 
 async function loadPresets(): Promise<Record<string, Preset>> {
-  const data = JSON.parse(await readFile(presetsFile, "utf8")) as Record<string, Preset | string>;
+  const data = await loadYaml<Record<string, Preset | string>>(presetsFile);
   return Object.fromEntries(Object.entries(data).filter((entry): entry is [string, Preset] => typeof entry[1] !== "string"));
 }
 

@@ -1,5 +1,10 @@
-import styles from "./styles.json";
-import qwenWorkflow from "./workflow.json";
+import rawStyles from "./image--generate.style.yml";
+import rawWorkflow from "./image--generate.workflow.yml";
+
+type Style = { file: string; checkpoint: string; trigger: string; flux: boolean };
+type WorkflowNode = { class_type: string; inputs: Record<string, unknown> };
+const styles = rawStyles as Record<string, Style>;
+const qwenWorkflow = rawWorkflow as Record<string, WorkflowNode>;
 
 export const imageStyleNames = ["Qwen-Image 2.1 Turbo", ...Object.keys(styles)];
 

@@ -192,7 +192,7 @@ xe-serve then measured about 3.0 GiB RSS with a 3.4 GiB high-water mark, but tha
 claimed here. The same engine at 131,072 measured 9,316 MiB peak on the same evening — see the section above.
 
 What a clean comparison needs, and what `xeserve-qwen4-exl3` in
-[benchmark--suite/matrix.json](../scripts/benchmark--suite/matrix.json) now measures in one step: switch to
+[benchmark--suite/benchmark--suite.matrix.yml](../scripts/benchmark--suite/benchmark--suite.matrix.yml) now measures in one step: switch to
 `qwen4-xeserve` (131,072), re-run the speed test with `--no-reasoning`, and add a version 3 basic pass for the quality
 cell. That has been done; the row is [above](#xe-serve-qwen4-35b-exl3-at-131k-december-15-2026).
 
@@ -225,7 +225,7 @@ different engine *and* a different quantisation, which is stated in its own cell
 | qwen4-esimd-off | llama.cpp SYCL, same image | same UD-IQ4_XS shards | `qwen4-35b`, the baseline | `GGML_SYCL_ENABLE_XMX_ESIMD=0` | 61.74 | 91 | 872.9 | — | done |
 | strata-qwen4-baseline | Strata v0.2.31, native SYCL `strata-q4-lite` engine 0.1.74 (no Docker) | **Strata Qwen4 UD-Q4_K_XL**, a different quantisation of the same model | runner `qwen4-ud-q4_k_xl-ctx131072`, config `--max-context 131072` | not applicable | 54.79 | 81 | 1225.9 | — | done |
 
-Preset names are the keys in [scripts/model--switch/presets.json](../scripts/model--switch/presets.json); an unprefixed
+Preset names are the keys in [scripts/model--switch/model--switch.preset.yml](../scripts/model--switch/model--switch.preset.yml); an unprefixed
 name is the 131,072 rung. `bun run switch --preset=<name>` reproduces any llama.cpp row, and
 `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL --context=131072` reproduces the last one.
 
@@ -658,7 +658,7 @@ Findings:
 October 16, 2026. Two complex tasks (no context) and two long tasks. Each long task asks
 for code that must follow the current rules in a file, with deprecated rules in other
 files. The file is buried in filler code at about 40% depth. Tasks are in
-[tasks.json](../scripts/model--quality/tasks.json), files in
+[model--quality.task.yml](../scripts/model--quality/model--quality.task.yml), files in
 [context/](../scripts/model--quality/context/). Sampling and context as in the Strata
 config. Runs in `runs.jsonl` have `group`, `contextTokens`, and `promptTokens`.
 
@@ -687,7 +687,7 @@ sample to say that bigger context helps, but it does not show that it hurts.
 
 October 16, 2026. llama.cpp SYCL, Q8 KV cache, one slot, MTP on (one draft token),
 no vision projector. Presets `terse:ctx49k` (the 32,768 run used the earlier `:ctx32k` preset) and `terse` (131,072) in
-[presets.json](../scripts/model--switch/presets.json). Both switched and passed their health checks.
+[model--switch.preset.yml](../scripts/model--switch/model--switch.preset.yml). Both switched and passed their health checks.
 
 | Context | Speed: TTFT | Speed: gen tok/s | Speed: prefill tok/s | Quality (low) | Avg tokens | Avg seconds |
 |---|---:|---:|---:|---|---:|---:|
@@ -730,7 +730,7 @@ sizes. Use the scores to compare direction, not exact values.
 October 16, 2026. 10 tasks, one run each, run alone on the server. Server settings:
 Strata, 131,072 context, sampling from its config (temperature 1.0, top_p 0.95,
 top_k 20, repeat penalty 1.05), reasoning effort set per request, 4,096 output cap.
-Tasks and tests are in [scripts/model--quality/tasks.json](../scripts/model--quality/tasks.json).
+Tasks and tests are in [scripts/model--quality/model--quality.task.yml](../scripts/model--quality/model--quality.task.yml).
 
 | Reasoning | Pass | Loops | Avg tokens | Avg seconds |
 |---|---:|---:|---:|---:|

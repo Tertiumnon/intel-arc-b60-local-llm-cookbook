@@ -1,0 +1,302 @@
+batch:
+  prompt: Implement the two modules in src. processBatch(items, options) must
+    process items with at most options.concurrency calls active, retry each item
+    independently up to options.attempts times including the first try, return
+    values in input order, and reject with the last thrown value if an item
+    fails permanently, including if it throws undefined. Both limits must be
+    positive integers or throw TypeError; support sync and async process
+    functions and empty input. summarize(records) must return a normal object
+    mapping each nonempty string category to the sum of finite numeric values;
+    throw TypeError for invalid records, do not mutate input, and correctly
+    handle property names such as __proto__, constructor and toString. Inspect
+    the repository, implement the requested behavior, and run the existing
+    tests. Do not modify the tests.
+  files:
+    package.json: |
+      {"name":"pipeline-fixture","private":true,"type":"module","scripts":{"test":"node --test test/*.test.js"}}
+    src/pipeline.js: |
+      export const processBatch = async (items, options) => {
+        return Promise.all(items.map(item => options.process(item)));
+      };
+    src/summary.js: |
+      export const summarize = (records) => {
+        return {};
+      };
+    test/pipeline.test.js: >
+      import { test } from 'node:test';
+
+      import assert from 'node:assert/strict';
+
+      import { processBatch } from '../src/pipeline.js';
+
+
+      test('limits concurrent calls and returns outputs in input order', async
+      () => {
+        let active = 0;
+        let peak = 0;
+        const output = await processBatch([3, 1, 2, 4], { concurrency: 2, attempts: 1, process: async value => {
+          active++;
+          peak = Math.max(peak, active);
+          await new Promise(resolve => setTimeout(resolve, value * 5));
+          active--;
+          return value * 2;
+        }});
+        assert.ok(peak >= 1 && peak <= 2);
+        assert.deepEqual(output, [6, 2, 4, 8]);
+      });
+
+
+      test('retries an item independently and succeeds on its last attempt',
+      async () => {
+        const calls = new Map();
+        const result = await processBatch(['a', 'b'], { concurrency: 2, attempts: 3, process: value => {
+          calls.set(value, (calls.get(value) ?? 0) + 1);
+          if (value === 'a' && calls.get(value) < 3) throw new Error('temporary');
+          return value.toUpperCase();
+        }});
+        assert.deepEqual(result, ['A', 'B']);
+        assert.equal(calls.get('a'), 3);
+        assert.equal(calls.get('b'), 1);
+      });
+
+
+      test('reports a permanent failure and does not exceed its attempt limit',
+      async () => {
+        let calls = 0;
+        await assert.rejects(processBatch([1], { concurrency: 1, attempts: 2, process: async () => { calls++; throw new Error('failed'); } }), /failed/);
+        assert.equal(calls, 2);
+      });
+
+
+      test('rejects invalid options and handles an empty list', async () => {
+        const process = value => value;
+        await assert.rejects(processBatch([1], { concurrency: 0, attempts: 1, process }), TypeError);
+        await assert.rejects(processBatch([1], { concurrency: 1, attempts: 0, process }), TypeError);
+        assert.deepEqual(await processBatch([], { concurrency: 2, attempts: 1, process }), []);
+      });
+    test/summary.test.js: >
+      import { test } from 'node:test';
+
+      import assert from 'node:assert/strict';
+
+      import { summarize } from '../src/summary.js';
+
+
+      test('sums finite values by category without mutating records', () => {
+        const records = [{category:'a',value:2},{category:'b',value:3},{category:'a',value:4}];
+        const original = JSON.stringify(records);
+        assert.deepEqual(summarize(records), {a:6,b:3});
+        assert.equal(JSON.stringify(records), original);
+      });
+
+
+      test('rejects invalid records', () => {
+        assert.throws(() => summarize([{category:'a',value:NaN}]), TypeError);
+        assert.throws(() => summarize([{category:'',value:1}]), TypeError);
+      });
+  hiddenFile: pi-agent-hidden.test.mjs
+  hiddenChecks: >
+    import { test } from 'node:test';
+
+    import assert from 'node:assert/strict';
+
+    import { processBatch } from '/work/src/pipeline.js';
+
+    import { summarize } from '/work/src/summary.js';
+
+
+    test('permanent undefined rejection is not converted to success', async ()
+    => {
+      let rejected = false;
+      try { await processBatch([1], {concurrency:1,attempts:2,process:()=>{throw undefined;}}); } catch { rejected = true; }
+      assert.equal(rejected, true);
+    });
+
+    test('batch maintains concurrency and order with synchronous and
+    asynchronous processing', async () => {
+      let active=0, peak=0;
+      const output=await processBatch([4,3,2,1,0], {concurrency:2,attempts:1,process: async value=>{active++;peak=Math.max(peak,active); await new Promise(resolve=>setTimeout(resolve,value*4));active--;return value;}});
+      assert.deepEqual(output,[4,3,2,1,0]);
+      assert.ok(peak >= 1 && peak <= 2);
+    });
+
+    test('batch rejects invalid fractional and infinite limits', async () => {
+      await assert.rejects(processBatch([1],{concurrency:1.5,attempts:1,process:x=>x}),TypeError);
+      await assert.rejects(processBatch([1],{concurrency:1,attempts:Infinity,process:x=>x}),TypeError);
+    });
+
+    test('a concurrent temporary failure does not replace the permanent error',
+    async () => {
+      let slowCalls=0;
+      await assert.rejects(processBatch(['permanent','slow'], {concurrency:2,attempts:2,process:async item=>{
+        if(item==='permanent') throw new Error('permanent');
+        await new Promise(resolve=>setTimeout(resolve,15));
+        if(++slowCalls===1) throw new Error('temporary');
+        return 'ok';
+      }}), error=>error?.message==='permanent');
+    });
+
+    test('summary correctly handles object prototype property names', () => {
+      const result=summarize([{category:'__proto__',value:2},{category:'constructor',value:3},{category:'toString',value:4}]);
+      assert.equal(Object.hasOwn(result,'__proto__'),true);
+      assert.equal(result.__proto__,2);
+      assert.equal(result.constructor,3);
+      assert.equal(result.toString,4);
+    });
+
+    test('summary rejects missing, nonnumeric and infinite values', () => {
+      for(const record of [{category:'a'},{category:'a',value:'1'},{category:'a',value:Infinity},{category:4,value:1}]) assert.throws(()=>summarize([record]),TypeError);
+    });
+
+    test('summary handles empty input', () =>
+    assert.deepEqual(summarize([]),{}));
+board:
+  prompt: "This is an excerpt from a TypeScript app. Update groupTasks in
+    src/components/board/board.utils.ts. Search must split the user query into
+    whitespace-separated terms, ignore leading/trailing/repeated whitespace, and
+    require every term to appear case-insensitively somewhere across the
+    searchable task fields and project ticket code. Whitespace-only searches
+    match every task. Each status group must be sorted by descending priority:
+    Blocker, Important, Normal, Low; tasks with the same priority retain their
+    original order. Preserve every status group and do not mutate the input
+    tasks or array. Inspect the repository, implement the requested change, and
+    run the existing tests. Do not modify tests or generated files."
+  files:
+    src/components/board/board.test.ts: |
+      import { test, expect } from 'bun:test';
+      import { groupTasks } from './board.utils';
+
+      const task = {id:'1',projectId:'project',number:1,title:'Fix payment',type:'Bug',description:'Handle retry',releaseBranch:'',aiCategory:'Coding',assignee:'Ada',status:'TODO',priority:'Normal'} as const;
+
+      test('finds all search terms across task fields', () => {
+        expect(groupTasks({tasks:[task],search:'ADA payment',projectCode:'KP'}).get('TODO')).toEqual([task]);
+      });
+      test('sorts each column by descending priority', () => {
+        const tasks = [{...task,id:'normal'}, {...task,id:'blocker',priority:'Blocker' as const}];
+        expect(groupTasks({tasks,search:'',projectCode:'KP'}).get('TODO')?.map(item=>item.id)).toEqual(['blocker','normal']);
+      });
+    src/components/board/board.utils.ts: >
+      import type { Task } from "../../entities/task/task.types.auto";
+
+      import { tasks_status as taskStatuses } from
+      "../../generated/database/database.enums";
+
+
+      export const groupTasks = (input: {
+        tasks: Task[];
+        search: string;
+        projectCode: string;
+      }): Map<Task["status"], Task[]> => {
+        const columns = new Map(taskStatuses.map((status): [Task["status"], Task[]] => [status, []]));
+        const search = input.search.toLowerCase();
+        for (const task of input.tasks) {
+          if (
+            `${input.projectCode}-${task.number} ${task.type} ${task.title} ${task.description} ${task.assignee} ${task.aiCategory}`
+              .toLowerCase()
+              .includes(search)
+          )
+            columns.get(task.status)?.push(task);
+        }
+        return columns;
+      };
+    src/entities/task/task.types.auto.ts: |
+      /**
+       * Task Types
+       * Auto-generated from Prisma schema - DO NOT EDIT
+       */
+      // biome-ignore-all lint: generated by @tertium/prisma-codegen
+
+      import type {
+        tasks_ai_category,
+        tasks_priority,
+        tasks_status,
+        tasks_type,
+      } from "../../generated/database/database.enums";
+
+      export interface Task {
+        id: string;
+        projectId: string;
+        number: number;
+        type: tasks_type;
+        title: string;
+        description: string;
+        assignee: string;
+        releaseBranch: string;
+        aiCategory: tasks_ai_category;
+        status: tasks_status;
+        priority: tasks_priority;
+      }
+
+      export interface TaskInput {
+        projectId: string;
+        number: number;
+        type: tasks_type;
+        title: string;
+        description: string;
+        assignee: string;
+        releaseBranch: string;
+        aiCategory: tasks_ai_category;
+        status: tasks_status;
+        priority: tasks_priority;
+      }
+    src/generated/database/database.enums.ts: >
+      export const task_runs_outcome = ["succeeded", "failed", "stopped"] as
+      const;
+
+      export type task_runs_outcome = (typeof task_runs_outcome)[number];
+
+      export const task_messages_author = ["user", "agent"] as const;
+
+      export type task_messages_author = (typeof task_messages_author)[number];
+
+      export const api_tokens_permission = ["read", "write", "report"] as const;
+
+      export type api_tokens_permission = (typeof
+      api_tokens_permission)[number];
+
+      export const tasks_status = [
+        "BACKLOG",
+        "TODO",
+        "IN PROGRESS",
+        "ON VERIFICATION",
+        "FINISHED",
+      ] as const;
+
+      export type tasks_status = (typeof tasks_status)[number];
+
+      export const tasks_priority = ["Low", "Normal", "Important", "Blocker"] as
+      const;
+
+      export type tasks_priority = (typeof tasks_priority)[number];
+
+      export const tasks_type = ["Feature", "Bug", "Improvement"] as const;
+
+      export type tasks_type = (typeof tasks_type)[number];
+
+      export const tasks_ai_category = ["None", "Coding", "Image generation",
+      "3D generation"] as const;
+
+      export type tasks_ai_category = (typeof tasks_ai_category)[number];
+  hiddenFile: board-hidden.test.ts
+  hiddenChecks: |
+    import { test, expect } from 'bun:test';
+    import { groupTasks } from '/work/src/components/board/board.utils';
+    const base = {id:'1',projectId:'project',number:10,title:'Fix payment',type:'Bug',description:'Handle retry',releaseBranch:'',aiCategory:'Coding',assignee:'Ada',status:'TODO',priority:'Normal'} as const;
+
+    test('matches search terms across different fields without regard to case or whitespace', () => {
+      expect(groupTasks({tasks:[base],search:'  RETRY   aDa  ',projectCode:'KP'}).get('TODO')).toEqual([base]);
+      expect(groupTasks({tasks:[base],search:'kp-10 coding',projectCode:'KP'}).get('TODO')).toEqual([base]);
+      expect(groupTasks({tasks:[base],search:'retry absent',projectCode:'KP'}).get('TODO')).toEqual([]);
+    });
+    test('whitespace-only search returns all tasks in their columns', () => {
+      expect(groupTasks({tasks:[base],search:'   \t ',projectCode:'KP'}).get('TODO')).toEqual([base]);
+    });
+    test('sorts priorities independently per column and preserves ties', () => {
+      const tasks = [{...base,id:'normal-a'}, {...base,id:'low',priority:'Low' as const}, {...base,id:'blocker',priority:'Blocker' as const}, {...base,id:'normal-b'}, {...base,id:'important',priority:'Important' as const}, {...base,id:'other',status:'BACKLOG' as const}];
+      const before=JSON.stringify(tasks);
+      const groups=groupTasks({tasks,search:'',projectCode:'KP'});
+      expect(groups.get('TODO')?.map(item=>item.id)).toEqual(['blocker','important','normal-a','normal-b','low']);
+      expect(groups.get('BACKLOG')?.map(item=>item.id)).toEqual(['other']);
+      expect(groups.size).toBe(5);
+      expect(JSON.stringify(tasks)).toBe(before);
+    });
