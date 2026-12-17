@@ -1,4 +1,4 @@
-export type EngineId = "strata" | "llama.cpp" | "xenithium";
+import type { EngineId } from "./engine--update.types";
 
 // Where each engine lives on the server. These are install paths, not configuration.
 export const STRATA_DIR = "/models/Strata";

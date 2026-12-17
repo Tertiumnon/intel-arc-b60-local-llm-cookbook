@@ -1,3 +1,5 @@
+export type EngineId = "strata" | "llama.cpp" | "xenithium";
+
 export interface GitHubRelease {
   tag_name: string;
   published_at: string;
