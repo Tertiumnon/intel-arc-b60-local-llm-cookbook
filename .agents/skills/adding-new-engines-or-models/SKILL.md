@@ -139,19 +139,24 @@ update to `0.1.83`, which carries the codecs added in `708f480a1` (v0.2.30).
 ssh ai-b60 'cd /models/Strata/terminal && .venv/bin/python strata.py update --check'
 ```
 
-If the pack needs a newer engine than is installed, update first or record the floor — do not
-discover it from a dead unit at switch time.
+If the pack needs a newer engine than is installed, update first with `bun run update:engine:strata` — it
+stops the serving services, saves a rollback state, swaps the engine and starts the services again — or record
+the floor; do not discover it from a dead unit at switch time.
 
 **Record the floor as data, not only prose.** The registry entry's `requires: { component,
 minVersion, why }` is the typed answer to "what engine does this model need"; the registry test
-asserts the GSQ pack declares `0.1.83`. A future preflight should read this field instead of
-re-deriving it from engine source.
+asserts the GSQ pack declares `0.1.83`. The switch client reads this field as a preflight: before
+any unit is rewritten it lists the installed engine versions for the component over SSH and refuses
+with `bun run update:engine:strata` when the newest installed one is below the floor, so the
+failure names the fix instead of dying as "strata.service stopped during startup".
 
 **Never update an engine while a model may be loaded.** The `strata_control/engine_update.py` rule:
 an engine update never starts by itself while a model is loaded. `strata update` test-starts the new
 engine, and its `serving_now()` only sees Strata-managed activity — it is blind to a non-Strata
-server such as `xe-serve` holding port `8080`. So free the GPU (stop the other service) before
-running it, and get the owner's consent when a live server would go down.
+server such as `xe-serve` holding port `8080`. So `bun run update:engine:strata` stops every service
+the root helper manages before it works and starts the ones that were running again afterwards;
+a stray process outside those units still has to be found by hand, and stopping a server other
+work depends on is the owner's decision.
 
 ## The wiring checklist
 
@@ -189,7 +194,8 @@ two things you verify on the server — and the two that have bitten.
 Real incidents, and how each is — or now is — caught:
 
 - **Engine too old for the pack** (GSQ-RCO, 2026-12-17): wired perfectly, but `0.1.74` lacked the
-  codecs. → the capability gate above; the registry `requires` field.
+  codecs. → the capability gate above; the registry `requires` field, which the client now checks as a preflight
+  before any unit is rewritten.
 - **Tag/config drift**: the client builds a tag the helper's `TAG` rejects, or the helper accepts it
   but `run-<tag>.sh`/`strata-<tag>.json` is absent. → the registry TAG-fullmatch test; the helper's
   `FileNotFoundError`; `every service the client names exists in the root helper`.

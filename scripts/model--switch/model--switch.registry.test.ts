@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { codingEngines } from "./model--switch.coding";
 import { contextSizes, preferredContext } from "./model--switch.constants";
-import { defaultStrataSpec, strataModelFor, strataModels } from "./model--switch.registry";
+import { compareEngineVersions, defaultStrataSpec, strataModelFor, strataModels } from "./model--switch.registry";
 import { helper } from "../helper/helper";
 
 // The registry is the single source of truth for the Strata model set; these tests are what make that claim true.
@@ -54,11 +54,21 @@ test("strataModelFor resolves known specs and refuses everything else with the l
 
 test("the GSQ-RCO pack declares the engine floor that made it load", () => {
   // 2026-12-17: the installed 0.1.74 engine refused this pack ("no GPU kernels for ... experts"); 0.1.83 carries the
-  // codecs. The floor is typed data here so the skill doc, the menu and any future preflight read one answer.
+  // codecs. The floor is typed data here so the skill doc, the menu and the switch's preflight read one answer.
   const gsq = strataModelFor("qwen4-gsq:IQ3_XXS");
   expect(gsq.requires?.minVersion).toBe("0.1.83");
   expect(gsq.requires?.component).toBe("strata-q4-lite");
   expect(gsq.requires?.why).toContain("708f480a1");
+});
+
+test("the engine-floor comparison is numeric per segment", () => {
+  // The preflight compares the installed engine against a `requires` floor; segments are numbers, not strings, or
+  // 0.1.100 would rank below 0.1.83 and the gate would wave through an engine it should refuse.
+  expect(compareEngineVersions("0.1.83", "0.1.83")).toBe(0);
+  expect(compareEngineVersions("0.1.74", "0.1.83")).toBeLessThan(0);
+  expect(compareEngineVersions("0.1.100", "0.1.83")).toBeGreaterThan(0);
+  expect(compareEngineVersions("0.2", "0.1.83")).toBeGreaterThan(0);
+  expect(compareEngineVersions("0.1.83", "0.2")).toBeLessThan(0);
 });
 
 test("the coding menu's Strata entries mirror the registry, in order", () => {

@@ -13,6 +13,14 @@
   the ones that were running again afterwards (`-- --stop-model` is gone with the old keep-alone behavior) - the swap
   test-starts the new engine on port 8080, and Strata's own serving check cannot see a non-Strata service on it.
 
+- **A Strata switch whose engine floor is not installed fails before SSH, not as a dead unit.** Switching to
+  `qwen4-gsq:IQ3_XXS` reached the helper with engine `0.1.74` still installed (the pack's experts need `0.1.83`), the
+  unit was rewritten, the engine refused the codecs and the switch died with "strata.service stopped during startup"
+  (the helper restored the previous service). The switch client now reads the registry's `requires` floor and lists
+  the engine versions installed on the server before rewriting any unit, and refuses with `bun run update:engine:strata`
+  when the floor is not met. The comparison is numeric per segment (`0.1.100` > `0.1.83`), and an engine that
+  is not installed yet passes - a fresh install pulls the current one on first start.
+
 - **The commit check no longer fails a correct answer for its code fence.** `commit-rename` answered with a fenced
   Conventional Commit and the check read the opening ``` as the subject. `checkCommit` now strips the fence the way the
   code tasks do before taking the first line.

@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { loadYaml } from "../yaml/yaml";
 import { contextSizes, services, type Service } from "./model--switch.constants";
-import { defaultStrataSpec, strataModelFor } from "./model--switch.registry";
+import { compareEngineVersions, defaultStrataSpec, strataModelFor } from "./model--switch.registry";
 import { paramsText, validateParams, type RequestParams } from "./model--switch.params";
 
 const root = path.resolve(import.meta.dir, "../..");
@@ -336,6 +336,29 @@ async function main() {
     // engine exits before it is ready (Dec 6, 11:03). Refuse instead of leaving the server without a model.
     if (contextArg && strataModel.maxContext !== undefined && Number(contextArg) > strataModel.maxContext) {
       throw new Error(`Strata ${selected} cannot run context ${contextArg} on this hardware; the maximum is ${strataModel.maxContext}. Use: bun run switch --service=strata --model=${selected} --context=${strataModel.maxContext}`);
+    }
+    // Engine capability gate (the adding-new-engines-or-models skill): a pack can be perfectly wired and still fail
+    // to load because the installed engine predates its expert codecs - the 2026-12-17 GSQ-RCO incident died exactly
+    // here, as "strata.service stopped during startup", after the helper had already rewritten the unit. Read the
+    // registry's `requires` floor against the engine version actually installed on the server and refuse with the
+    // update command before touching any unit. An engine that is not installed yet passes: a fresh install pulls
+    // the current one on first start.
+    if (strataModel.requires) {
+      const shape = strataModel.requires.component.replace(/^strata-/, "").replaceAll("-", "_");
+      const listing = await checked("ssh", ["-o", "BatchMode=yes", sshHost, `ls -1 "$HOME/.local/share/strata/components/shapes/${shape}/engine" 2>/dev/null || true`]);
+      const installed = listing
+        .split(/\r?\n/)
+        .map((line) => /^(\d+\.\d+\.\d+)-/.exec(line.trim())?.[1])
+        .filter((version): version is string => version !== undefined)
+        .sort((left, right) => compareEngineVersions(left, right))
+        .at(-1);
+      if (installed && compareEngineVersions(installed, strataModel.requires.minVersion) < 0) {
+        throw new Error(
+          `Strata engine ${installed} is installed for ${strataModel.requires.component}, but ${selected} needs ${strataModel.requires.minVersion} or newer: ` +
+            `${strataModel.requires.why}. Update the engine first with: bun run update:engine:strata ` +
+            `(it stops the serving services, saves a rollback state, and starts them again after)`,
+        );
+      }
     }
     const setup = `set -euo pipefail
 cd /models/Strata

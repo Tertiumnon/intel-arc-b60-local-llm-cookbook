@@ -67,6 +67,21 @@ export const strataModels: readonly StrataModel[] = [
 
 const bySpec = new Map(strataModels.map((model) => [model.spec, model]));
 
+/**
+ * Compare two dotted engine versions segment by segment, numerically: `0.1.100` is newer than `0.1.83`, which a
+ * string comparison would get wrong. Returns -1, 0 or 1. Used by the switch's engine-floor preflight to read a
+ * registry `requires` against the engine version installed on the server.
+ */
+export const compareEngineVersions = (installed: string, minimum: string): number => {
+  const left = installed.split(".").map(Number);
+  const right = minimum.split(".").map(Number);
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0);
+    if (difference !== 0) return difference > 0 ? 1 : -1;
+  }
+  return 0;
+};
+
 /** The spec the switch falls back to when `--service=strata` is given with no `--model=`. */
 export const defaultStrataSpec = "coder:IQ1_M";
 

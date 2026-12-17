@@ -220,6 +220,25 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(() => codingArgs(arcis[0]!, 49152)).toThrow();
 });
 
+test("the strata switch enforces the registry's engine floor before it touches a unit", () => {
+  // 2026-12-17: `--model=qwen4-gsq:IQ3_XXS` reached the helper with engine 0.1.74 still installed (the pack's floor
+  // is 0.1.83), the unit was rewritten and died: "strata.service stopped during startup". The client now reads the
+  // registry `requires` against the engine version installed on the server and refuses with the update command
+  // before any SSH rewrite of a unit, so the failure names the fix instead of killing the service.
+  const client = Bun.file("scripts/model--switch/model--switch.ts");
+  return client.text().then((text) => {
+    expect(text).toContain("strataModel.requires");
+    expect(text).toContain("compareEngineVersions(installed, strataModel.requires.minVersion)");
+    expect(text).toContain("bun run update:engine:strata");
+    // The gate runs before the setup/switch SSH calls, not after: the ls of the engine directory precedes the
+    // first ssh in the strata branch's setup heredoc.
+    const gate = text.indexOf("strataModel.requires");
+    const setup = text.indexOf("const setup = `set -euo pipefail");
+    expect(gate).toBeGreaterThan(0);
+    expect(gate).toBeLessThan(setup);
+  });
+});
+
 test("hardware description lists every GPU and the system RAM", () => {
   expect(describeHardware({ gpus: [{ name: "Intel Arc Pro B60", vramGb: 24 }], systemRamGb: 31.2 })).toBe(
     "Intel Arc Pro B60 24 GB + 31.2 GB system RAM",
