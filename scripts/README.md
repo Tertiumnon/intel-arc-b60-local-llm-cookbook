@@ -121,9 +121,9 @@ HEAD - checking out a tag on 2026-12-14 moved the source to v0.2.31 while the ve
 `checkoutBranch` fixes. Before that it copies the current tag, the installed
 engine list and every `strata-*.json` / `run-*.sh` into
 `/models/Strata/.cookbook-rollback/<timestamp>/`; `rollback:engine:strata` restores exactly that and then
-runs `strata components rollback` to switch the engine back. Neither command restarts a service: with
-a model on port 8080 the engine step stops at Strata's own refusal (exit 7) unless you pass
-`-- --stop-model`, which also starts the model again afterwards.
+runs `strata components rollback` to switch the engine back. The engine swap test-starts on port 8080, so
+`update:engine:strata` stops every service the root helper manages before it works and starts the ones
+that were running again afterwards; `rollback:engine:strata` restarts nothing.
 
 **llama.cpp.** The unit runs `ghcr.io/ggml-org/llama.cpp:server-intel` by tag. `update:engine:llama`
 re-tags the current image as `:previous-server-intel` and pulls the new one; a running container is

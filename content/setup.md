@@ -227,12 +227,11 @@ cover build details.
 signed feed offers and runs `./setup.sh --update`. Before that it saves the current tag, the installed
 engine list and every `strata-*.json` / `run-*.sh` into `/models/Strata/.cookbook-rollback/<timestamp>/`;
 `bun run rollback:engine:strata` restores exactly that and then switches the engine back with
-`strata components rollback`. Neither command restarts a service, and neither touches
-`llama-cpp.service` or the model-switch helper.
-
-While a model serves port 8080, Strata declines to change its engine (exit 7) and says so. Pass
-`-- --stop-model` to let it stop the model, swap the engine and start it again. Check what is stale
-first with the read-only `bun run versions`.
+`strata components rollback`. The engine swap test-starts on port 8080, so `update:engine:strata`
+stops every service the root helper manages before it works and starts the ones that were running
+again afterwards; `rollback:engine:strata` restarts nothing, and neither command touches
+`llama-cpp.service` or the model-switch helper. Check what is stale first with the read-only
+`bun run versions`.
 
 ### November 28 Strata update on the single B60
 
@@ -351,10 +350,12 @@ no GPU kernels for` (exit 1) — before allocating anything. The down-expert cod
 landed 2026-12-07 in `708f480a1` (`v0.2.30`+); the signed feed's current engine,
 component **`0.1.83`** (repo `158d71b461b2` = Release `0.2.33`), has every type
 the pack uses **and** the Qwen4 DFlash 2 geometry loader, so the pack and its
-DFlash 2 drafter both run on `0.1.83`. Update with `strata update` **while no
-model is loaded and port 8080 is free** (the update test-starts the new engine);
+DFlash 2 drafter both run on `0.1.83`. Update with `bun run update:engine:strata` from this repo —
+it stops the serving services (the update test-starts the new engine and needs port 8080
+free), saves a rollback state, swaps the engine, and starts the services again;
 `strata update --check` shows `0.1.74 -> 0.1.83` for `q4_lite`. Until then the
-pack stays installed but unrunnable. The config and runner already carry host
+switch client's engine-floor preflight refuses the pack with that update command instead of
+starting a unit the engine cannot load. The config and runner already carry host
 paths (`/models/Strata-data/...`, `exe: component:strata-q4-lite`,
 `cwd: /models/Strata/terminal`), so the start is clean once the engine is new.
 

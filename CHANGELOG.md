@@ -4,6 +4,15 @@
 
 ### Fixed
 
+- **`update:engine:strata` no longer says "already at <app version>" while an engine component is stale.** The
+  checkout/app and the installed engine components update on their own schedules: the feed offered `q4_lite 0.1.83`
+  while the checkout sat at `0.2.33`, and the command compared only the app version, exited before the engine swap,
+  and left the GSQ-RCO pack unloadable (the switch then died as "strata.service stopped during startup"). Stale
+  `shape_engines` are now their own signal: the engine components swap without touching a current checkout (rollback
+  state still saved first), and the command now stops every service the root helper manages before the swap and starts
+  the ones that were running again afterwards (`-- --stop-model` is gone with the old keep-alone behavior) - the swap
+  test-starts the new engine on port 8080, and Strata's own serving check cannot see a non-Strata service on it.
+
 - **The commit check no longer fails a correct answer for its code fence.** `commit-rename` answered with a fenced
   Conventional Commit and the check read the opening ``` as the subject. `checkCommit` now strips the fence the way the
   code tasks do before taking the first line.

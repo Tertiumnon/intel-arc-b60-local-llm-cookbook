@@ -1,3 +1,4 @@
+import path from "node:path";
 import { RELEASE_API } from "./engine--update.constants";
 import type { GitHubRelease, RemoteResult, StrataUpdateCheck, VersionRow } from "./engine--update.types";
 
@@ -102,6 +103,29 @@ export const checkoutBranch = async (host: string, dir: string, branch: string):
 // "UPDATE" for it would be a guess.
 export const isStale = (installed: string, newest: string): boolean =>
   DOTTED_VERSION.test(installed) && DOTTED_VERSION.test(newest) && isNewerVersion(newest, installed);
+
+/**
+ * The shape engines the feed offers a newer build for: both versions known and dotted, and the offered one newer.
+ * The checkout and the engine components update on their own schedules - on 2026-12-17 the checkout sat at the
+ * newest app while the q4_lite engine was still 0.1.74 and the GSQ-RCO pack needed 0.1.83 - so an update must not
+ * stop at "the app is current" while these are stale.
+ */
+export const staleStrataEngines = (check: StrataUpdateCheck): StrataUpdateCheck["shape_engines"] =>
+  check.shape_engines.filter((engine) => isStale(engine.installed ?? "", engine.offered ?? ""));
+
+/**
+ * The service units that own port 8080 one at a time, read from the root helper's SERVICES map - the same
+ * authority the model switcher is tested against - so an engine update stops exactly the services a switch would
+ * displace and no second list can drift from the helper.
+ */
+export const servingUnits = async (): Promise<readonly string[]> => {
+  const helper = await Bun.file(path.resolve(import.meta.dir, "../../server/usr/local/sbin/llama-model-switch")).text();
+  const map = /SERVICES[^=]*=\s*\{([^}]*)\}/.exec(helper)?.[1];
+  if (!map) throw new Error("Could not read the SERVICES map from server/usr/local/sbin/llama-model-switch; the helper mirror is missing or changed shape");
+  const units = [...map.matchAll(/"[a-z0-9-]+":\s*"([A-Za-z0-9._-]+\.service)"/g)].map((match) => match[1]);
+  if (units.length === 0) throw new Error("The helper's SERVICES map listed no service units; check the helper mirror");
+  return [...new Set(units)];
+};
 
 // The CLI banner carries two versions: "strata 0.2.28 (build 0.1.75.0; python 3.14.4 at /usr/bin/python3)".
 // The build number is the Control component, which has its own version from the update feed.

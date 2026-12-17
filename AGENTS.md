@@ -55,7 +55,7 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 | `bun run image "prompt" [--size=WxH]` | Generate a fantasy image into `images/` |
 | `bun run image:test [--only=a,b] [--size=WxH]` | One timed image per fantasy prompt (`scripts/image--test/image--test.prompt.yml`) into `test-results/` |
 | `bun run versions` | Read-only: installed vs newest upstream for Strata, llama.cpp and Xenithium |
-| `bun run update:engine:strata` / `rollback:engine:strata` | Move Strata to the newest release (or back); keeps a running service alone unless `-- --stop-model` |
+| `bun run update:engine:strata` / `rollback:engine:strata` | Move Strata to the newest release (or back), swapping stale engine components; stops the serving services first and starts them again after |
 | `bun run update:engine:llama` / `rollback:engine:llama` | Pull the newest llama.cpp SYCL image, or restore the previous one by tag |
 | `bun run update:engine:xenithium [-- --tag=vX.Y.Z]` | Move the Xenithium checkout to a newer release; image rebuild stays manual |
 | `bun run suite` / `suite:dry` | Update engines, then switch/tune/measure every entry of `scripts/benchmark--suite/benchmark--suite.matrix.yml` into `test-results/suite/`; `-- --resume` continues the newest run instead of re-measuring it |
