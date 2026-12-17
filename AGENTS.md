@@ -48,16 +48,16 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 | `bun run test:quality:ctx64k:complex:all-models` (also `ctx128k`, `ctx262k`) | Compare coding models inside one context allocation: prompt target 49,152 / 114,688 / 245,760 tokens |
 | `bun run delete` | List or remove model files on the server (dry run by default) |
 | `bun run pi` | Point the Pi coding agent at the served model |
-| `bun run image:download:qwen` / `image:download:z-image` | Download image models to the server |
+| `bun run update:model:qwen-image` / `update:model:z-image` | Download image models to the server |
 | `bun run image:start` / `3d:start` | Start ComfyUI for images (`0.2.0-b2`) or Hunyuan3D (`0.1.0-b8`) on port 8080 |
-| `bun run 3d:download` | Download Hunyuan3D 2.1 files to the server |
+| `bun run update:model:hunyuan3d` | Download Hunyuan3D 2.1 files to the server |
 | `bun run switch:tts` / `tts "text"` | Serve Qwen3-TTS via llama.cpp, speak text into `audio/` |
 | `bun run image "prompt" [--size=WxH]` | Generate a fantasy image into `images/` |
 | `bun run image:test [--only=a,b] [--size=WxH]` | One timed image per fantasy prompt (`scripts/image--test/prompts.json`) into `test-results/` |
 | `bun run versions` | Read-only: installed vs newest upstream for Strata, llama.cpp and Xenithium |
-| `bun run update:strata` / `rollback:strata` | Move Strata to the newest release (or back); keeps a running service alone unless `-- --stop-model` |
-| `bun run update:llama` / `rollback:llama` | Pull the newest llama.cpp SYCL image, or restore the previous one by tag |
-| `bun run update:xenithium [-- --tag=vX.Y.Z]` | Move the Xenithium checkout to a newer release; image rebuild stays manual |
+| `bun run update:engine:strata` / `rollback:engine:strata` | Move Strata to the newest release (or back); keeps a running service alone unless `-- --stop-model` |
+| `bun run update:engine:llama` / `rollback:engine:llama` | Pull the newest llama.cpp SYCL image, or restore the previous one by tag |
+| `bun run update:engine:xenithium [-- --tag=vX.Y.Z]` | Move the Xenithium checkout to a newer release; image rebuild stays manual |
 | `bun run suite` / `suite:dry` | Update engines, then switch/tune/measure every entry of `scripts/benchmark--suite/matrix.json` into `test-results/suite/`; `-- --resume` continues the newest run instead of re-measuring it |
 | `bun run tune:list` | Read-only: Intel SYCL switches, what the unit passes now and their upstream defaults |
 | `bun run tune:sparsefa` / `tune:mmid` / `tune:gather` / `tune:esimd` / `tune:graph` | Turn one SYCL switch on in `llama-cpp.service` |

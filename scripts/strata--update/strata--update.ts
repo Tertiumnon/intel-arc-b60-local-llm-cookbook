@@ -4,14 +4,14 @@ import { checkoutBranch, cli, isNewerVersion, requireSuccess, runOnServer, sshHo
 import type { StrataUpdateCheck } from "../engine--update/engine--update.types";
 
 // Usage:
-//   bun run update:strata                     move to the newest Strata; keeps a running service alone
-//   bun run update:strata -- --stop-model     also stop the model, swap the engine, start it again
+//   bun run update:engine:strata                  move to the newest Strata; keeps a running service alone
+//   bun run update:engine:strata -- --stop-model  also stop the model, swap the engine, start it again
 //
 // The checkout at /models/Strata is a Git clone, so "updating" means fast-forwarding its `main`
 // branch to origin and letting ./setup.sh --update refresh the venv and installed configs. Upstream's
 // updater refuses a detached HEAD ("This folder is on a fixed release, not a branch"), which is why
 // this follows the branch instead of pinning a tag; `git describe --tags` reports where it landed. Everything that could be disturbed is copied into
-// /models/Strata/.cookbook-rollback/<timestamp>/ first, which is what `bun run rollback:strata`
+// /models/Strata/.cookbook-rollback/<timestamp>/ first, which is what `bun run rollback:engine:strata`
 // restores. The service unit and the llama.cpp helper are never touched here.
 
 const host = sshHostOrThrow();
@@ -85,5 +85,5 @@ await cli(async () => {
   }
   await refreshInstall();
   await swapEngine();
-  console.log(`\nVerify with: bun run versions. Undo with: bun run rollback:strata.`);
+  console.log(`\nVerify with: bun run versions. Undo with: bun run rollback:engine:strata.`);
 });

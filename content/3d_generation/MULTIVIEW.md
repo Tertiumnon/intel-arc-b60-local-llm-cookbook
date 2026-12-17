@@ -10,7 +10,7 @@ Hunyuan3D 2.x cannot do this locally: its multi-view mode needs MV weights Tence
 ## Weights (done)
 
 ```bash
-bun run image:download pixal3d-multiview   # or: bun scripts/image--download/image--download.ts pixal3d-multiview
+bun run update:model:pixal3d
 ```
 
 Downloads into `/models/comfyui/models`:
@@ -21,7 +21,7 @@ Downloads into `/models/comfyui/models`:
 | `diffusion_models/pixal3d_multiview_int8_convrot.safetensors` | ~5.6 GB |
 | `clip_vision/dino_v3_L_naf_fp32.safetensors` | ~1.2 GB |
 
-The TRELLIS.2 shape/texture VAEs and DINOv3 encoder (`bun run 3d:download:trellis2`) are shared
+The TRELLIS.2 shape/texture VAEs and DINOv3 encoder (`bun run update:model:trellis2`) are shared
 with the Pixal3D pipeline and already present. License: Pixal3D is by TencentARC; check it before
 commercial use.
 

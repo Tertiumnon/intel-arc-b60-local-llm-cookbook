@@ -3,8 +3,8 @@ import { REPO_OF_ENGINE, XENITHIUM_BRANCH, XENITHIUM_DIR } from "../engine--upda
 import { checkoutTag, cli, latestRelease, requireSuccess, runOnServer, sshHostOrThrow } from "../engine--update/engine--update.utils";
 
 // Usage:
-//   bun run update:xenithium                 move the checkout to the newest release tag
-//   bun run update:xenithium -- --tag=v0.2.0 move to one specific tag
+//   bun run update:engine:xenithium                  move the checkout to the newest release tag
+//   bun run update:engine:xenithium -- --tag=v0.2.0  move to one specific tag
 //
 // Xenithium has no prebuilt binary: an image tag only changes when you rebuild the 4.13 GB Docker
 // image, which upstream expects to be throttled (XEN_BUILD_JOBS) and which needs

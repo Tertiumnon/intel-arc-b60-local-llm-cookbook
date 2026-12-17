@@ -99,12 +99,12 @@ WantedBy=multi-user.target
 Then `sudo systemctl daemon-reload && sudo systemctl enable --now llama-cpp.service`.
 After pulling a new image, restart the service; a running container keeps the old image.
 
-`bun run update:llama` re-tags the image that is on the server as `ghcr.io/ggml-org/llama.cpp:previous-server-intel`,
+`bun run update:engine:llama` re-tags the image that is on the server as `ghcr.io/ggml-org/llama.cpp:previous-server-intel`,
 pulls `:server-intel` and leaves the running container alone; the next switch uses the new build.
-`bun run rollback:llama` puts the previous tag back. Only one generation of "previous" is kept.
-Both ran on this host on 2026-12-14: `update:llama` moved the unit to the build tagged 2026-12-14 and left the old
+`bun run rollback:engine:llama` puts the previous tag back. Only one generation of "previous" is kept.
+Both ran on this host on 2026-12-14: `update:engine:llama` moved the unit to the build tagged 2026-12-14 and left the old
 image as `:previous-server-intel`, and every measurement in the [December 14 section](./results.md#qwen4-vs-terse-coder-at-131k-december-14-2026)
-was taken on that new build. `rollback:llama` has not been exercised.
+was taken on that new build. `rollback:engine:llama` has not been exercised.
 
 ### SYCL switches (`tune:*`)
 
@@ -223,10 +223,10 @@ cover build details.
 
 ### Updating Strata with one command
 
-`/models/Strata` is a Git clone, so `bun run update:strata` fetches tags, checks out the release the
+`/models/Strata` is a Git clone, so `bun run update:engine:strata` fetches tags, checks out the release the
 signed feed offers and runs `./setup.sh --update`. Before that it saves the current tag, the installed
 engine list and every `strata-*.json` / `run-*.sh` into `/models/Strata/.cookbook-rollback/<timestamp>/`;
-`bun run rollback:strata` restores exactly that and then switches the engine back with
+`bun run rollback:engine:strata` restores exactly that and then switches the engine back with
 `strata components rollback`. Neither command restarts a service, and neither touches
 `llama-cpp.service` or the model-switch helper.
 
@@ -406,7 +406,7 @@ built"). Install `huggingface_hub` for the `hf` command (`pipx install huggingfa
 `download-model.sh` falls back to `git clone`, which needs about twice the checkpoint size on disk while
 `.git/lfs` holds the LFS objects.
 
-To move to a newer release later, `bun run update:xenithium [-- --tag=vX.Y.Z]` checks out the tag; the image
+To move to a newer release later, `bun run update:engine:xenithium [-- --tag=vX.Y.Z]` checks out the tag; the image
 still has to be rebuilt by hand.
 
 Build in Docker (`XEN_BUILD_REV=$(git -C /models/Xenithium/source describe --always) scripts/docker.sh build`).

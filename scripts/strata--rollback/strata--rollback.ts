@@ -3,9 +3,9 @@ import { ROLLBACK_DIR, STRATA_CLI, STRATA_DIR } from "../engine--update/engine--
 import { cli, requireSuccess, runOnServer, sshHostOrThrow } from "../engine--update/engine--update.utils";
 
 // Usage:
-//   bun run rollback:strata      put back the Strata version and configs the last update replaced
+//   bun run rollback:engine:strata   put back the Strata version and configs the last update replaced
 //
-// Restores the Git tag recorded by `bun run update:strata`, copies the saved run configs and JSON
+// Restores the Git tag recorded by `bun run update:engine:strata`, copies the saved run configs and JSON
 // files back over the checkout, and switches the engine back with `strata components rollback`
 // (an engine switch between versions already installed; nothing is downloaded). It does not start
 // or restart any service: print the printed restart line yourself when the server is idle.
@@ -15,7 +15,7 @@ const host = sshHostOrThrow();
 const latestStateDir = async (): Promise<string> => {
   const listing = await runOnServer(host, `ls -1 ${ROLLBACK_DIR} 2>/dev/null | sort | tail -1`);
   const dir = listing.code === 0 ? listing.output.trim() : "";
-  if (!dir) throw new Error(`No rollback state under ${ROLLBACK_DIR}; it appears only after "bun run update:strata" has run once`);
+  if (!dir) throw new Error(`No rollback state under ${ROLLBACK_DIR}; it appears only after "bun run update:engine:strata" has run once`);
   return `${ROLLBACK_DIR}/${dir}`;
 };
 

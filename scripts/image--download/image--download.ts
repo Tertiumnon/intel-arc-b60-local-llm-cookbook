@@ -7,7 +7,7 @@ import models from "./models.json";
  * Download an image model set from Hugging Face into /models/comfyui/models on the server.
  * Files already there are reused.
  *
- * Usage: bun run image:download:qwen | image:download:z-image | 3d:download
+ * Usage: bun run update:model:qwen-image | update:model:z-image | update:model:hunyuan3d | update:model:trellis2
  *        bun scripts/image--download/image--download.ts NAME   (names in models.json)
  */
 

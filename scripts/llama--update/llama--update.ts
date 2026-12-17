@@ -3,8 +3,8 @@ import { LLAMA_IMAGE, LLAMA_PREVIOUS_IMAGE, REPO_OF_ENGINE } from "../engine--up
 import { cli, latestRelease, requireSuccess, runOnServer, sshHostOrThrow } from "../engine--update/engine--update.utils";
 
 // Usage:
-//   bun run update:llama          tag the current image as previous, then pull the newest server-intel image
-//   bun run rollback:llama        put the previous image back on the server-intel tag
+//   bun run update:engine:llama    tag the current image as previous, then pull the newest server-intel image
+//   bun run rollback:engine:llama  put the previous image back on the server-intel tag
 //
 // The llama-cpp unit runs ghcr.io/ggml-org/llama.cpp:server-intel by tag, so retagging is enough to
 // choose which build a start uses. Pulling never touches a running container; the new image is used
@@ -20,7 +20,7 @@ const describeImage = async (image: string): Promise<string | null> => {
 
 const rollBack = async (): Promise<void> => {
   const previous = await describeImage(LLAMA_PREVIOUS_IMAGE);
-  if (!previous) throw new Error(`${LLAMA_PREVIOUS_IMAGE} does not exist on the server; it appears after "bun run update:llama" ran once`);
+  if (!previous) throw new Error(`${LLAMA_PREVIOUS_IMAGE} does not exist on the server; it appears after "bun run update:engine:llama" ran once`);
   requireSuccess(host, await runOnServer(host, `docker tag ${LLAMA_PREVIOUS_IMAGE} ${LLAMA_IMAGE}`));
   console.log(`${LLAMA_IMAGE} now points at the previous image (${previous}). Verify with: bun run versions.`);
 };
@@ -36,7 +36,7 @@ const pull = async (): Promise<void> => {
     console.log("No server-intel image on the server yet, so there is nothing to keep back.");
   }
   console.log(requireSuccess(host, await runOnServer(host, `docker pull --quiet ${LLAMA_IMAGE}`)));
-  console.log(`Pulled. The llama-cpp service still runs the old build until the next switch. Undo with: bun run rollback:llama.`);
+  console.log(`Pulled. The llama-cpp service still runs the old build until the next switch. Undo with: bun run rollback:engine:llama.`);
 };
 
 await cli(async () => {

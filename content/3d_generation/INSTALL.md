@@ -34,8 +34,8 @@ restarts. Remove it with `docker rm comfyui-3d` to start clean.
 ## 3. Download the models
 
 ```bash
-bun run 3d:download
-bun run 3d:download:trellis2
+bun run update:model:hunyuan3d
+bun run update:model:trellis2
 ```
 
 The TRELLIS.2 command downloads the official ComfyUI BF16 and INT8 checkpoints, image encoder,

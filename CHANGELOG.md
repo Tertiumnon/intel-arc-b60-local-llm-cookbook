@@ -339,12 +339,12 @@
   --apply` now refuses files with CRLF line endings, which had broken an installed copy's shebang while writing this.
 
 - **One command per engine, with a way back.** `bun run versions` reports installed vs newest upstream for all three
-  engines without changing anything; `update:strata` / `rollback:strata`, `update:llama` / `rollback:llama` and
-  `update:xenithium` move each engine forward. Strata is a Git clone on the server, so the update checks out the release
+  engines without changing anything; `update:engine:strata` / `rollback:engine:strata`, `update:engine:llama` / `rollback:engine:llama` and
+  `update:engine:xenithium` move each engine forward. Strata is a Git clone on the server, so the update checks out the release
   tag the signed feed offers and runs `./setup.sh --update`; before that it copies the current tag, the installed engine
   list and every `strata-*.json` / `run-*.sh` into `/models/Strata/.cookbook-rollback/<timestamp>/`, which the rollback
   restores together with `strata components rollback`. The llama.cpp image is re-tagged as `:previous-server-intel`
-  before the pull, so `rollback:llama` puts it back. Neither command restarts a service: Strata refuses to touch an
+  before the pull, so `rollback:engine:llama` puts it back. Neither command restarts a service: Strata refuses to touch an
   engine while a model serves port 8080 unless you pass `-- --stop-model`. Xenithium has no prebuilt binary, so its
   command moves the checkout and prints the throttled image rebuild.
 
@@ -430,10 +430,10 @@
   - `tune:set` only accepted its token as a separate argument, so the runner's `set=sparsefa=1` was read as a knob name
     and every tuned entry failed. Argument parsing moved to `engine--tune.args.ts`, which accepts `knob=value`,
     `set knob=value` and `set=knob=value` alike, with tests for all three.
-  - `update:strata` checked out a **tag**, and Strata's own `setup.sh --update` refuses a detached HEAD ("This folder is
+  - `update:engine:strata` checked out a **tag**, and Strata's own `setup.sh --update` refuses a detached HEAD ("This folder is
     on a fixed release, not a branch"), leaving the source at v0.2.31 with the venv, installed configs and engines still
     on 0.2.28. It now fast-forwards `main` to origin (`checkoutBranch`) and reports the tag it lands on; a checkout left
-    half-updated is finished with `bun run update:strata` again or undone with `bun run rollback:strata`.
+    half-updated is finished with `bun run update:engine:strata` again or undone with `bun run rollback:engine:strata`.
 
 
 - `bun run switch:coding` now asks in three steps: first the engine (llama.cpp, Strata, arc-lab), then the model for that engine, then the context size. The context menu marks the recommended size and the maximum size, and the hardware line is detected on the server over SSH (GPU model and VRAM from `lspci`, system RAM from `/proc/meminfo`) instead of hardcoding the B60, so the menu also works on machines with more RAM or several Intel GPUs. The reported GPU memory is the BAR size from `lspci` (32 GB on the B60, whose VRAM is 24 GB).
@@ -505,10 +505,10 @@
 - llama preset `qwen38-pi-arc-tuned` (plus `:ctx49k` and `:no-mtp`) for the Greatjedi Qwen3.8-27B-pi Intel Arc tuned MTP Q4_K GGUF.
 - Added a TRELLIS.2 model download command; its 3D workflow is not yet integrated or tested on the B60.
 - Configured Pi on the AI server for the current local Strata Coder model.
-- Image generation with ComfyUI on Intel XPU: `image:download:*`, `image:start`, `image`, plus `image:test` for timed fantasy prompts (one image tested on the server).
+- Image generation with ComfyUI on Intel XPU: `update:model:*`, `image:start`, `image`, plus `image:test` for timed fantasy prompts (one image tested on the server).
 - `AGENTS.md` describing the project for agents.
 - Manuals per task in `content/{text,code,image,3d}_generation` and `content/text_to_speech` (INSTALL, TEST, USAGE).
-- Hunyuan3D 2.1 image-to-3D service (`3d:download`, `3d:start`), tested for shape generation, and Qwen3-TTS speech through llama.cpp (`switch:tts`, `tts`), untested on the server.
+- Hunyuan3D 2.1 image-to-3D service (`update:model:hunyuan3d`, `3d:start`), tested for shape generation, and Qwen3-TTS speech through llama.cpp (`switch:tts`, `tts`), untested on the server.
 - `bun run pi` writes the Pi coding agent provider for the served model.
 
 ### Changed

@@ -66,5 +66,5 @@ await cli(async () => {
   await strataReport();
   await llamaReport();
   await xenithiumReport();
-  console.log("\nUpdate with: bun run update:strata | update:llama | update:xenithium. Undo Strata with: bun run rollback:strata.");
+  console.log("\nUpdate with: bun run update:engine:strata | update:engine:llama | update:engine:xenithium. Undo Strata with: bun run rollback:engine:strata.");
 });

@@ -32,7 +32,7 @@ Fantasy art (goblins, elves, dragons) runs through ComfyUI on Intel XPU, one ser
 like the language models. Setup and models are in [Image generation](./content/image_generation/INSTALL.md).
 
 ```bash
-bun run image:download:qwen         # Qwen-Image 2.1 Turbo files to the server
+bun run update:model:qwen-image         # Qwen-Image 2.1 Turbo files to the server
 bun run image:start                 # stops the language model, starts ComfyUI
 bun run image "a goblin merchant in a lantern-lit cave market"
 bun run image:test                  # timed run of eight fantasy prompts

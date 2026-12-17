@@ -12,18 +12,18 @@ the root `.env` (copy `.env.example`).
 | `switch --service=xenithium --model=RUNNER_TAG` | Switch to an installed Xenithium runner (experimental, unmeasured) |
 | `test:model:speed` | Speed test on the served model |
 | `test:model:quality` | Quality tasks at the reasoning levels this model is known to accept (low + medium for Terse Coder; one pass without an effort level elsewhere) |
-| `image:download:qwen`, `image:download:z-image` | Download image models to the server |
+| `update:model:qwen-image`, `update:model:z-image` | Download image models to the server |
 | `image:start` | Start ComfyUI for image generation (stops the language model) |
-| `3d:download`, `3d:start` | Download Hunyuan3D 2.1 and start its ComfyUI |
+| `update:model:hunyuan3d`, `3d:start` | Download Hunyuan3D 2.1 and start its ComfyUI |
 | `switch:tts`, `tts "text"` | Serve the Qwen3-TTS speech model, then speak text into `audio/` |
 | `image "prompt"` | Generate an image into `images/` |
 | `image:test` | One timed image per fantasy prompt, logged to `test-results/image-runs.jsonl` |
 | `pi` | Point the Pi coding agent at the served model |
 | `delete` | List or delete model files on the server (dry run by default) |
 | `versions` | Read-only: what each engine has installed and what is newest upstream |
-| `update:strata`, `rollback:strata` | Move Strata to the newest release, or put back the previous one |
-| `update:llama`, `rollback:llama` | Pull the newest llama.cpp SYCL image, or restore the one before it |
-| `update:xenithium` | Move the Xenithium checkout to a newer release tag |
+| `update:engine:strata`, `rollback:engine:strata` | Move Strata to the newest release, or put back the previous one |
+| `update:engine:llama`, `rollback:engine:llama` | Pull the newest llama.cpp SYCL image, or restore the one before it |
+| `update:engine:xenithium` | Move the Xenithium checkout to a newer release tag |
 
 Every run logs to `test-results/runs.jsonl`, one line per test, with the endpoint,
 model, context, output cap, and reasoning level.
@@ -115,22 +115,22 @@ llama.cpp   image       built 2026-12-05; newest upstream v1.1.1 (2026-12-04)
 Xenithium   source      b088533 2026-12-08; origin/master is 58d83c2; newest release v0.2.0 (2026-12-14)   UPDATE
 ```
 
-**Strata.** `/models/Strata` is a Git clone, so `update:strata` fast-forwards its `main` branch to origin and runs
+**Strata.** `/models/Strata` is a Git clone, so `update:engine:strata` fast-forwards its `main` branch to origin and runs
 `./setup.sh --update`. It follows the branch rather than pinning a tag because upstream's updater refuses a detached
 HEAD - checking out a tag on 2026-12-14 moved the source to v0.2.31 while the venv stayed on 0.2.28, which is what
 `checkoutBranch` fixes. Before that it copies the current tag, the installed
 engine list and every `strata-*.json` / `run-*.sh` into
-`/models/Strata/.cookbook-rollback/<timestamp>/`; `rollback:strata` restores exactly that and then
+`/models/Strata/.cookbook-rollback/<timestamp>/`; `rollback:engine:strata` restores exactly that and then
 runs `strata components rollback` to switch the engine back. Neither command restarts a service: with
 a model on port 8080 the engine step stops at Strata's own refusal (exit 7) unless you pass
 `-- --stop-model`, which also starts the model again afterwards.
 
-**llama.cpp.** The unit runs `ghcr.io/ggml-org/llama.cpp:server-intel` by tag. `update:llama`
+**llama.cpp.** The unit runs `ghcr.io/ggml-org/llama.cpp:server-intel` by tag. `update:engine:llama`
 re-tags the current image as `:previous-server-intel` and pulls the new one; a running container is
-untouched, and the new build is used at the next `switch:coding`. `rollback:llama` puts the previous
+untouched, and the new build is used at the next `switch:coding`. `rollback:engine:llama` puts the previous
 tag back. Only one generation of "previous" is kept.
 
-**Xenithium.** There is no prebuilt binary, so `update:xenithium` only moves the checkout and prints
+**Xenithium.** There is no prebuilt binary, so `update:engine:xenithium` only moves the checkout and prints
 the throttled image rebuild from [content/setup.md](../content/setup.md#8-xenithium-experimental).
 Pass `-- --tag=v0.2.0` to pin a specific release instead of the newest.
 

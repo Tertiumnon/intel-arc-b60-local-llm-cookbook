@@ -50,8 +50,8 @@ The pull is large; on a slow link it takes hours and keeps running on the server
 ## 4. Download models
 
 ```bash
-bun run image:download:qwen         # Qwen-Image 2.1 Turbo
-bun run image:download:z-image      # Z-Image Turbo
+bun run update:model:qwen-image         # Qwen-Image 2.1 Turbo
+bun run update:model:z-image      # Z-Image Turbo
 ```
 
 Files go to `/models/comfyui/models/{diffusion_models,text_encoders,vae}`. Existing files are reused.
