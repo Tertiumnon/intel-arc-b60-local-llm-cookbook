@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { imageStyleNames } from "../image--generate/image--generate.styles";
+import { cli } from "../cli--run/cli--run";
 
 const main = async (): Promise<void> => {
   if (process.argv.length > 3 || (process.argv[2] && process.argv[2] !== "--list")) throw new Error("Run bun run switch:image [--list]");
@@ -19,7 +20,4 @@ const main = async (): Promise<void> => {
   process.stdout.write(`Selected ${style}. Run bun run image:start before bun run image.\n`);
 };
 
-await main().catch((error: Error) => {
-  process.stderr.write(`Image selection failed: ${error.message}\n`);
-  process.exitCode = 1;
-});
+await cli(main);

@@ -11,6 +11,8 @@ import { checkSandbox } from "./model--quality.sandbox";
 import type { QualityOptions, QualityResult, QualityRun, Task } from "./model--quality.types";
 import { checkCommit, extractCode, hasForbiddenEvaluation, longPrompt, looping, orderTasks, parseOptions } from "./model--quality.utils";
 import { required } from "../env--read/env--read";
+import { cli } from "../cli--run/cli--run";
+import { runRemote, sshHost } from "../ssh--run/ssh--run";
 
 const root = path.resolve(import.meta.dir, "../..");
 
@@ -144,8 +146,7 @@ const supportedHint = (model: string): string => {
 
 const main = async (): Promise<void> => {
   const input = parseOptions(process.argv.slice(2));
-  const host = required("AI_SSH_HOST");
-  if (!/^[A-Za-z0-9._-]+$/.test(host)) throw new Error("AI_SSH_HOST must be an SSH config alias");
+  const host = sshHost();
   const { api, context, tokenizer } = await server();
   if (input.maxTokens + contextHeadroom >= context) throw new Error("--max-tokens leaves no prompt space - reduce the output cap");
   // Without --context the padded target fills the allocation the server reports, so a run uses the whole rung instead
@@ -190,7 +191,4 @@ const main = async (): Promise<void> => {
   await runTasks({ effortPlan, api, context, tokenizer, host, options, fixtures, prompts: new Map() }, tasks);
 };
 
-await main().catch((error: Error) => {
-  process.stderr.write(`Quality run failed: ${error.message}\n`);
-  process.exitCode = 1;
-});
+await cli(main);

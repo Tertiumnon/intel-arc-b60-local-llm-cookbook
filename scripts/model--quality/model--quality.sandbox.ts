@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { gzipSync } from "node:zlib";
 
+import { runRemote } from "../ssh--run/ssh--run";
 import { sandboxImage } from "./model--quality.constants";
 import type { Task } from "./model--quality.types";
 
@@ -169,22 +170,17 @@ export const checkSandbox = async (options: {
   // Sourced tasks carry their symbol on the task (derived from the prompt's signature); hand-written tasks use the map.
   const symbol = task.symbol ?? handWrittenSymbols[task.id];
   if (!symbol || !task.tests) throw new Error(`Missing checker for ${task.id} - update model--quality.task.yml and the sandbox`);
-  if (!/^[A-Za-z0-9._-]+$/.test(host)) throw new Error("AI_SSH_HOST must be an SSH config alias");
   const token = randomUUID();
-  const command = sandboxRemoteCommand(remote);
-  const child = Bun.spawn(["ssh", "-o", "BatchMode=yes", host, command], { stdin: "pipe", stdout: "pipe", stderr: "pipe" });
-  child.stdin.write(JSON.stringify({ code, tests: task.tests, symbol, fixtures, token }));
-  child.stdin.end();
-  const [output, error, status] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-  if (status !== 0) throw new Error(`Quality sandbox failed: ${error.trim() || "check SSH and Docker on the AI server"}`);
-  let result: { token?: string; pass?: boolean; note?: string; timeout?: boolean };
+  const result = await runRemote({ host, args: [sandboxRemoteCommand(remote)], script: JSON.stringify({ code, tests: task.tests, symbol, fixtures, token }) });
+  if (result.code !== 0) throw new Error(`Quality sandbox failed: ${result.output.trim() || "check SSH and Docker on the AI server"}`);
+  let parsed: { token?: string; pass?: boolean; note?: string; timeout?: boolean };
   try {
-    result = JSON.parse(output);
+    parsed = JSON.parse(result.stdout);
   } catch {
     // An empty pipe means the answer called process.exit or the runtime died before the verdict was written.
     throw new Error("Quality sandbox produced no verdict; the answer ended the runtime before it finished");
   }
-  if (result.timeout) return { pass: false, note: "Answer or checks exceeded the 25-second sandbox limit" };
-  if (result.token !== token || typeof result.pass !== "boolean" || typeof result.note !== "string") throw new Error("Quality sandbox returned an invalid verdict - check the server image");
-  return { pass: result.pass, note: result.note };
+  if (parsed.timeout) return { pass: false, note: "Answer or checks exceeded the 25-second sandbox limit" };
+  if (parsed.token !== token || typeof parsed.pass !== "boolean" || typeof parsed.note !== "string") throw new Error("Quality sandbox returned an invalid verdict - check the server image");
+  return { pass: parsed.pass, note: parsed.note };
 };

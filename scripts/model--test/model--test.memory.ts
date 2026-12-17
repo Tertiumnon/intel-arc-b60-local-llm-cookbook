@@ -9,6 +9,7 @@
 // rather than in the unit's own cgroup. Everything else runs natively and its cgroup is the unit's. Summing VmRSS over
 // the cgroup covers both, and reports the whole engine rather than one lucky process name.
 import { spawn } from "node:child_process";
+import { sshHost } from "../ssh--run/ssh--run";
 
 export interface ServerMemory {
   peakMiB: number | null;
@@ -102,13 +103,12 @@ export function parseMemorySamples(output: string): ServerMemory {
 
 // Starts the probe over SSH. A host that is not configured yields no figures at all rather than a failed benchmark:
 // RAM is a diagnostic column, and .env may point at a server this workstation cannot reach by SSH.
-export function monitorServerMemory(host: string | undefined): MemoryMonitor {
-  if (host === undefined || host === "") {
+export const monitorServerMemory = (configuredHost: string | undefined): MemoryMonitor => {
+  if (configuredHost === undefined || configuredHost === "") {
     return { stop: async (): Promise<ServerMemory> => ({ peakMiB: null, highWaterMiB: null }) };
   }
-  const child = spawn("ssh", ["-o", "BatchMode=yes", host, memoryProbeScript()], {
-    stdio: ["ignore", "pipe", "ignore"],
-  });
+  const host = sshHost();
+  const child = spawn("ssh", ["-o", "BatchMode=yes", host, memoryProbeScript()], { stdio: ["ignore", "pipe", "ignore"] });
   let output = "";
   child.on("error", (): void => {});
   child.stdout.on("data", (chunk: Buffer): void => {

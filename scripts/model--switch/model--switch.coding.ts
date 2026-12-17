@@ -6,6 +6,8 @@ import { loadYaml } from "../yaml/yaml";
 import { preferredContext, type Service } from "./model--switch.constants";
 import { detectHardware, describeHardware } from "./model--switch.hardware";
 import { strataModels } from "./model--switch.registry";
+import { cli } from "../cli--run/cli--run";
+import { sshHost } from "../ssh--run/ssh--run";
 
 type Preset = { service: Service; model: string; context: number; mtp: boolean; profile?: string; tts?: boolean; note?: string; tested?: boolean };
 
@@ -154,9 +156,8 @@ const contextLabels = (model: CodingModel, hardware: string): string[] =>
 
 const main = async (): Promise<void> => {
   if (process.argv.length !== 2) throw new Error("Run bun run switch:coding without arguments");
-  const sshHost = Bun.env.AI_SSH_HOST?.trim();
-  if (!sshHost) throw new Error("Set AI_SSH_HOST in the root .env");
-  const detected = await detectHardware(sshHost);
+  const host = sshHost();
+  const detected = await detectHardware(host);
   const hardware = describeHardware(detected);
   const presets = await loadYaml<Record<string, Preset | string>>(new URL("./model--switch.preset.yml", import.meta.url));
   const engines = codingEngines(presets);
@@ -199,9 +200,4 @@ const main = async (): Promise<void> => {
   }
 };
 
-if (import.meta.main) {
-  await main().catch((error: Error) => {
-    process.stderr.write(`Model selection failed: ${error.message}\n`);
-    process.exitCode = 1;
-  });
-}
+if (import.meta.main) await cli(main);

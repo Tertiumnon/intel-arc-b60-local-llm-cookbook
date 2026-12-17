@@ -241,11 +241,15 @@ test("only levels the chat template is known to accept are requested", () => {
 });
 
 test("comparison rejects unsupported allocations and task counts before switching models", async () => {
-  for (const args of [["--allocation=32768"], ["--allocation=65536", "--limit=6"]]) {
+  const refusals: Array<[string[], string]> = [
+    [["--allocation=32768"], "Choose --allocation="],
+    [["--allocation=65536", "--limit=6"], "Invalid effort, limit or temperature"],
+  ];
+  for (const [args, expected] of refusals) {
     const child = Bun.spawn([process.execPath, "scripts/model--quality/model--quality.compare.ts", ...args], { stdout: "pipe", stderr: "pipe" });
     const [status, error] = await Promise.all([child.exited, new Response(child.stderr).text()]);
     expect(status).toBe(1);
-    expect(error).toContain("Comparison failed");
+    expect(error).toContain(expected);
   }
 });
 

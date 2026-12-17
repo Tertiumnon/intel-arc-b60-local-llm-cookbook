@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { required } from "../env--read/env--read";
+import { runScript, sshHost } from "../ssh--run/ssh--run";
 
 // Usage:
 //   bun run install:server               report drift between server/ and the SSH host (read-only)
@@ -42,21 +42,11 @@ const collect = async (dir: string, prefix = ""): Promise<MirroredFile[]> => {
 
 const sha256 = async (path: string): Promise<string> => createHash("sha256").update(await readFile(path)).digest("hex");
 
-const sshHost = required("AI_SSH_HOST");
+const host = sshHost();
 const files = (await collect(SOURCE)).sort((a, b) => a.rel.localeCompare(b.rel));
 if (files.length === 0) throw new Error(`No files found under ${SOURCE}; the mirror folder is empty`);
 
-const runRemote = async (script: string): Promise<string> => {
-  const proc = Bun.spawn(["ssh", "-o", "BatchMode=yes", sshHost, "bash", "-s"], {
-    stdin: new TextEncoder().encode(script),
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
-  const code = await proc.exited;
-  if (code !== 0) throw new Error(`ssh ${sshHost} failed (exit ${code}):\n${err}`);
-  return out;
-};
+const runRemote = async (script: string): Promise<string> => (await runScript(host, script)).stdout;
 
 // Files whose live copy must equal the repo: the helper and sudo rules. Unit baselines under
 // /etc/systemd/system are templates; the helper rewrites them at every switch.
@@ -112,12 +102,12 @@ for (const file of changed) {
 const staging = `/tmp/server-install-${process.pid}`;
 await runRemote(`set -euo pipefail\nrm -rf "${staging}"\nmkdir -p "${staging}"`);
 for (const [index, file] of changed.entries()) {
-  const proc = Bun.spawn(["scp", "-o", "BatchMode=yes", join(SOURCE, file.rel), `${sshHost}:${staging}/staged-${index}`], {
+  const proc = Bun.spawn(["scp", "-o", "BatchMode=yes", join(SOURCE, file.rel), `${host}:${staging}/staged-${index}`], {
     stdout: "inherit",
     stderr: "inherit",
   });
   const code = await proc.exited;
-  if (code !== 0) throw new Error(`scp of ${file.rel} failed; check ssh access to ${sshHost}`);
+  if (code !== 0) throw new Error(`scp of ${file.rel} failed; check ssh access to ${host}`);
 }
 
 const installScript = `set -euo pipefail

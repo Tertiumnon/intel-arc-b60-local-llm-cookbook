@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { spawn } from "node:child_process";
+import { requireSuccess, runScript } from "../ssh--run/ssh--run";
 
 export type Gpu = { name: string; vramGb: number };
 export type Hardware = { gpus: Gpu[]; systemRamGb: number };
@@ -65,23 +65,8 @@ print(json.dumps({"gpus": [{"name": g["name"], "vramGb": g["vramGb"]} for g in g
 PY
 `;
 
-const runSsh = (sshHost: string, script: string): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const child = spawn("ssh", ["-o", "BatchMode=yes", sshHost, "bash", "-s"], { stdio: ["pipe", "pipe", "pipe"] });
-    let output = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      output += chunk.toString();
-    });
-    child.stderr.on("data", (chunk: Buffer) => {
-      output += chunk.toString();
-    });
-    child.on("error", reject);
-    child.on("close", (code) => (code === 0 ? resolve(output) : reject(new Error(`Hardware detection failed on ${sshHost} (exit ${code}): ${output.trim()}`))));
-    child.stdin.end(script);
-  });
-
-export const detectHardware = async (sshHost: string): Promise<Hardware> => {
-  const data = JSON.parse(await runSsh(sshHost, detectScript)) as Hardware;
+export const detectHardware = async (host: string): Promise<Hardware> => {
+  const data = JSON.parse(requireSuccess(host, await runScript(host, detectScript))) as Hardware;
   if (!Array.isArray(data.gpus) || !data.gpus.length || !data.gpus.every((gpu) => gpu.name && gpu.vramGb > 0) || !Number.isFinite(data.systemRamGb)) {
     throw new Error(`Hardware detection returned an unexpected result: ${JSON.stringify(data)}`);
   }

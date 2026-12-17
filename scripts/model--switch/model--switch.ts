@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
-import { spawn } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { cli } from "../cli--run/cli--run";
+import { requireSuccess, runRemote, sshHost } from "../ssh--run/ssh--run";
 import { loadYaml } from "../yaml/yaml";
 import { required } from "../env--read/env--read";
 import { contextSizes, services, type Service } from "./model--switch.constants";
@@ -13,41 +14,16 @@ const root = path.resolve(import.meta.dir, "../..");
 const envFile = path.join(root, ".env");
 const safeRepo = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const safeFile = /^[A-Za-z0-9][A-Za-z0-9._-]*\.gguf$/i;
+const HELPER = "/usr/local/sbin/llama-model-switch";
 
-function modelSpec(repoName: string, fileName: string) {
+const modelSpec = (repoName: string, fileName: string): { repo: string; file: string; local: string } => {
   const repo = required(repoName);
   const file = required(fileName);
   if (!safeRepo.test(repo) || !safeFile.test(file)) {
     throw new Error(`${repoName} must be owner/repo and ${fileName} must be a GGUF basename`);
   }
   return { repo, file, local: `${repo.split("/")[0]}__${file}` };
-}
-
-async function command(exe: string, args: string[], input?: string) {
-  return new Promise<{ code: number; output: string }>((resolve, reject) => {
-    const child = spawn(exe, args, { cwd: root, stdio: ["pipe", "pipe", "pipe"] });
-    let output = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      const text = chunk.toString();
-      output += text;
-      process.stdout.write(text);
-    });
-    child.stderr.on("data", (chunk: Buffer) => {
-      const text = chunk.toString();
-      output += text;
-      process.stderr.write(text);
-    });
-    child.on("error", reject);
-    child.on("close", (code) => resolve({ code: code ?? 1, output }));
-    child.stdin.end(input);
-  });
-}
-
-async function checked(exe: string, args: string[], input?: string) {
-  const result = await command(exe, args, input);
-  if (result.code !== 0) throw new Error(`${exe} failed with exit code ${result.code}`);
-  return result.output;
-}
+};
 
 const downloadScript = `set -euo pipefail
 repo="$1"; file="$2"; owner="$3"
@@ -61,17 +37,17 @@ ln "$source" "$target"
 echo "Downloaded $target"
 `;
 
-function vscodePath(): string {
+const vscodePath = (): string => {
   if (Bun.env.VSCODE_MODELS_FILE) return Bun.env.VSCODE_MODELS_FILE;
   if (process.platform === "win32") return path.join(required("APPDATA"), "Code", "User", "chatLanguageModels.json");
   if (process.platform === "darwin") return path.join(homedir(), "Library", "Application Support", "Code", "User", "chatLanguageModels.json");
   return path.join(homedir(), ".config", "Code", "User", "chatLanguageModels.json");
-}
+};
 
 type VsModel = Record<string, unknown> & { id?: string; url?: string };
 type VsProvider = Record<string, unknown> & { models: VsModel[] };
 
-async function updateVsCode(modelId: string, context: number, vision: boolean, service: string, url: string, samplingParams: RequestParams | undefined) {
+const updateVsCode = async ({ modelId, context, vision, service, url, samplingParams }: { modelId: string; context: number; vision: boolean; service: Service; url: string; samplingParams: RequestParams | undefined }): Promise<void> => {
   const file = vscodePath();
   let providers: VsProvider[];
   let original = "";
@@ -140,9 +116,9 @@ async function updateVsCode(modelId: string, context: number, vision: boolean, s
   await writeFile(path.join(root, "dist", "pi.json"), `${JSON.stringify(piConfig, null, 2)}\n`);
   console.log(`VS Code: ${file}`);
   console.log(JSON.stringify(model, null, 2));
-}
+};
 
-async function updateEnv(modelId: string, port: number, version: string, extra: Record<string, string> = {}) {
+const updateEnv = async ({ modelId, port, version, extra = {} }: { modelId: string; port: number; version: string; extra?: Record<string, string> }): Promise<void> => {
   let content = await readFile(envFile, "utf8");
   for (const [name, value] of Object.entries({ AI_API_PORT: String(port), AI_API_URL: `http://\${AI_SERVER_HOST}:\${AI_API_PORT}/${version}`, AI_MODEL_ID: modelId, SPEED_TEST_MODEL: modelId, ...extra })) {
     const line = `${name}=${value}`;
@@ -150,9 +126,9 @@ async function updateEnv(modelId: string, port: number, version: string, extra: 
     content = pattern.test(content) ? content.replace(pattern, line) : `${content.trimEnd()}\n${line}\n`;
   }
   await writeFile(envFile, content);
-}
+};
 
-async function checkTts(url: string, modelId: string) {
+const checkTts = async (url: string, modelId: string): Promise<void> => {
   const headers = { Authorization: `Bearer ${required("AI_API_KEY")}` };
   const health = await fetch(`${url.slice(0, -3)}/health`, { headers, signal: AbortSignal.timeout(10000) });
   if (!health.ok) throw new Error("speech model health check failed");
@@ -161,9 +137,9 @@ async function checkTts(url: string, modelId: string) {
     throw new Error(`${modelId} is missing from /models`);
   }
   console.log(`Health check passed: ${modelId}. Try: bun run tts "Hello"`);
-}
+};
 
-async function checkModel(url: string, modelId: string, service: string) {
+const checkModel = async (url: string, modelId: string, service: string): Promise<void> => {
   const headers = { Authorization: `Bearer ${required("AI_API_KEY")}` };
   // openvino and xe-serve have no /health, and Xenithium answers it with a bare 200 and no body, so for those three
   // the model listing is the check.
@@ -185,7 +161,7 @@ async function checkModel(url: string, modelId: string, service: string) {
     throw new Error(`${service} simple response check failed (HTTP ${response.status})`);
   }
   console.log(`Health and response checks passed: ${modelId}`);
-}
+};
 
 type Preset = { service: Service; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; profile?: string; tts?: boolean; note?: string; params?: RequestParams };
 const presetsFile = path.join(import.meta.dir, "model--switch.preset.yml");
@@ -193,7 +169,7 @@ const samplingFile = path.join(import.meta.dir, "model--switch.sampling.yml");
 const samplingKeys = { temperature: [0, 2], top_p: [0, 1], top_k: [1, 1000], min_p: [0, 1], presence_penalty: [-100, 100], repeat_penalty: [0, 100] } as const;
 type SamplingKey = keyof typeof samplingKeys;
 
-async function samplingFor(file: string): Promise<string> {
+const samplingFor = async (file: string): Promise<string> => {
   const data = await loadYaml<Record<string, Partial<Record<SamplingKey, number>> | string>>(samplingFile);
   const entry = data[file];
   if (typeof entry === "string" || entry === undefined) return "-";
@@ -204,14 +180,14 @@ async function samplingFor(file: string): Promise<string> {
     return `${key}=${value}`;
   });
   return parts.filter((part): part is string => part !== null).join(" ") || "-";
-}
+};
 
-async function loadPresets(): Promise<Record<string, Preset>> {
+const loadPresets = async (): Promise<Record<string, Preset>> => {
   const data = await loadYaml<Record<string, Preset | string>>(presetsFile);
   return Object.fromEntries(Object.entries(data).filter((entry): entry is [string, Preset] => typeof entry[1] !== "string"));
-}
+};
 
-async function main() {
+const main = async (): Promise<void> => {
   const options = process.argv.slice(2);
   if (options.includes("--list-presets")) {
     for (const [name, preset] of Object.entries(await loadPresets())) {
@@ -220,6 +196,13 @@ async function main() {
     }
     return;
   }
+  const host = sshHost();
+  // Everything runs on the server through the root helper, so output streams while it works: a download or an engine
+  // start takes minutes and a silent switch looks like a hang.
+  const helper = async (args: string[], script?: string): Promise<string> =>
+    requireSuccess(host, await runRemote({ host, args, script, live: true }));
+  const download = async (repo: string, file: string, script: string): Promise<string> =>
+    helper(["bash", "-s", "--", repo, file, repo.split("/")[0]], script);
   const benchmark = options.includes("--benchmark");
   const presetName = options.find((arg) => arg.startsWith("--preset="))?.slice(9);
   const contextArg = options.find((arg) => arg.startsWith("--context="))?.slice(10);
@@ -251,8 +234,6 @@ async function main() {
   if (contextArg && service === "llama") Bun.env.MODEL_CONTEXT_TOKENS = contextArg;
   // A preset's fields win outright; an arcis switch with no preset still gets the loop cut, and nothing else does.
   const params = validateParams(presetName ?? `--service=${service}`, preset?.params ?? (service === "arcis" ? { thinking_budget_tokens: 8192 } : undefined));
-  const sshHost = required("AI_SSH_HOST");
-  if (!/^[A-Za-z0-9._-]+$/.test(sshHost)) throw new Error("AI_SSH_HOST must be an SSH config alias");
   const port = 8080;
   const version = service === "openvino" ? "v3" : "v1";
   const url = `http://${required("AI_SERVER_HOST")}:${port}/${version}`;
@@ -285,8 +266,8 @@ async function main() {
     if (Boolean(projectorRepo) !== Boolean(projectorFile)) throw new Error("Set both HF_MMPROJ_REPO and HF_MMPROJ_FILE, or neither");
     const projector = projectorRepo ? modelSpec("HF_MMPROJ_REPO", "HF_MMPROJ_FILE") : null;
     console.log(`Target: ${model.repo}/${model.file}`);
-    await checked("ssh", ["-o", "BatchMode=yes", sshHost, "bash", "-s", "--", model.repo, model.file, model.repo.split("/")[0]], downloadScript);
-    if (projector) await checked("ssh", ["-o", "BatchMode=yes", sshHost, "bash", "-s", "--", projector.repo, projector.file, projector.repo.split("/")[0]], downloadScript);
+    await download(model.repo, model.file, downloadScript);
+    if (projector) await download(projector.repo, projector.file, downloadScript);
     const sampling = await samplingFor(model.file);
     // A preset may ask for a helper-side flag set (the Qwen4 engram/expert flags); the helper only accepts the names
     // it defines itself, so anything else fails there with its own list.
@@ -294,7 +275,7 @@ async function main() {
     if (profile && !/^[a-z0-9][a-z0-9-]*$/.test(profile)) throw new Error("--profile must be a lowercase name such as qwen4");
     // ssh joins argv into one shell line, so the space-separated sampling list must be quoted.
     const samplingArg = sampling === "-" ? "-" : `'${sampling}'`;
-    await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "llama", model.local, String(context), mtp, projector?.local ?? "-", samplingArg, ...(profile ? [`--profile=${profile}`] : [])]);
+    await helper(["sudo", "-n", HELPER, "--service", "llama", model.local, String(context), mtp, projector?.local ?? "-", samplingArg, ...(profile ? [`--profile=${profile}`] : [])]);
     id = `/models/${model.local}`;
     description = `${model.repo}/${model.file}`;
     vision = Boolean(projector);
@@ -303,7 +284,7 @@ async function main() {
     // No default: the runner tags installed on the server are unknown until a model is downloaded.
     if (!modelArg) throw new Error("xenithium requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/Xenithium/run-*.sh");
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`xenithium --model must be an installed runner tag such as qwen38-27b-w4a16, got ${modelArg}`);
-    const result = await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "xenithium", modelArg, ...(contextArg ? [contextArg] : [])]);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "xenithium", modelArg, ...(contextArg ? [contextArg] : [])]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("xenithium helper did not report model ID and context; install the runner as described in content/setup.md");
@@ -312,7 +293,7 @@ async function main() {
     // No default: the runner tags installed on the server are unknown until a checkpoint is downloaded.
     if (!modelArg) throw new Error("xe-serve requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/xe-serve/run-*.sh");
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`xe-serve --model must be an installed runner tag such as qwen4-35b-exl3-3.65, got ${modelArg}`);
-    const result = await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "xe-serve", modelArg, ...(contextArg ? [contextArg] : [])]);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "xe-serve", modelArg, ...(contextArg ? [contextArg] : [])]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("xe-serve helper did not report model ID and context; install the runner as described in content/code_generation/INSTALL.md");
@@ -340,7 +321,7 @@ async function main() {
     // the current one on first start.
     if (strataModel.requires) {
       const shape = strataModel.requires.component.replace(/^strata-/, "").replaceAll("-", "_");
-      const listing = await checked("ssh", ["-o", "BatchMode=yes", sshHost, `ls -1 "$HOME/.local/share/strata/components/shapes/${shape}/engine" 2>/dev/null || true`]);
+      const listing = await helper([`ls -1 "$HOME/.local/share/strata/components/shapes/${shape}/engine" 2>/dev/null || true`]);
       const installed = listing
         .split(/\r?\n/)
         .map((line) => /^(\d+\.\d+\.\d+)-/.exec(line.trim())?.[1])
@@ -415,8 +396,8 @@ else:
 PY
 fi
 `;
-    await checked("ssh", ["-o", "BatchMode=yes", sshHost, "bash", "-s", "--", family, quant, contextArg ?? "0", tag], setup);
-    const result = await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "strata", contextArg ? `${tag}-ctx${contextArg}` : tag]);
+    await helper(["bash", "-s", "--", family, quant, contextArg ?? "0", tag], setup);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "strata", contextArg ? `${tag}-ctx${contextArg}` : tag]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("Strata helper did not report model ID and context");
@@ -428,7 +409,7 @@ fi
     // ARCIS_MAX_CONTEXT is the ceiling the helper enforces.
     if (!modelArg) throw new Error("arcis requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/arcis/run-*.sh");
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`arcis --model must be an installed runner tag such as qwen4-35b-w4a16, got ${modelArg}`);
-    const result = await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "arcis", modelArg, ...(contextArg ? [contextArg] : [])]);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "arcis", modelArg, ...(contextArg ? [contextArg] : [])]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("arcis helper did not report model ID and context; install the runner as described in content/code_generation/INSTALL.md");
@@ -437,7 +418,7 @@ fi
     if (service !== "openvino") throw new Error(`unknown service ${service}; use --service=${services.join("|")}`);
     const selected = modelArg ?? "OpenVINO/Qwen3-Coder-30B-A3B-Instruct-int4-ov";
     if (!selected.startsWith("OpenVINO/") || !safeRepo.test(selected)) throw new Error("openvino --model must be an OpenVINO/REPO Hugging Face model");
-    const result = await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "openvino", selected]);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "openvino", selected]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? selected;
     context = Number(Bun.env.MODEL_CONTEXT_TOKENS || 16384);
     description = selected;
@@ -452,14 +433,14 @@ fi
     console.log(`Selected ${service}: ${description}${details}; client settings left unchanged`);
     return;
   }
-  await updateEnv(id, port, version, extraEnv);
+  await updateEnv({ modelId: id, port, version, extra: extraEnv });
   Bun.env.AI_API_URL = url;
   Bun.env.AI_MODEL_ID = id;
   Bun.env.SPEED_TEST_MODEL = id;
-  await updateVsCode(id, context, vision, service, url, params);
+  await updateVsCode({ modelId: id, context, vision, service, url, samplingParams: params });
 
   console.log(`Selected ${service}: ${description}${details}; request params: ${paramsText(params)}`);
-}
+};
 
 main().catch((error) => {
   console.error(`\nModel workflow failed: ${(error as Error).message}`);

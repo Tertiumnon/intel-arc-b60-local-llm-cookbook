@@ -1,6 +1,8 @@
 #!/usr/bin/env bun
 import { REPO_OF_ENGINE, XENITHIUM_BRANCH, XENITHIUM_DIR } from "../engine--update/engine--update.constants";
-import { checkoutTag, cli, latestRelease, requireSuccess, runOnServer, sshHostOrThrow } from "../engine--update/engine--update.utils";
+import { checkoutTag, latestRelease } from "../engine--update/engine--update.utils";
+import { requireSuccess, runScript, sshHost } from "../ssh--run/ssh--run";
+import { cli } from "../cli--run/cli--run";
 
 // Usage:
 //   bun run update:engine:xenithium                  move the checkout to the newest release tag
@@ -11,10 +13,10 @@ import { checkoutTag, cli, latestRelease, requireSuccess, runOnServer, sshHostOr
 // scripts/xenithium.build-jobs.patch applied to the checkout first. So this command moves the source
 // and prints the build commands instead of running them; see content/setup.md section 8.
 
-const host = sshHostOrThrow();
+const host = sshHost();
 const requestedTag = Bun.argv.find((argument) => argument.startsWith("--tag="))?.slice("--tag=".length);
 
-const currentTag = async (): Promise<string> => requireSuccess(host, await runOnServer(host, `git -C ${XENITHIUM_DIR} describe --tags`)).trim().replace(/^v/, "");
+const currentTag = async (): Promise<string> => requireSuccess(host, await runScript(host, `git -C ${XENITHIUM_DIR} describe --tags`)).trim().replace(/^v/, "");
 
 const targetTag = async (): Promise<string> => {
   if (requestedTag) return requestedTag.replace(/^v/, "");

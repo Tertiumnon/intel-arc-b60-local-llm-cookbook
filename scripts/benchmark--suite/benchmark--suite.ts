@@ -51,6 +51,8 @@ const parseOptions = (argv: readonly string[]): Options => {
 
 import type { Command } from "./benchmark--suite.plan";
 import { required } from "../env--read/env--read";
+import { sshHost } from "../ssh--run/ssh--run";
+import { cli } from "../cli--run/cli--run";
 
 const run = async (command: Command, env: Record<string, string> = {}): Promise<{ code: number; output: string }> => {
   const proc = spawn("bun", [...commandLine(root, command)], { cwd: root, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
@@ -182,7 +184,7 @@ const save = async (folder: string, suite: SuiteRun): Promise<void> => {
 };
 
 const main = async (): Promise<void> => {
-  required("AI_SSH_HOST");
+  sshHost();
   required("AI_API_KEY");
   const options = parseOptions(process.argv.slice(2));
   const matrixFile = path.isAbsolute(options.matrix) ? options.matrix : path.join(root, options.matrix);
@@ -293,7 +295,4 @@ const main = async (): Promise<void> => {
   }
 };
 
-await main().catch((error: Error) => {
-  process.stderr.write(`${error.message}\n`);
-  process.exitCode = 1;
-});
+await cli(main);

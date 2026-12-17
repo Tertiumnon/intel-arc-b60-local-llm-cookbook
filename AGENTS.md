@@ -10,7 +10,9 @@ drive the server over SSH and call its API on port `8080`.
   `recommendations`, `results`. Per task: `text_generation/`, `code_generation/`, `image_generation/`,
   `3d_generation/`, `text_to_speech/`, each with `INSTALL.md`, `TEST.md`, `USAGE.md`. Change docs together with the code they describe.
 - `scripts/` — Bun + TypeScript commands, one directory each, named `area--action/area--action.ts`
-  (`model--switch`, `model--test`, `image--start`, ...). Run them through `package.json` scripts.
+  (`model--switch`, `model--test`, `image--start`, ...). Run them through `package.json` scripts. Two of them are shared
+  rather than commands: `ssh--run/` is the only way a script reaches the server (alias validation, one runner,
+  `requireSuccess`) and `cli--run/` is the only way a command ends (one message on stderr, exit 1).
 - `.agents/skills/adding-new-engines-or-models/SKILL.md` — the project skill (runbook) for adding a model or an
   engine: the three layers that must agree
   (client, helper, server files), the engine capability gate, a wiring checklist and a failure-mode catalogue. Read it

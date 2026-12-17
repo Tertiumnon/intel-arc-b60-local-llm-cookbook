@@ -1,7 +1,9 @@
 #!/usr/bin/env bun
 import { ROLLBACK_DIR, STRATA_CLI, STRATA_DIR, STRATA_MODEL_RUNNING_EXIT } from "../engine--update/engine--update.constants";
-import { checkoutBranch, cli, isNewerVersion, requireSuccess, runOnServer, servingUnits, sshHostOrThrow, staleStrataEngines } from "../engine--update/engine--update.utils";
+import { checkoutBranch, isNewerVersion, servingUnits, staleStrataEngines } from "../engine--update/engine--update.utils";
+import { requireSuccess, runScript, sshHost } from "../ssh--run/ssh--run";
 import type { StrataUpdateCheck } from "../engine--update/engine--update.types";
+import { cli } from "../cli--run/cli--run";
 
 // Usage:
 //   bun run update:engine:strata                  move to the newest Strata and swap stale engine components
@@ -22,17 +24,17 @@ import type { StrataUpdateCheck } from "../engine--update/engine--update.types";
 // /models/Strata/.cookbook-rollback/<timestamp>/ first, which is what `bun run rollback:engine:strata`
 // restores. The service unit and the llama.cpp helper are never touched here.
 
-const host = sshHostOrThrow();
+const host = sshHost();
 
-const installedTag = async (): Promise<string> => requireSuccess(host, await runOnServer(host, `git -C ${STRATA_DIR} describe --tags`)).trim();
+const installedTag = async (): Promise<string> => requireSuccess(host, await runScript(host, `git -C ${STRATA_DIR} describe --tags`)).trim();
 
 const assertCleanCheckout = async (): Promise<void> => {
-  const dirty = requireSuccess(host, await runOnServer(host, `git -C ${STRATA_DIR} status --porcelain --untracked-files=no | head -5`)).trim();
+  const dirty = requireSuccess(host, await runScript(host, `git -C ${STRATA_DIR} status --porcelain --untracked-files=no | head -5`)).trim();
   if (dirty) throw new Error(`The Strata checkout has local changes to tracked files; commit or discard them on the server first:\n${dirty}`);
 };
 
 const newestVersion = async (): Promise<{ version: string; check: StrataUpdateCheck }> => {
-  const result = await runOnServer(host, `${STRATA_CLI} update --check --output json`);
+  const result = await runScript(host, `${STRATA_CLI} update --check --output json`);
   const check = JSON.parse(requireSuccess(host, result)) as StrataUpdateCheck;
   const version = check.app.offered;
   if (!version) throw new Error("The Strata update feed offered no app version; run `strata update --check` by hand on the server");
@@ -51,18 +53,18 @@ const backupState = async (tag: string): Promise<string> => {
     `for file in *.json run-*.sh; do [ -e "$file" ] && cp -a "$file" "$dir/configs/"; done`,
     `echo "$dir"`,
   ].join("\n");
-  const dir = requireSuccess(host, await runOnServer(host, script)).trim();
+  const dir = requireSuccess(host, await runScript(host, script)).trim();
   if (!dir.startsWith(ROLLBACK_DIR)) throw new Error(`Strata did not report a rollback folder under ${ROLLBACK_DIR}; stop and check the server before updating`);
   return dir;
 };
 
 const refreshInstall = async (): Promise<void> => {
   const script = [`cd ${STRATA_DIR}`, `./setup.sh --update < /dev/null`].join("\n");
-  console.log(requireSuccess(host, await runOnServer(host, script)));
+  console.log(requireSuccess(host, await runScript(host, script)));
 };
 
 const swapEngine = async (): Promise<void> => {
-  const result = await runOnServer(host, `${STRATA_CLI} update --yes`);
+  const result = await runScript(host, `${STRATA_CLI} update --yes`);
   if (result.code === STRATA_MODEL_RUNNING_EXIT) {
     throw new Error(
       "Strata still reports a serving model although every managed service is stopped; a stray process may hold port 8080 (check with: ssh <host> 'ss -ltnp | grep 8080')",
@@ -79,7 +81,7 @@ const summaryOf = (check: StrataUpdateCheck): string =>
 const activeServingUnits = async (): Promise<readonly string[]> => {
   const units = await servingUnits();
   const script = [`for unit in ${units.join(" ")}; do`, '  if systemctl is-active --quiet "$unit"; then echo "$unit"; fi', "done"].join("\n");
-  return requireSuccess(host, await runOnServer(host, script))
+  return requireSuccess(host, await runScript(host, script))
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
@@ -88,10 +90,10 @@ const activeServingUnits = async (): Promise<readonly string[]> => {
 const changeUnits = async (action: "stop" | "start", units: readonly string[]): Promise<void> => {
   if (units.length === 0) return;
   const script = ["set -euo pipefail", ...units.map((unit) => `sudo -n systemctl ${action} "${unit}"`)].join("\n");
-  requireSuccess(host, await runOnServer(host, script));
+  requireSuccess(host, await runScript(host, script));
 };
 
-const portHeld = async (): Promise<boolean> => (await runOnServer(host, "ss -ltn | grep -q ':8080 '")).code === 0;
+const portHeld = async (): Promise<boolean> => (await runScript(host, "ss -ltn | grep -q ':8080 '")).code === 0;
 
 await cli(async () => {
   const currentTag = await installedTag();

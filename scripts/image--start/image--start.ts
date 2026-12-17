@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { $ } from "bun";
 import { required } from "../env--read/env--read";
+import { sshHost } from "../ssh--run/ssh--run";
 
 /**
  * image--start.ts
@@ -13,8 +14,7 @@ import { required } from "../env--read/env--read";
 
 const service = Bun.argv[2];
 if (service !== "comfyui" && service !== "comfyui3d") throw new Error("Pass comfyui or comfyui3d");
-const sshHost = required("AI_SSH_HOST");
-if (!/^[A-Za-z0-9._-]+$/.test(sshHost)) throw new Error("AI_SSH_HOST must be an SSH config alias");
+const host = sshHost();
 
-await $`ssh -o BatchMode=yes ${sshHost} sudo -n /usr/local/sbin/llama-model-switch --service ${service}`;
+await $`ssh -o BatchMode=yes ${host} sudo -n /usr/local/sbin/llama-model-switch --service ${service}`;
 console.log(`ComfyUI (${service}): http://${required("AI_SERVER_HOST")}:8080`);

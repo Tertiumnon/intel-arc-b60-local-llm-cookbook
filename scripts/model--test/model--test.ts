@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { cli } from "../cli--run/cli--run";
 import { monitorServerMemory } from "./model--test.memory";
 
 /**

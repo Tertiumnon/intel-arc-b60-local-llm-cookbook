@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { $ } from "bun";
 import rawModelCatalog from "./image--download.model.yml";
-import { required } from "../env--read/env--read";
+import { sshHost } from "../ssh--run/ssh--run";
 
 /**
  * image--download.ts
@@ -27,10 +27,9 @@ echo "Downloaded $target"
 
 const name = Bun.argv[2] as keyof typeof models;
 if (!(name in models)) throw new Error(`Pass one of: ${Object.keys(models).join(", ")}`);
-const sshHost = required("AI_SSH_HOST");
-if (!/^[A-Za-z0-9._-]+$/.test(sshHost)) throw new Error("AI_SSH_HOST must be an SSH config alias");
+const host = sshHost();
 
 console.log(models[name].note);
 for (const { repo, file, dir } of models[name].files) {
-  await $`ssh -o BatchMode=yes ${sshHost} bash -s -- ${repo} ${file} ${dir ?? ""} < ${new Response(remoteScript)}`;
+  await $`ssh -o BatchMode=yes ${host} bash -s -- ${repo} ${file} ${dir ?? ""} < ${new Response(remoteScript)}`;
 }

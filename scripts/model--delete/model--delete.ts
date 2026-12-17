@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
-import { spawn } from "node:child_process";
-import { required } from "../env--read/env--read";
+import { cli } from "../cli--run/cli--run";
+import { requireSuccess, runScript, sshHost } from "../ssh--run/ssh--run";
 
 // Usage:
 //   bun run delete                         list GGUF files and OpenVINO models (read-only)
@@ -9,9 +9,6 @@ import { required } from "../env--read/env--read";
 //   bun run delete -- --openvino=DIR [--yes]
 // Without --yes nothing is removed. A model referenced by a systemd unit or a
 // Strata config is refused.
-
-const safeName = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-
 
 const remoteScript = `set -euo pipefail
 mode="$1"; kind="$2"; name="\${3:-}"
@@ -71,18 +68,14 @@ if [ "$mode" = delete ]; then
 fi
 `;
 
-async function run(args: string[], input: string) {
-  return new Promise<number>((resolve, reject) => {
-    const child = spawn("ssh", ["-o", "BatchMode=yes", required("AI_SSH_HOST"), "bash", "-s", "--", ...args], {
-      stdio: ["pipe", "inherit", "inherit"],
-    });
-    child.on("error", reject);
-    child.on("close", (code) => resolve(code ?? 1));
-    child.stdin.end(input);
-  });
-}
+const safeName = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-async function main() {
+const run = async (host: string, args: string[]): Promise<void> => {
+  requireSuccess(host, await runScript(host, remoteScript, ["--", ...args], true));
+};
+
+const main = async (): Promise<void> => {
+  const host = sshHost();
   const options = process.argv.slice(2);
   const gguf = options.find((arg) => arg.startsWith("--gguf="))?.slice(7);
   const openvino = options.find((arg) => arg.startsWith("--openvino="))?.slice(11);
@@ -95,9 +88,9 @@ async function main() {
 
   if (gguf === undefined && openvino === undefined) {
     console.log("GGUF files (/models/gguf):");
-    if ((await run(["list", "gguf"], remoteScript)) !== 0) throw new Error("listing GGUF files failed");
+    await run(host, ["list", "gguf"]);
     console.log("\nOpenVINO models (/models/OpenVINO):");
-    if ((await run(["list", "openvino"], remoteScript)) !== 0) throw new Error("listing OpenVINO models failed");
+    await run(host, ["list", "openvino"]);
     return;
   }
 
@@ -106,10 +99,7 @@ async function main() {
   if (!safeName.test(name)) throw new Error("Name must be a plain file or directory name");
   const mode = execute ? "delete" : "plan";
   if (!execute) console.log("Dry run. Add --yes to delete.\n");
-  if ((await run([mode, kind, name], remoteScript)) !== 0) throw new Error(`${kind} ${name}: ${mode} failed`);
-}
+  await run(host, [mode, kind, name]);
+};
 
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
-});
+await cli(main);

@@ -9,6 +9,7 @@ import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning"
 import { updateComparisonPage } from "./model--quality.report";
 import type { Comparison, ComparisonRow, Task } from "./model--quality.types";
 import { codingArgs, codingModels } from "../model--switch/model--switch.coding";
+import { cli } from "../cli--run/cli--run";
 
 type Choice = ReturnType<typeof codingModels>[number];
 
@@ -155,7 +156,4 @@ Its template is only known to accept ${(reasoningSupportFor(choice.label).effort
   if (rows.some((row) => row.switchExit !== 0 || row.qualityExit !== 0)) process.exitCode = 1;
 };
 
-await main().catch((error: Error) => {
-  process.stderr.write(`Comparison failed: ${error.message}\n`);
-  process.exitCode = 1;
-});
+await cli(main);

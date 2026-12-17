@@ -4,6 +4,17 @@
 
 ### Changed
 
+- **One way to reach the server, one way to end a command.** Nine scripts validated `AI_SSH_HOST` with their own copy of
+  `/^[A-Za-z0-9._-]+$/` and four rebuilt `Bun.spawn(["ssh", "-o", "BatchMode=yes", ...])` around their own stdout/stderr
+  collectors, so the same alias check and the same stream handling lived in a dozen places; eight commands also carried
+  their own `main().catch(...)` tail with three different wordings, some of which printed a paraphrase instead of the
+  message the command threw. `scripts/ssh--run/ssh--run.ts` is now the single definition of both: `sshHost()` refuses
+  anything that is not an SSH config alias, `runRemote()`/`runScript()` run one command and collect its output (`live`
+  streams it while a download or an engine start works), and `requireSuccess()` turns a non-zero exit into an error naming
+  the host, the exit code and the output. `scripts/cli--run/cli--run.ts` holds the tail: the error's own message on one
+  line on stderr, exit 1. The wording is the user-visible part: a failing `bun run delete`, `switch`, `test:model:speed`
+  or quality comparison now prints what the command threw rather than a generic prefix.
+
 - **The quality suite is nine verified tasks - three easy, three medium, three complex.** `model--quality.task.yml`
   held 172 tasks: 17 hand-written ones that had been run on the B60 and 152 HumanEval tasks imported sight unseen.
   A default `bun run test:model:quality` therefore measured mostly unverified work and could not be compared with the

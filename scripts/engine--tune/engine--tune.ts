@@ -1,7 +1,10 @@
 #!/usr/bin/env bun
 import { parseTuneArgs, tokenKnob } from "./engine--tune.args";
 import { knobs, knobFor, tuneCommand } from "./engine--tune.knobs";
-import { required } from "../env--read/env--read";
+import { runRemote, sshHost } from "../ssh--run/ssh--run";
+import { cli } from "../cli--run/cli--run";
+
+const HELPER = "/usr/local/sbin/llama-model-switch";
 
 // Usage — each command is one experiment, and `bun run tune:list` shows what the unit carries right now:
 //   bun run tune:sparsefa        GGML_SYCL_SPARSE_FA=1      (upstream default 0)
@@ -18,16 +21,13 @@ import { required } from "../env--read/env--read";
 // Nothing is restarted here; the next model pick reloads the unit. No knob has been measured on this B60 yet.
 
 const helper = async (args: string[]): Promise<string> => {
-  const host = required("AI_SSH_HOST");
-  if (!/^[A-Za-z0-9._-]+$/.test(host)) throw new Error("AI_SSH_HOST must be an SSH config alias");
-  const proc = Bun.spawn(["ssh", "-o", "BatchMode=yes", host, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--sycl", ...args], { stdout: "pipe", stderr: "pipe" });
-  const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
-  const code = await proc.exited;
-  if (code !== 0) {
-    const detail = err.trim() || out.trim();
-    throw new Error(`The server refused the change (exit ${code})${detail ? `: ${detail}` : ""}. Install the current helper first with bun run install:server -- --apply`);
+  const host = sshHost();
+  const result = await runRemote({ host, args: ["sudo", "-n", HELPER, "--sycl", ...args] });
+  if (result.code !== 0) {
+    const detail = result.output.trim();
+    throw new Error(`The server refused the change (exit ${result.code})${detail ? `: ${detail}` : ""}. Install the current helper first with bun run install:server -- --apply`);
   }
-  return out;
+  return result.stdout;
 };
 
 const main = async (): Promise<void> => {
@@ -64,7 +64,4 @@ const main = async (): Promise<void> => {
   }
 };
 
-await main().catch((error: Error) => {
-  process.stderr.write(`${error.message}\n`);
-  process.exitCode = 1;
-});
+await cli(main);

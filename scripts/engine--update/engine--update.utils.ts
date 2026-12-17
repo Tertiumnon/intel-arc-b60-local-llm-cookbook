@@ -1,39 +1,7 @@
 import path from "node:path";
 import { RELEASE_API } from "./engine--update.constants";
-import type { GitHubRelease, RemoteResult, StrataUpdateCheck, VersionRow } from "./engine--update.types";
-import { required } from "../env--read/env--read";
-
-export const sshHostOrThrow = (): string => {
-  const host = required("AI_SSH_HOST");
-  if (!/^[A-Za-z0-9._-]+$/.test(host)) throw new Error(`AI_SSH_HOST must be an SSH config alias, got "${host}"`);
-  return host;
-};
-
-// Commands stop at the first problem and print what to do about it, not a stack trace.
-export const cli = async (main: () => Promise<void>): Promise<void> => {
-  try {
-    await main();
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
-  }
-};
-
-export const runOnServer = async (host: string, script: string): Promise<RemoteResult> => {
-  const child = Bun.spawn(["ssh", "-o", "BatchMode=yes", host, "bash", "-s"], {
-    stdin: new TextEncoder().encode(script),
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
-  const code = await child.exited;
-  return { code, output: `${out}${err}`.trimEnd() };
-};
-
-export const requireSuccess = (host: string, result: RemoteResult): string => {
-  if (result.code !== 0) throw new Error(`Command failed on ${host} (exit ${result.code}):\n${result.output}`);
-  return result.output;
-};
+import type { GitHubRelease, StrataUpdateCheck, VersionRow } from "./engine--update.types";
+import { requireSuccess, runScript } from "../ssh--run/ssh--run";
 
 export const latestRelease = async (repo: string): Promise<GitHubRelease> => {
   const response = await fetch(RELEASE_API(repo), { headers: { Accept: "application/vnd.github+json" } });
@@ -69,7 +37,7 @@ export const checkoutTag = async (host: string, dir: string, tag: string): Promi
     `git rev-parse -q --verify "${tag}^{commit}" > /dev/null || { echo "No Git tag ${tag} in ${dir}; list them with: git -C ${dir} tag --list" >&2; exit 3; }`,
     `git checkout --detach "${tag}"`,
   ].join("\n");
-  requireSuccess(host, await runOnServer(host, script));
+  requireSuccess(host, await runScript(host, script));
 };
 
 /**
@@ -86,10 +54,10 @@ export const checkoutBranch = async (host: string, dir: string, branch: string):
     `git checkout "${branch}"`,
     `git merge --ff-only "origin/${branch}"`,
   ].join("\n");
-  requireSuccess(host, await runOnServer(host, script));
-  // The tag gets its own call: runOnServer appends stderr after stdout, and git writes its
+  requireSuccess(host, await runScript(host, script));
+  // The tag gets its own call: runScript appends stderr after stdout, and git writes its
   // fetch/checkout messages to stderr, so the last line of a combined script would be one of those.
-  const tag = requireSuccess(host, await runOnServer(host, `git -C ${dir} describe --tags`)).trim();
+  const tag = requireSuccess(host, await runScript(host, `git -C ${dir} describe --tags`)).trim();
   if (!/^v?\d/.test(tag)) throw new Error(`Could not read a tag for ${dir} after moving to ${branch}; check it by hand: ssh <host> git -C ${dir} describe --tags`);
   return tag;
 };

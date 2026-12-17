@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { ROLLBACK_DIR, STRATA_CLI, STRATA_DIR } from "../engine--update/engine--update.constants";
-import { cli, requireSuccess, runOnServer, sshHostOrThrow } from "../engine--update/engine--update.utils";
+import { requireSuccess, runScript, sshHost } from "../ssh--run/ssh--run";
+import { cli } from "../cli--run/cli--run";
 
 // Usage:
 //   bun run rollback:engine:strata   put back the Strata version and configs the last update replaced
@@ -10,10 +11,10 @@ import { cli, requireSuccess, runOnServer, sshHostOrThrow } from "../engine--upd
 // (an engine switch between versions already installed; nothing is downloaded). It does not start
 // or restart any service: print the printed restart line yourself when the server is idle.
 
-const host = sshHostOrThrow();
+const host = sshHost();
 
 const latestStateDir = async (): Promise<string> => {
-  const listing = await runOnServer(host, `ls -1 ${ROLLBACK_DIR} 2>/dev/null | sort | tail -1`);
+  const listing = await runScript(host, `ls -1 ${ROLLBACK_DIR} 2>/dev/null | sort | tail -1`);
   const dir = listing.code === 0 ? listing.output.trim() : "";
   if (!dir) throw new Error(`No rollback state under ${ROLLBACK_DIR}; it appears only after "bun run update:engine:strata" has run once`);
   return `${ROLLBACK_DIR}/${dir}`;
@@ -28,14 +29,14 @@ const restore = async (dir: string): Promise<string> => {
     `find "${dir}/configs" -maxdepth 1 -type f -exec cp -a {} ${STRATA_DIR}/ ';'`,
     `echo "$tag"`,
   ].join("\n");
-  const output = requireSuccess(host, await runOnServer(host, script));
+  const output = requireSuccess(host, await runScript(host, script));
   const tag = output.trim().split("\n").pop();
   if (!tag) throw new Error(`Could not read the saved tag from ${dir}/tag.txt; the rollback folder looks empty`);
   return tag;
 };
 
 const rollbackEngine = async (): Promise<void> => {
-  const result = await runOnServer(host, `${STRATA_CLI} components rollback`);
+  const result = await runScript(host, `${STRATA_CLI} components rollback`);
   if (result.code !== 0) {
     throw new Error(`Strata could not switch the engine back (exit ${result.code}); stop the strata service and run this command again:\n${result.output}`);
   }
