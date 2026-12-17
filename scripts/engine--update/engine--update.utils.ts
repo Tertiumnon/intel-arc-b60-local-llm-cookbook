@@ -1,12 +1,7 @@
 import path from "node:path";
 import { RELEASE_API } from "./engine--update.constants";
 import type { GitHubRelease, RemoteResult, StrataUpdateCheck, VersionRow } from "./engine--update.types";
-
-export const required = (name: string): string => {
-  const value = Bun.env[name]?.trim();
-  if (!value) throw new Error(`Set ${name} in the root .env (copy .env.example to .env)`);
-  return value;
-};
+import { required } from "../env--read/env--read";
 
 export const sshHostOrThrow = (): string => {
   const host = required("AI_SSH_HOST");

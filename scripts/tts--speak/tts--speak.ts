@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { required } from "../env--read/env--read";
 
 /**
  * tts--speak.ts
@@ -11,12 +12,6 @@ import path from "node:path";
  * Output: audio/<timestamp>.wav (git-ignored)
  * Needs a llama.cpp server image with /v1/audio/speech (merged 2026-11-09).
  */
-
-const required = (name: string): string => {
-  const value = Bun.env[name];
-  if (!value) throw new Error(`Missing env ${name} - set it in .env`);
-  return value;
-};
 
 const flag = (name: string): string | undefined => Bun.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 

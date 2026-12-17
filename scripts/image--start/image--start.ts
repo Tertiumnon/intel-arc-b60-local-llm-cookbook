@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import { $ } from "bun";
+import { required } from "../env--read/env--read";
 
 /**
  * image--start.ts
@@ -9,12 +10,6 @@ import { $ } from "bun";
  *
  * Usage: bun run image:start | 3d:start
  */
-
-const required = (name: string): string => {
-  const value = Bun.env[name];
-  if (!value) throw new Error(`Missing env ${name} - set it in .env`);
-  return value;
-};
 
 const service = Bun.argv[2];
 if (service !== "comfyui" && service !== "comfyui3d") throw new Error("Pass comfyui or comfyui3d");

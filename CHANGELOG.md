@@ -15,6 +15,13 @@
   when the file stops holding nine tasks. `--group=basic` is refused by name; `long` and `sourced` stay valid groups
   but no task ships in them, and the retired `complex-ttl-cache` note is gone with the task.
 
+- **One message when a value that has to be there is missing.** Eleven commands each carried their own copy of the
+  reader that fails fast on an absent env, and three wordings had drifted apart - `Set ${name} in the root .env`,
+  `Set ${name} in the root .env (copy .env.example to .env)` and `Missing env ${name} - set it in .env`. Only the
+  second names the fix. `scripts/env--read/env--read.ts` is now the single definition and the message always does,
+  and no command can grow a private variant of it again. The wording is the one user-visible part; each command still
+  passes its own name to the reader and throws before it acts.
+
 ### Fixed
 
 - **Sampling presets now carry the field b70-serve actually reads.** `scripts/model--switch/model--switch.params.ts`

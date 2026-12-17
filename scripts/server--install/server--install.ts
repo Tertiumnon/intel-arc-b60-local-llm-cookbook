@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { required } from "../env--read/env--read";
 
 // Usage:
 //   bun run install:server               report drift between server/ and the SSH host (read-only)
@@ -40,12 +41,6 @@ const collect = async (dir: string, prefix = ""): Promise<MirroredFile[]> => {
 };
 
 const sha256 = async (path: string): Promise<string> => createHash("sha256").update(await readFile(path)).digest("hex");
-
-const required = (name: string): string => {
-  const value = Bun.env[name]?.trim();
-  if (!value) throw new Error(`Set ${name} in the root .env (copy .env.example to .env)`);
-  return value;
-};
 
 const sshHost = required("AI_SSH_HOST");
 const files = (await collect(SOURCE)).sort((a, b) => a.rel.localeCompare(b.rel));

@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import { spawn } from "node:child_process";
+import { required } from "../env--read/env--read";
 
 // Usage:
 //   bun run delete                         list GGUF files and OpenVINO models (read-only)
@@ -11,11 +12,6 @@ import { spawn } from "node:child_process";
 
 const safeName = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-function required(name: string): string {
-  const value = Bun.env[name]?.trim();
-  if (!value) throw new Error(`Set ${name} in the root .env`);
-  return value;
-}
 
 const remoteScript = `set -euo pipefail
 mode="$1"; kind="$2"; name="\${3:-}"

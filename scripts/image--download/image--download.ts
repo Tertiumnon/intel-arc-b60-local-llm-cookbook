@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { $ } from "bun";
 import rawModelCatalog from "./image--download.model.yml";
+import { required } from "../env--read/env--read";
 
 /**
  * image--download.ts
@@ -23,12 +24,6 @@ source="$("$HOME/.local/bin/hf" download "$repo" "$file" --cache-dir /models/.hf
 ln "$(readlink -f "$source")" "$target"
 echo "Downloaded $target"
 `;
-
-const required = (name: string): string => {
-  const value = Bun.env[name];
-  if (!value) throw new Error(`Missing env ${name} - set it in .env`);
-  return value;
-};
 
 const name = Bun.argv[2] as keyof typeof models;
 if (!(name in models)) throw new Error(`Pass one of: ${Object.keys(models).join(", ")}`);

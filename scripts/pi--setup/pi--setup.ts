@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { required } from "../env--read/env--read";
 
 /**
  * pi--setup.ts
@@ -13,12 +14,6 @@ import path from "node:path";
  * Usage: bun run pi
  * Then:  pi
  */
-
-const required = (name: string): string => {
-  const value = Bun.env[name];
-  if (!value) throw new Error(`Missing env ${name} - set it in .env`);
-  return value;
-};
 
 // llama.cpp and Strata report meta.n_ctx; Xenithium reports max_model_len.
 type ServerModel = { id: string; meta?: { n_ctx?: number }; max_model_len?: number };

@@ -4,6 +4,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { loadYaml } from "../yaml/yaml";
+import { required } from "../env--read/env--read";
 import { contextSizes, services, type Service } from "./model--switch.constants";
 import { compareEngineVersions, defaultStrataSpec, strataModelFor } from "./model--switch.registry";
 import { paramsText, validateParams, type RequestParams } from "./model--switch.params";
@@ -12,12 +13,6 @@ const root = path.resolve(import.meta.dir, "../..");
 const envFile = path.join(root, ".env");
 const safeRepo = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const safeFile = /^[A-Za-z0-9][A-Za-z0-9._-]*\.gguf$/i;
-
-function required(name: string): string {
-  const value = Bun.env[name]?.trim();
-  if (!value) throw new Error(`Set ${name} in the root .env`);
-  return value;
-}
 
 function modelSpec(repoName: string, fileName: string) {
   const repo = required(repoName);

@@ -10,14 +10,9 @@ import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning"
 import { checkSandbox } from "./model--quality.sandbox";
 import type { QualityOptions, QualityResult, QualityRun, Task } from "./model--quality.types";
 import { checkCommit, extractCode, hasForbiddenEvaluation, longPrompt, looping, orderTasks, parseOptions } from "./model--quality.utils";
+import { required } from "../env--read/env--read";
 
 const root = path.resolve(import.meta.dir, "../..");
-
-const required = (name: string): string => {
-  const value = Bun.env[name]?.trim();
-  if (!value) throw new Error(`Missing env ${name} - set it in .env`);
-  return value;
-};
 
 const server = async (): Promise<{ api: QualityRun["api"]; context: number; tokenizer: boolean }> => {
   const base = required("AI_API_URL").replace(/\/+$/, "");

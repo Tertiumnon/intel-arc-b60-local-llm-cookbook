@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { parseTuneArgs, tokenKnob } from "./engine--tune.args";
 import { knobs, knobFor, tuneCommand } from "./engine--tune.knobs";
+import { required } from "../env--read/env--read";
 
 // Usage — each command is one experiment, and `bun run tune:list` shows what the unit carries right now:
 //   bun run tune:sparsefa        GGML_SYCL_SPARSE_FA=1      (upstream default 0)
@@ -15,12 +16,6 @@ import { knobs, knobFor, tuneCommand } from "./engine--tune.knobs";
 // The switches live in llama-cpp.service as `-e NAME=VALUE` on the Docker command and only the root helper may write
 // them, so this client cannot invent one: the helper owns the list, the allowed values, the backups and the rollback.
 // Nothing is restarted here; the next model pick reloads the unit. No knob has been measured on this B60 yet.
-
-const required = (name: string): string => {
-  const value = Bun.env[name]?.trim();
-  if (!value) throw new Error(`Set ${name} in the root .env (copy .env.example to .env)`);
-  return value;
-};
 
 const helper = async (args: string[]): Promise<string> => {
   const host = required("AI_SSH_HOST");

@@ -31,12 +31,6 @@ const root = path.resolve(import.meta.dir, "../..");
 const runsLog = path.join(root, "test-results", "runs.jsonl");
 const presetsFile = path.join(root, "scripts", "model--switch", "model--switch.preset.yml");
 
-const required = (name: string): string => {
-  const value = Bun.env[name]?.trim();
-  if (!value) throw new Error(`Set ${name} in the root .env (copy .env.example to .env)`);
-  return value;
-};
-
 type Options = { matrix: string; only: readonly string[]; updates: boolean; keepGoing: boolean; dryRun: boolean; yes: boolean; resume?: string | true };
 
 const parseOptions = (argv: readonly string[]): Options => {
@@ -56,6 +50,7 @@ const parseOptions = (argv: readonly string[]): Options => {
 };
 
 import type { Command } from "./benchmark--suite.plan";
+import { required } from "../env--read/env--read";
 
 const run = async (command: Command, env: Record<string, string> = {}): Promise<{ code: number; output: string }> => {
   const proc = spawn("bun", [...commandLine(root, command)], { cwd: root, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
