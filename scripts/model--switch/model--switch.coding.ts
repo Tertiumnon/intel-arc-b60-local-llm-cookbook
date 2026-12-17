@@ -2,10 +2,11 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
-import { contextSizes, preferredContext } from "./model--switch.constants";
+import { preferredContext, type Service } from "./model--switch.constants";
 import { detectHardware, describeHardware } from "./model--switch.hardware";
+import { strataModels } from "./model--switch.registry";
 
-type Preset = { service: string; model: string; context: number; mtp: boolean; profile?: string; tts?: boolean; note?: string; tested?: boolean };
+type Preset = { service: Service; model: string; context: number; mtp: boolean; profile?: string; tts?: boolean; note?: string; tested?: boolean };
 
 type CodingModel = {
   label: string;
@@ -29,45 +30,18 @@ const xenithiumContexts = sortedContexts([32768, 65536, 131072]);
 const maxOf = (contexts: readonly number[]): number => Math.max(...contexts);
 
 export const codingEngines = (presets: Record<string, Preset | string>): CodingEngine[] => {
-  // Strata contexts are the ones with an installed config and runner on the B60 (verified read-only on
-  // 2026-12-14: /models/Strata/strata-*.json and run-*.sh). A ladder size without both files makes the helper fail,
-  // so the menus below only offer what exists; regenerate them after any `strata` update that adds a variant.
-  const strata: CodingModel[] = [
-    {
-      label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF (IQ1_M)",
-      args: ["--service=strata", "--model=coder:IQ1_M"],
-      contexts: [32768, 65536, 131072],
-      recommended: 131072,
-      max: 131072,
-    },
-    {
-      label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (IQ2_XS)",
-      args: ["--service=strata", "--model=qwen:IQ2_XS"],
-      contexts: [65536, 131072],
-      recommended: 131072,
-      max: 131072,
-    },
-    {
-      // 131,072 and 262,144 do not fit: the engine loads 14.62 GiB of experts and the 131K KV cache pushes the
-      // allocation past the 22.7 GiB B60, so the engine exits before it is ready (Dec 6, 11:03). The installed
-      // variants are 57,344 (the base config, no longer a ladder size) and 65,536.
-      label: "strata-engine/Inkling-2-Mini-Strata (SQ-20)",
-      args: ["--service=strata", "--model=inkling-2-mini:SQ-20"],
-      contexts: [65536],
-      recommended: 65536,
-      max: 65536,
-    },
-    {
-      label: "unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL)",
-      args: ["--service=strata", "--model=qwen4:UD-Q4_K_XL"],
-      contexts: [65536, 131072],
-      recommended: preferredContext,
-      max: 131072,
-      // Measured 2026-12-14 at 131,072; a different quant than the llama.cpp Qwen4 rows, so it is not an engine-only
-      // comparison. See content/results.md#qwen4-vs-terse-coder-at-131k-december-14-2026.
-      note: "54.8 tok/s at 128K; UD-Q4_K_XL here against UD-IQ4_XS on llama.cpp",
-    },
-  ];
+  // Strata models come from the registry: one entry per model, offering only the contexts that have an installed
+  // config and runner on the B60 (a ladder size without both files makes the helper fail). The registry is the single
+  // source of truth the switch reads too; its comments carry the fit/measured history, and
+  // ADDING_NEW_ENGINES_OR_MODELS.md walks through adding an entry.
+  const strata: CodingModel[] = strataModels.map((model) => ({
+    label: model.label,
+    args: ["--service=strata", `--model=${model.spec}`],
+    contexts: model.contexts,
+    recommended: Math.min(maxOf(model.contexts), preferredContext),
+    max: maxOf(model.contexts),
+    note: model.note,
+  }));
   // The arc-lab DFlash2 engine was removed on 2026-12-14 with the Qwen3.8 UD-Q4_K_M weights and its drafter; see
   // content/code_generation/INSTALL.md for what a reinstall would take.
   // No model has been measured on this B60 yet, so the engine stays last in the menu and its runner has to be

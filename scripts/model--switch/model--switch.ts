@@ -3,7 +3,8 @@ import { spawn } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { contextSizes, services } from "./model--switch.constants";
+import { contextSizes, services, type Service } from "./model--switch.constants";
+import { defaultStrataSpec, strataModelFor } from "./model--switch.registry";
 import { paramsText, validateParams, type RequestParams } from "./model--switch.params";
 
 const root = path.resolve(import.meta.dir, "../..");
@@ -190,7 +191,7 @@ async function checkModel(url: string, modelId: string, service: string) {
   console.log(`Health and response checks passed: ${modelId}`);
 }
 
-type Preset = { service: string; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; profile?: string; tts?: boolean; note?: string; params?: RequestParams };
+type Preset = { service: Service; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; profile?: string; tts?: boolean; note?: string; params?: RequestParams };
 const presetsFile = path.join(import.meta.dir, "presets.json");
 const samplingFile = path.join(import.meta.dir, "sampling.json");
 const samplingKeys = { temperature: [0, 2], top_p: [0, 1], top_k: [1, 1000], min_p: [0, 1], presence_penalty: [-100, 100], repeat_penalty: [0, 100] } as const;
@@ -321,19 +322,20 @@ async function main() {
     if (!id || !context) throw new Error("xe-serve helper did not report model ID and context; install the runner as described in content/code_generation/INSTALL.md");
     description = modelArg;
   } else if (service === "strata") {
-    const selected = modelArg ?? "coder:IQ1_M";
-    const match = /^(qwen|swift|coder|inkling-2-mini|qwen4):(Q2_0|IQ2_XS|IQ3_XXS|IQ3_S|IQ1_M|SQ-20|UD-Q4_K_XL)$/.exec(selected);
-    if (!match) throw new Error("strata --model must be family:quant, e.g. coder:IQ1_M");
-    if ((match[1] === "inkling-2-mini") !== (match[2] === "SQ-20")) throw new Error("Inkling requires --model=inkling-2-mini:SQ-20; use a Qwen quant for the other families");
-    if ((match[1] === "qwen4") !== (match[2] === "UD-Q4_K_XL")) throw new Error("Qwen4 requires --model=qwen4:UD-Q4_K_XL; use a Qwen quant for the other families");
-    // The 131K KV cache does not fit beside Inkling's 14.62 GiB of experts on the 24 GB B60, so the
+    // The registry is the single source of truth for the family:quant set, the server tag and each model's hardware
+    // ceiling. An unknown spec - or a family paired with the wrong quant - is refused here instead of reaching the
+    // helper as a confusing FileNotFoundError; ADDING_NEW_ENGINES_OR_MODELS.md walks through adding one.
+    const selected = modelArg ?? defaultStrataSpec;
+    const strataModel = strataModelFor(selected);
+    const colon = strataModel.spec.indexOf(":");
+    const family = strataModel.spec.slice(0, colon);
+    const quant = strataModel.spec.slice(colon + 1);
+    const tag = strataModel.tag;
+    // Hardware ceiling: the 131K KV cache does not fit beside Inkling's 14.62 GiB of experts on the 24 GB B60, so the
     // engine exits before it is ready (Dec 6, 11:03). Refuse instead of leaving the server without a model.
-    const strataMaxContext: Record<string, number> = { "inkling-2-mini": 65536 };
-    if (contextArg) {
-      const max = strataMaxContext[match[1]];
-      if (max && Number(contextArg) > max) throw new Error(`Strata ${match[1]} cannot run context ${contextArg} on this hardware; the maximum is ${max}. Use: bun run switch --service=strata --model=${selected} --context=${max}`);
+    if (contextArg && strataModel.maxContext !== undefined && Number(contextArg) > strataModel.maxContext) {
+      throw new Error(`Strata ${selected} cannot run context ${contextArg} on this hardware; the maximum is ${strataModel.maxContext}. Use: bun run switch --service=strata --model=${selected} --context=${strataModel.maxContext}`);
     }
-    const tag = `${match[1] === "qwen" ? "" : `${match[1]}-`}${match[2].toLowerCase()}`;
     const setup = `set -euo pipefail
 cd /models/Strata
 if [ ! -x "run-${tag}.sh" ]; then
@@ -343,6 +345,10 @@ if [ ! -x "run-${tag}.sh" ]; then
   fi
   if [ "$1" = "qwen4" ]; then
     echo 'Qwen4 is not installed for the service. Download the UD-Q4_K_XL shards to /models/Strata-data/models/qwen4-35b-a3b and run strata launch --family qwen4-35b-a3b --model UD-Q4_K_XL --model-path /models/Strata-data/models/qwen4-35b-a3b; see content/setup.md.' >&2
+    exit 1
+  fi
+  if [ "$1" = "qwen4-gsq" ]; then
+    echo 'The GSQ-RCO IQ3_XXS pack is not installed for the service. Run /models/Strata-data/models/qwen4-gsq-iq3xxs/dl.sh, then split and pack the trunk as described in content/setup.md; see the December 2026 section.' >&2
     exit 1
   fi
   ./setup.sh --setup --backend sycl --yes --family "$1" --model "$2" --context 131072 --vision no --data-dir /models/Strata-data --host 0.0.0.0 --no-start
@@ -390,7 +396,7 @@ else:
 PY
 fi
 `;
-    await checked("ssh", ["-o", "BatchMode=yes", sshHost, "bash", "-s", "--", match[1], match[2], contextArg ?? "0", tag], setup);
+    await checked("ssh", ["-o", "BatchMode=yes", sshHost, "bash", "-s", "--", family, quant, contextArg ?? "0", tag], setup);
     const result = await checked("ssh", ["-o", "BatchMode=yes", sshHost, "sudo", "-n", "/usr/local/sbin/llama-model-switch", "--service", "strata", contextArg ? `${tag}-ctx${contextArg}` : tag]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);

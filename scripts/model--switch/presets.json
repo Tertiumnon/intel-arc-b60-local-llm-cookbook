@@ -163,12 +163,41 @@
     "mtp": false,
     "tested": false
   },
+  "qwen4-strata:ctx32k": {
+    "service": "strata",
+    "model": "qwen4:UD-Q4_K_XL",
+    "context": 32768,
+    "mtp": false,
+    "tested": false
+  },
   "qwen4-strata:ctx128k": {
     "service": "strata",
     "model": "qwen4:UD-Q4_K_XL",
     "context": 131072,
     "mtp": false,
     "tested": true
+  },
+  "qwen4-gsq-strata:ctx32k": {
+    "service": "strata",
+    "model": "qwen4-gsq:IQ3_XXS",
+    "context": 32768,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen4-gsq-strata:ctx64k": {
+    "service": "strata",
+    "model": "qwen4-gsq:IQ3_XXS",
+    "context": 65536,
+    "mtp": false,
+    "tested": false
+  },
+  "qwen4-gsq-strata": {
+    "service": "strata",
+    "model": "qwen4-gsq:IQ3_XXS",
+    "context": 131072,
+    "mtp": false,
+    "tested": false,
+    "note": "alesha-pro GSQ-RCO IQ3_XXS on the installed SYCL engine, uncensored by default (control vector); installed 2026-12-17, not measured on this card yet"
   },
   "qwen4-xeserve:ctx32k": {
     "service": "xe-serve",

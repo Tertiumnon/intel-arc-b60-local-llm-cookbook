@@ -342,11 +342,11 @@ test("arcis keeps waiting when health names a model the listing does not carry",
 });
 
 test("strata accepts installed and context variant tags", async () => {
-  for (const tag of ["coder-iq1_m-ctx32768", "inkling-2-mini-sq-20", "qwen4-ud-q4_k_xl", "qwen4-ud-q4_k_xl-ctx131072", "coder-iq1_m-ctx262144"]) {
+  for (const tag of ["coder-iq1_m-ctx32768", "inkling-2-mini-sq-20", "qwen4-ud-q4_k_xl", "qwen4-ud-q4_k_xl-ctx131072", "coder-iq1_m-ctx262144", "qwen4-gsq-iq3_xxs", "qwen4-gsq-iq3_xxs-ctx131072"]) {
     const matched = await helper({ fullmatch: { attr: "TAG", value: tag } });
     expect(matched.value).toBe(true);
   }
-  for (const tag of ["coder-iq1_m-ctx12345", "coder-iq1_m-ctx49152"]) {
+  for (const tag of ["coder-iq1_m-ctx12345", "coder-iq1_m-ctx49152", "qwen4-gsq-iq3_s"]) {
     const matched = await helper({ fullmatch: { attr: "TAG", value: tag } });
     expect(matched.value).toBe(false);
   }

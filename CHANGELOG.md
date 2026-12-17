@@ -83,6 +83,35 @@
 
 ### Added
 
+- **The alesha-pro GSQ-RCO IQ3_XXS pack is installed for Strata, ready to switch to but not measured.**
+  The [alesha-pro/Strata](https://github.com/alesha-pro/Strata) fork targets NVIDIA RTX 3090 cards (its own kernels
+  and configs are CUDA-only); on the B60 the install runs on the **installed upstream Strata's SYCL engine**, which
+  already supports everything the pack needs: the refusal control vector (`--control-vector-scaled`, on by default —
+  the model is uncensored without request fields), the RAM-mapped n-gram PLE table (`--ple-io ram`), native IQ3
+  expert packs and the DFlash 2 drafter. Weights, the shared 10.7 GB n-gram shard, the control vector, the drafter
+  pack and the install scripts live in `/models/Strata-data/models/qwen4-gsq-iq3xxs/` (`dl.sh`, `install.sh`);
+  the trunk split, the native pack, the config and the runner follow the Qwen4 UD-Q4_K_XL pattern under the helper
+  tag `qwen4-gsq-iq3_xxs`. The helper's `TAG` allow-list, the switch client (`--model=qwen4-gsq:IQ3_XXS`), the
+  `switch:coding` menu and the presets (`qwen4-gsq-strata`, `:ctx32k`, `:ctx64k`) carry the new family; base context
+  65,536 with the ladder variants created on first switch. Nothing was started and nothing measured: load, speed and
+  quality on this card are all open; the fork's tok/s figures are RTX 3090 numbers. See
+  [setup.md](./content/setup.md) section 6.
+
+  **The installed Strata engine (component `0.1.74`, repo `aab7ddf53`) is too old to run this pack.** Its grouped
+  expert kernel table (`STRATA_D_FMTS` in `engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp`) covers the gate/up types
+  the pack uses (IQ2_XXS/IQ2_XS/IQ3_XXS/IQ3_S/IQ2_S/IQ1_M, ggml 16/17/18/21/22/29) but **not** the down-expert types
+  (ggml 16/17/18/21/22), so `native_expert_supported()` returns false and `strata generate` refuses the pack at
+  startup with `layer N's experts are …/…, which this engine has no GPU kernels for` (return 1) before anything is
+  allocated. The down-expert codecs landed 2026-12-07 in `708f480a1` ("sycl: add GSQ-RCO/UD expert codecs, …"),
+  which is in `v0.2.30` and later. The signed feed's current engine, **component `0.1.83` (repo `158d71b461b2` =
+  Release `0.2.33`)**, has every type the pack needs (`STRATA_D_FMTS` now includes 16/17/18/19/20/21/22/23/29/…) and
+  the Qwen4 DFlash 2 geometry loader, so the pack **and** its DFlash 2 drafter run on `0.1.83`. Update with
+  `strata update` (the engine for this PC, from the signed feed) **before** the first switch; the update test-starts
+  the new engine, so do it while no model is loaded and port 8080 is free. Until then the pack stays installed but
+  unrunnable — `bun run install:server -- --apply` has already deployed the helper that accepts the tag, and the
+  config/runner carry host paths (`/models/Strata-data/...`, `component:strata-q4-lite`) so the start is clean once
+  the engine is new. Nothing here was measured on this card.
+
 - **Sourced coding tasks are imported from nuprl/MultiPL-E and run last.** `bun run tasks:import` (`scripts/tasks--import/tasks--import.ts`)
   fetches a MultiPL-E config (default `humaneval-ts`: HumanEval translated to TypeScript with a complete test file per
   task) and appends the rows to `tasks.json` as `group: "sourced"`. The `tests` column is exactly what the sandbox

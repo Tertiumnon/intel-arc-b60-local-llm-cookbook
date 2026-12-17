@@ -19,7 +19,7 @@ SERVICES = {"llama": "llama-cpp.service", "strata": "strata.service", "xenithium
 CONTEXTS = (32768, 65536, 131072, 262144)
 CONTEXT_ERROR = f"context must be one of {', '.join(str(size) for size in CONTEXTS)}"
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\Z")
-TAG = re.compile(r"(?:(?:swift-|coder-)?(?:q2_0|iq2_xs|iq3_xxs|iq3_s|iq1_m)|inkling-2-mini-sq-20|qwen4-ud-q4_k_xl)(?:-ctx(?:32768|65536|131072|262144))?\Z")
+TAG = re.compile(r"(?:(?:swift-|coder-)?(?:q2_0|iq2_xs|iq3_xxs|iq3_s|iq1_m)|inkling-2-mini-sq-20|qwen4-ud-q4_k_xl|qwen4-gsq-iq3_xxs)(?:-ctx(?:32768|65536|131072|262144))?\Z")
 # The lowercase runner tag every engine runner is named with (/models/<engine>/run-<tag>.sh).
 RUNNER_TAG = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 

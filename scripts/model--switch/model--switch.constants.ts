@@ -11,3 +11,7 @@ export const preferredContext = 131072;
 // The services the client may name. The root helper's SERVICES map is the authority; this list exists so a preset or
 // menu entry that names an unknown service fails here, before SSH, with the usage line instead of inside the helper.
 export const services = ["llama", "strata", "xenithium", "xe-serve", "arcis", "openvino"] as const;
+
+// The union of service names a preset or menu entry may carry. The runtime guard stays `services.includes(...)`;
+// this type only lets the compiler catch a preset or menu entry that names a service that is not in the list.
+export type Service = (typeof services)[number];

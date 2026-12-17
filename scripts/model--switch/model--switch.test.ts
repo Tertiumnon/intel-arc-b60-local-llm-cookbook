@@ -139,7 +139,11 @@ test("coding engines group models by engine with recommended and max contexts", 
     expect(model?.label).toContain(note);
     expect(model?.note).toBe(note);
   }
-  expect(engines[1]?.models.at(-1)?.note).toContain("UD-Q4_K_XL");
+  expect(engines[1]?.models.at(-2)?.note).toContain("UD-Q4_K_XL");
+  // The GSQ-RCO pack was added after that assertion was written; its menu entry says what it is.
+  const gsq = engines[1]?.models.find((model) => model.args.includes("--model=qwen4-gsq:IQ3_XXS"));
+  expect(gsq?.label).toContain("IQ3_XXS");
+  expect(gsq?.note).toContain("uncensored");
   const noMtp = llama.find((model) => model.args.includes("--preset=terse:no-mtp"));
   expect(noMtp).toBeDefined();
   if (!noMtp) throw new Error("Missing no-MTP Signal model");

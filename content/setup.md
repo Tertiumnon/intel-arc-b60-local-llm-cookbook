@@ -206,8 +206,9 @@ Large models can return HTTP 503 while loading. Wait for `/health` to return 200
 ## 6. Strata (experimental)
 
 [Strata](https://github.com/Niko1221/Strata) runs Qwen3.8-Flash-Next Coder
-IQ1_M, Qwen3.8-Flash-Next IQ2_XS, Inkling-2-Mini SQ-20 and Qwen4-35B-A3B
-(UD-Q4_K_XL) with an OpenAI-compatible API. Source is in `/models/Strata`, model
+IQ1_M, Qwen3.8-Flash-Next IQ2_XS, Inkling-2-Mini SQ-20, Qwen4-35B-A3B
+(UD-Q4_K_XL) and the alesha-pro GSQ-RCO IQ3_XXS pack (uncensored, see below)
+with an OpenAI-compatible API. Source is in `/models/Strata`, model
 data in `/models/Strata-data`. The Coder uses 128K context; the others default
 to 64K (Inkling 57K). No images.
 
@@ -311,6 +312,58 @@ loaded and reached ready on the B60 in 55 s at 65,536 context, with a 19.8 GiB
 expert cache and 452 MiB of VRAM free. On December 14 the same model was measured at 131,072 context on Strata v0.2.31:
 54.8 tok/s decode, 81 ms TTFT ([results](./results.md#qwen4-vs-terse-coder-at-131k-december-14-2026)); its answers were
 not part of that run.
+
+### December 17: the alesha-pro GSQ-RCO IQ3_XXS pack (uncensored)
+
+The [alesha-pro/Strata](https://github.com/alesha-pro/Strata) fork and its
+[GSQ-RCO IQ3_XXS pack](https://huggingface.co/alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF)
+are aimed at NVIDIA RTX 3090 cards: every fork-specific kernel and the bundled
+configs are CUDA-only, and the fork's README never mentions Intel Arc. What runs
+on the B60 is the **installed upstream Strata's SYCL engine**, which already knows
+everything this pack needs (`--control-vector-scaled`/`--cvec-mode`, `--ple-gguf`,
+`--draft dflash2`, native IQ3 packs). So this is a model install on the existing
+engine, not a second engine. The pack is **uncensored by default**: the refusal
+control vector is on in the config and needs no request fields.
+
+Installed state (2026-12-17), all under the existing Strata checkout:
+
+- Weights and extras: `/models/Strata-data/models/qwen4-gsq-iq3xxs/` — shard 1
+  (14.5 GB), the shared n-gram PLE table (`ngram-...-IQ4_NL.gguf`, 10.7 GB,
+  RAM-mapped through `--ple-io ram`), the control vector, the DFlash 2 drafter
+  pack, the expert profile, `mmproj-F16.gguf` (downloaded, not wired: no CPU
+  vision encoder is built here), plus `dl.sh` and `install.sh`.
+- Trunk split and native pack: `trunk40.gguf` beside the weights and
+  `/models/Strata-data/packs/qwen4-gsq-iq3xxs/` (built with the checkout's own
+  `terminal/tools/qwen4_split_gguf.py` and `iq_pack.py --compat-bf16`).
+- Config and runner: `/models/Strata/terminal/strata-qwen4-gsq-iq3_xxs.json` and
+  `run-qwen4-gsq-iq3_xxs.sh`, symlinked into `/models/Strata` under the helper
+  tag `qwen4-gsq-iq3_xxs`. Base context 65,536; the 32,768 and 131,072 variants
+  are created by the switch on first use, like every other Strata model.
+- The helper's `TAG` allow-list and the switch client carry the new family
+  (`qwen4-gsq:IQ3_XXS`); `bun run install:server -- --apply` copies the helper.
+
+**The installed engine is too old — update it before the first switch.** The B60
+runs Strata engine component `0.1.74` (repo `aab7ddf53`). Its grouped expert
+kernel table covers the pack's gate/up types but **not** its down-expert types
+(ggml IQ2_XXS/IQ2_XS/IQ3_XXS/IQ3_S/IQ2_S = 16/17/18/21/22), so `strata generate`
+refuses the pack at startup — `layer N's experts are …/…, which this engine has
+no GPU kernels for` (exit 1) — before allocating anything. The down-expert codecs
+landed 2026-12-07 in `708f480a1` (`v0.2.30`+); the signed feed's current engine,
+component **`0.1.83`** (repo `158d71b461b2` = Release `0.2.33`), has every type
+the pack uses **and** the Qwen4 DFlash 2 geometry loader, so the pack and its
+DFlash 2 drafter both run on `0.1.83`. Update with `strata update` **while no
+model is loaded and port 8080 is free** (the update test-starts the new engine);
+`strata update --check` shows `0.1.74 -> 0.1.83` for `q4_lite`. Until then the
+pack stays installed but unrunnable. The config and runner already carry host
+paths (`/models/Strata-data/...`, `exe: component:strata-q4-lite`,
+`cwd: /models/Strata/terminal`), so the start is clean once the engine is new.
+
+To reinstall on a fresh server, run `dl.sh` then `install.sh` in the weights
+directory. Nothing is started by either. Switch by hand with
+`bun run switch --preset=qwen4-gsq-strata` (131,072), `:ctx64k`, `:ctx32k`, or
+`bun run switch --service=strata --model=qwen4-gsq:IQ3_XXS --context=65536`.
+**Nothing has been measured on this card yet** — not load, not speed, not
+quality; the fork's tok/s figures are RTX 3090 numbers and do not transfer.
 
 ## 7. OpenVINO (archived)
 
