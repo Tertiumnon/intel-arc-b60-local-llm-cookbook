@@ -34,7 +34,7 @@ export const parseMatrix = (raw: unknown): readonly Entry[] => {
       }
     }
     if ((entry.quality || entry.measure.includes("quality")) && entry.measure.includes("quality") && !entry.quality) {
-      throw new Error(`Matrix entry ${entry.name} measures quality without options; add "quality": { "group": "basic" }`);
+      throw new Error(`Matrix entry ${entry.name} measures quality without options; add "quality": { "group": "easy" }`);
     }
     if (entry.iterations !== undefined && (!Number.isInteger(entry.iterations) || entry.iterations < 1)) {
       throw new Error(`Matrix entry ${entry.name} needs a positive integer "iterations", got ${String(entry.iterations)}`);
@@ -78,7 +78,7 @@ export const qualityCommand = (entry: Entry): readonly [string, ...string[]] => 
   const options = entry.quality ?? {};
   return [
     "model--quality/model--quality.ts",
-    `--group=${options.group ?? "basic"}`,
+    `--group=${options.group ?? "easy"}`,
     ...(options.limit ? [`--limit=${options.limit}`] : []),
     ...(options.maxTokens ? [`--max-tokens=${options.maxTokens}`] : []),
   ];

@@ -1,6 +1,6 @@
 import ts from "typescript";
 
-import { defaultDepth, defaultEfforts, defaultMaxTokens, defaultRepeat, sampling } from "./model--quality.constants";
+import { complexTierSize, defaultDepth, defaultEfforts, defaultMaxTokens, defaultRepeat, sampling } from "./model--quality.constants";
 import type { QualityInput, Task } from "./model--quality.types";
 
 export const parseOptions = (args: string[]): QualityInput => {
@@ -19,16 +19,17 @@ export const parseOptions = (args: string[]): QualityInput => {
   const group = values.get("group");
   const temperature = values.has("temperature") ? Number(values.get("temperature")) : sampling.temperature;
   const seed = values.has("seed") ? Number(values.get("seed")) : sampling.seed;
-  const limit = values.has("limit") ? Number(values.get("limit")) : 5;
+  // The default is the whole complex tier: `--limit` picks a prefix of it and the tier's size is its upper bound.
+  const limit = values.has("limit") ? Number(values.get("limit")) : complexTierSize;
   if (!efforts.length || efforts.some((effort) => !["none", "low", "medium", "high", "xhigh"].includes(effort)) || new Set(efforts).size !== efforts.length) throw new Error("Invalid --efforts - choose distinct values from none, low, medium, high, xhigh");
   if (!Number.isInteger(maxTokens) || maxTokens < 1) throw new Error("Invalid --max-tokens - enter a positive integer");
   if (contextTokens !== null && (!Number.isInteger(contextTokens) || contextTokens < 1)) throw new Error("Invalid --context - enter a positive token count");
   if (!Number.isFinite(depth) || depth < 0 || depth > 1) throw new Error("Invalid --depth - enter a number from 0 to 1");
   if (!/^[A-Za-z0-9_-]+$/.test(rep)) throw new Error("Invalid --rep - use letters, digits, underscores, or hyphens");
-  if (group !== undefined && group !== "basic" && group !== "complex" && group !== "long" && group !== "sourced") throw new Error("Invalid --group - choose basic, complex, long, or sourced");
+  if (group !== undefined && group !== "easy" && group !== "medium" && group !== "complex" && group !== "long" && group !== "sourced") throw new Error("Invalid --group - choose easy, medium, complex, long, or sourced");
   if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error("Invalid --temperature - choose 0 to 2");
   if (!Number.isSafeInteger(seed) || seed < 1) throw new Error("Invalid --seed - choose a positive integer");
-  if (!Number.isInteger(limit) || limit < 1 || limit > 5 || (values.has("limit") && group !== "complex")) throw new Error("Invalid --limit - use 1 to 5 with --group=complex");
+  if (!Number.isInteger(limit) || limit < 1 || limit > complexTierSize || (values.has("limit") && group !== "complex")) throw new Error(`Invalid --limit - use 1 to ${complexTierSize} with --group=complex`);
   return { efforts, maxTokens, contextTokens, padded: values.has("context"), depth, rep, group, temperature, limit, seed };
 };
 
@@ -74,10 +75,10 @@ export const looping = (text: string): boolean => {
 };
 
 export const orderTasks = (tasks: Task[]): Task[] => {
-  // Sourced tasks run last: they come from an external benchmark and must not change the ordering of the hand-written
-  // suite that the December 15 baseline was measured against.
-  const order = { basic: 0, complex: 1, long: 2, sourced: 3 };
-  return [...tasks].sort((left, right) => order[left.group ?? "basic"] - order[right.group ?? "basic"]);
+  // Easiest first and sourced tasks last: they come from an external benchmark and must not change the ordering of
+  // the hand-written tiers.
+  const order = { easy: 0, medium: 1, complex: 2, long: 3, sourced: 4 };
+  return [...tasks].sort((left, right) => order[left.group ?? "easy"] - order[right.group ?? "easy"]);
 };
 
 const fillerFor = (length: number): string => {

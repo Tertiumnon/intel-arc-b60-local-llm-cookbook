@@ -1,6 +1,10 @@
 #!/usr/bin/env bun
-// Import externally sourced coding tasks into model--quality.task.yml. Sourced tasks are appended to the hand-written suite and
-// run last (orderTasks puts them at index 3), so they never change the ordering the December 15 baseline measured.
+// Import externally sourced coding tasks into model--quality.task.yml. The shipped suite is nine verified tasks - three
+// easy, three medium, three complex - and imported tasks join it as the `sourced` group, which orderTasks runs last
+// (index 4). Nothing imported has been verified on this server, so an imported suite is a wider survey, not a
+// comparable score: keep it out of the recorded results or mark the run clearly. Appending also fails
+// `bun test scripts/model--quality`, which guards the nine-task suite - that failure is the review step, so decide
+// whether the wider file is what you want before committing it.
 //
 // The default source is nuprl/MultiPL-E, config humaneval-ts: HumanEval translated to TypeScript with a test file per
 // task. The `tests` column is a complete TypeScript test file - exactly what the sandbox writes to checks.ts - so it

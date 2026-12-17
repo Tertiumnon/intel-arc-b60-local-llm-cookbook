@@ -242,15 +242,22 @@ TypeScript and are imported as they are. Install the pinned image on the server 
 
 ```bash
 ssh YOUR_SSH_ALIAS 'docker pull oven/bun@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b'
-bun run test:model:quality             # low and medium; 16384 output tokens; long prompts fill the server's allocation
+bun run test:model:quality             # all nine tasks; low and medium; 16384 output tokens
 bun run test:model:quality --group=complex --efforts=low
-bun run test:model:quality --group=long --context=49152   # an explicit target; the default fills the rung
+bun run test:model:quality --group=medium --context=49152   # pad the prompts; the default fills the rung
 ```
 
+The suite ships **three tasks per tier** - `easy`, `medium` and `complex` - and every task in it has passed on the real
+server (see [content/results.md](../content/results.md)); that is why it is nine tasks and not the 172 the importer
+can add. `--group` selects one tier (`easy`, `medium`, `complex`), `--limit=1..3` takes a prefix of the complex tier,
+and `bun test scripts/model--quality` fails when the file stops holding three tasks per tier. No task ships in the
+`long` or `sourced` groups today, so `--group=long` and `--group=sourced` report no match until one is added back; the
+padding machinery and `bun run tasks:import` still work for them.
+
 The default output cap is 16,384 tokens. It only binds when a model runs away, and it is set above the largest answer
-any task has needed, so a bare invocation cannot record an incomplete row: `complex-ttl-cache` needs 9,714 tokens, and
-an 8,192 default truncated it on three engines. The cap is recorded per run, and a task that still hits it says which
-number to raise.
+any task here has needed, so a bare invocation cannot record an incomplete row: the retired `complex-ttl-cache` needed
+9,714 tokens, and an 8,192 default truncated it on three engines. The cap is recorded per run, and a task that still
+hits it says which number to raise.
 
 Use a coding model with at least 49,152 allocated context tokens. `--context` is the long prompt content target, and
 when it is not passed the default fills the allocation the server reports (131,072 allocation → a 114,432-token
@@ -280,7 +287,7 @@ partial runs retain their current task. Avoid sharing these files without review
 Suite version 3 records explicit sampling settings and strengthens the checks and supplies long-task fixtures, so its
 scores are not directly comparable to earlier results. `repeated-lines` counts only lines of at least 40 characters, so
 repetitive generated code no longer trips it. Functional checks cannot
-prove the TTL cache's required O(1) complexity. The tracked
+prove complexity claims. The tracked
 [agent benchmark fixtures](./model--quality/model--quality.agent.yml) contain
 the earlier Pi batch and board prompts, starting files, and separate hidden
 checks; keep hidden checks outside the agent workspace and execute generated code
@@ -288,7 +295,7 @@ only in an appropriately isolated environment.
 
 ## Comparing coding models
 
-Run the same five complex checks across the coding choices still on the server (Strata Qwen4 UD-Q4_K_XL, llama.cpp
+Run the same three complex checks across the coding choices still on the server (Strata Qwen4 UD-Q4_K_XL, llama.cpp
 Terse Coder and Qwen4, A3B choices):
 
 ```bash
@@ -312,8 +319,8 @@ The allocation is the whole model window, not the input length. The prompt targe
 8,192-token answer and chat-template overhead. A model tokenizer measures each
 prompt, and its actual request input count and a hash of the task fixtures are recorded. The prompt contains
 small project excerpts and synthetic filler around each task: this tests a long
-input, **not** an agent editing a real repository. The five tasks test cache,
-expression parsing, interval merging, dependency ordering, and path lookup.
+input, **not** an agent editing a real repository. The three tasks test interval
+merging, expression parsing, and path lookup.
 
 Each request explicitly asks for low reasoning, temperature 0.5, top-p 0.95,
 top-k 20, min-p 0, repetition penalty 1, presence and frequency penalties 0,

@@ -35,16 +35,18 @@ Reference: Strata handled a 110K-token prompt in about 2 minutes ([results.md](.
 bun run test:model:quality             # TypeScript and commit-message tasks, low/medium reasoning
 ```
 
+The suite is three easy, three medium and three complex tasks, every one of them verified on this server; scores from
+the older ten-basic, five-complex, two-long suite are not comparable with it.
+
 Tasks and isolated execution setup are described in the [script README](../../scripts/README.md#testmodelquality).
 The revised checks use an 8,192-token output cap and report incomplete answers and
 server errors separately from quality failures. Historical scores used older,
-weaker checks; compare only runs with the same suite version and settings. A
-functional cache pass does not establish O(1) complexity. One run per task is
+weaker checks; compare only runs with the same suite version and settings. One run per task is
 weak evidence; repeat before deciding.
 
 ### Comparable long-context sweep
 
-Use `bun run test:quality:ctx64k:complex:all-models` to compare the same five
+Use `bun run test:quality:ctx64k:complex:all-models` to compare the same three
 complex checks at 65,536 allocated context and a 49,152-token prompt-content
 target. The [benchmark instructions](../../scripts/README.md#comparing-coding-models)
 explain sampling, smaller allocations, model filtering, and the synthetic-context

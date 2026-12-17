@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **The quality suite is nine verified tasks - three easy, three medium, three complex.** `model--quality.task.yml`
+  held 172 tasks: 17 hand-written ones that had been run on the B60 and 152 HumanEval tasks imported sight unseen.
+  A default `bun run test:model:quality` therefore measured mostly unverified work and could not be compared with the
+  recorded results. The file now keeps the three tasks per tier with the strongest measured record in
+  `test-results/runs.jsonl` - `sort-unique`, `chunk`, `fix-average` (easy), `debounce`, `map-limit`, `commit-login`
+  (medium), `complex-merge-intervals`, `complex-expression`, `complex-get-path` (complex) - and the tiers are named
+  `easy`, `medium`, `complex`, so `--group` selects a tier. The complex comparison (`test:quality:ctx*:complex:*`)
+  and `--limit` now default to the complex tier's size, read from the file instead of a hardcoded 5, and a test fails
+  when the file stops holding nine tasks. `--group=basic` is refused by name; `long` and `sourced` stay valid groups
+  but no task ships in them, and the retired `complex-ttl-cache` note is gone with the task.
+
 ### Fixed
 
 - **Sampling presets now carry the field b70-serve actually reads.** `scripts/model--switch/model--switch.params.ts`

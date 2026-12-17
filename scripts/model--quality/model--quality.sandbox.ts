@@ -4,11 +4,10 @@ import { gzipSync } from "node:zlib";
 import { sandboxImage } from "./model--quality.constants";
 import type { Task } from "./model--quality.types";
 
-const symbols: Record<string, string> = {
-  "sort-unique": "sortUnique", debounce: "debounce", "parse-query": "parseQuery", "deep-clone": "deepClone",
-  chunk: "chunk", "fix-average": "average", retry: "retry", "map-limit": "mapLimit",
-  "complex-ttl-cache": "TtlCache", "complex-expression": "evaluate", "long-discount": "discountFor",
-  "long-shipping": "shippingFor", "complex-merge-intervals": "mergeIntervals", "complex-topo-sort": "topoSort", "complex-get-path": "getPath",
+/** The symbol each hand-written code task's checks reference. Sourced tasks derive theirs from the prompt's signature. */
+export const handWrittenSymbols: Record<string, string> = {
+  "sort-unique": "sortUnique", chunk: "chunk", "fix-average": "average", debounce: "debounce", "map-limit": "mapLimit",
+  "complex-merge-intervals": "mergeIntervals", "complex-expression": "evaluate", "complex-get-path": "getPath",
 };
 
 // The answer runs in the Bun process itself, so the container is the isolation boundary: --network=none, read-only
@@ -168,7 +167,7 @@ export const checkSandbox = async (options: {
 }): Promise<{ pass: boolean; note: string }> => {
   const { host, task, code, fixtures } = options;
   // Sourced tasks carry their symbol on the task (derived from the prompt's signature); hand-written tasks use the map.
-  const symbol = task.symbol ?? symbols[task.id];
+  const symbol = task.symbol ?? handWrittenSymbols[task.id];
   if (!symbol || !task.tests) throw new Error(`Missing checker for ${task.id} - update model--quality.task.yml and the sandbox`);
   if (!/^[A-Za-z0-9._-]+$/.test(host)) throw new Error("AI_SSH_HOST must be an SSH config alias");
   const token = randomUUID();

@@ -46,16 +46,21 @@ const checkContext = async (allocation: number): Promise<void> => {
 };
 
 const main = async (): Promise<void> => {
+  // The complex tier's size comes from the task file, so a tier that grows or shrinks moves the default and the
+  // bound with it instead of leaving --limit pointing at tasks that do not exist.
+  const all = await loadYaml<Task[]>(path.join(import.meta.dir, "model--quality.task.yml"));
+  const complexTasks = all.filter((task) => task.group === "complex");
+  if (!complexTasks.length) throw new Error("No complex tasks in model--quality.task.yml - the comparison has nothing to measure");
   const options = new Map<string, string>();
   for (const arg of process.argv.slice(2)) {
     const match = /^--(allocation|effort|limit|temperature|models|seed|max-tokens)=(.+)$/.exec(arg);
-    if (!match || options.has(match[1])) throw new Error(`Use --allocation=${Object.keys(inputs).join("|")} [--effort=low|medium|high|xhigh] [--limit=1..5] [--temperature=0..2] [--seed=positive-integer] [--max-tokens=N] [--models=text]`);
+    if (!match || options.has(match[1])) throw new Error(`Use --allocation=${Object.keys(inputs).join("|")} [--effort=low|medium|high|xhigh] [--limit=1..${complexTasks.length}] [--temperature=0..2] [--seed=positive-integer] [--max-tokens=N] [--models=text]`);
     options.set(match[1], match[2]);
   }
   const allocation = Number(options.get("allocation"));
   if (!Object.hasOwn(inputs, allocation)) throw new Error(`Choose --allocation=${Object.keys(inputs).join(", ")}`);
   const effort = options.has("effort") ? options.get("effort")! : "low";
-  const limit = options.has("limit") ? Number(options.get("limit")) : 5;
+  const limit = options.has("limit") ? Number(options.get("limit")) : complexTasks.length;
   const temperature = options.has("temperature") ? Number(options.get("temperature")) : sampling.temperature;
   // The prompt target fills the rung leaving the shared default cap, so the default cap is the shared default rather
   // than whatever room is left: at 65,536 that is 65,536 - 48,896 - 256 = 16,384, which clears the 9,714 tokens the
@@ -65,7 +70,7 @@ const main = async (): Promise<void> => {
   if (!Number.isInteger(maxTokens) || maxTokens < 1 || inputs[allocation]! + maxTokens + contextHeadroom > allocation) throw new Error("Invalid --max-tokens - leave room for the prompt and template");
   const seed = options.has("seed") ? Number(options.get("seed")) : sampling.seed;
   if (!Number.isSafeInteger(seed) || seed < 1) throw new Error("Invalid --seed - choose a positive integer");
-  if (!["low", "medium", "high", "xhigh"].includes(effort) || !Number.isInteger(limit) || limit < 1 || limit > 5 || !Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error("Invalid effort, limit or temperature - see benchmark usage");
+  if (!["low", "medium", "high", "xhigh"].includes(effort) || !Number.isInteger(limit) || limit < 1 || limit > complexTasks.length || !Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error("Invalid effort, limit or temperature - see benchmark usage");
   const presets = await loadYaml<Parameters<typeof codingModels>[0]>(path.join(import.meta.dir, "../model--switch/model--switch.preset.yml"));
   const choices: Choice[] = codingModels(presets).filter((choice) => !options.has("models") || choice.label.toLowerCase().includes(options.get("models")!.toLowerCase()));
   if (!choices.length) throw new Error("No model choices match --models - check switch:coding");
@@ -73,8 +78,7 @@ const main = async (): Promise<void> => {
   await mkdir(directory, { recursive: true });
   const file = path.join(directory, `comparison-${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID()}.json`);
   const rows: ComparisonRow[] = [];
-  const tasks = await loadYaml<Task[]>(path.join(import.meta.dir, "model--quality.task.yml"));
-  const comparison: Comparison = { completedAt: "", allocation, promptTarget: inputs[allocation], effort, limit, sampling: { ...sampling, temperature, seed }, maxTokens, filter: options.has("models") ? options.get("models")! : null, tasks: tasks.filter((task) => task.group === "complex").slice(0, limit).map((task) => task.id), rows };
+  const comparison: Comparison = { completedAt: "", allocation, promptTarget: inputs[allocation], effort, limit, sampling: { ...sampling, temperature, seed }, maxTokens, filter: options.has("models") ? options.get("models")! : null, tasks: complexTasks.slice(0, limit).map((task) => task.id), rows };
   if (comparison.tasks.length !== limit) throw new Error("Not enough complex tasks - check model--quality.task.yml");
   const page = path.resolve("content/results.md");
   updateComparisonPage(await readFile(page, "utf8"), comparison);

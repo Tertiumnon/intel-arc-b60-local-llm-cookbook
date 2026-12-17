@@ -6,9 +6,9 @@ import { gunzipSync } from "node:zlib";
 
 import { loadYaml } from "../yaml/yaml";
 import { ask, countTokens, hasTokenEndpoint, measurePrompt } from "./model--quality.api";
-import { sampling, defaultMaxTokens, defaultContextFor, contextHeadroom, sandboxImage } from "./model--quality.constants";
+import { complexTierSize, sampling, defaultMaxTokens, defaultContextFor, contextHeadroom, sandboxImage } from "./model--quality.constants";
 import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
-import { sandboxRemoteCommand, verifier } from "./model--quality.sandbox";
+import { sandboxRemoteCommand, verifier, handWrittenSymbols } from "./model--quality.sandbox";
 import { updateComparisonPage } from "./model--quality.report";
 import type { Comparison, ComparisonRow } from "./model--quality.types";
 import type { Task } from "./model--quality.types";
@@ -20,20 +20,46 @@ afterEach(() => { globalThis.fetch = originalFetch; });
 
 test("invalid or repeated options fail before a run", () => {
   expect(() => parseOptions(["--group=typo"])).toThrow("Invalid --group");
+  // The tiers were renamed: `basic` is not a group any more, and the error has to name the ones that are.
+  expect(() => parseOptions(["--group=basic"])).toThrow("choose easy, medium, complex, long, or sourced");
   expect(() => parseOptions(["--context=NaN"])).toThrow("Invalid --context");
   expect(() => parseOptions(["--depth=2"])).toThrow("Invalid --depth");
   expect(() => parseOptions(["--efforts=low", "--efforts=high"])).toThrow("Invalid quality option");
+  expect(() => parseOptions(["--group=complex", `--limit=${complexTierSize + 1}`])).toThrow("Invalid --limit");
   expect(parseOptions([]).efforts).toEqual(["low", "medium"]);
   expect(parseOptions([]).maxTokens).toBe(defaultMaxTokens);
 });
 
-test("complex tasks run before long tasks", () => {
+test("the shipped suite is three easy, three medium and three complex tasks", async () => {
+  // The suite is the verified set only: every task in it has passed on the real server (see content/results.md), and
+  // the imported benchmark tasks are not part of it. `tasks:import` widens the file on purpose, and this test is what
+  // makes that a review step instead of a silent change. It is also what keeps `complexTierSize` - the bound `--limit`
+  // and the complex comparison default are checked against - honest.
+  const tasks = await loadYaml<Task[]>("scripts/model--quality/model--quality.task.yml");
+  const tiers = new Map<string, string[]>();
+  for (const task of tasks) tiers.set(task.group ?? "easy", [...tiers.get(task.group ?? "easy") ?? [], task.id]);
+  expect([...tiers.keys()].sort()).toEqual(["complex", "easy", "medium"]);
+  expect(tasks.length).toBe(9);
+  expect(tiers.get("easy")!.length).toBe(3);
+  expect(tiers.get("medium")!.length).toBe(3);
+  expect(tiers.get("complex")!.length).toBe(complexTierSize);
+  // Every code task has to reach the sandbox with a symbol, or the run fails on "Missing checker" after a model has
+  // already answered it.
+  for (const task of tasks.filter((entry) => entry.kind === "code")) {
+    expect(handWrittenSymbols[task.id] ?? task.symbol).toBeTruthy();
+    expect(task.tests).toBeTruthy();
+  }
+  // The commit task is the one non-code task; it is checked by its pattern and terms instead.
+  expect(tasks.filter((task) => task.kind === "commit").map((task) => task.id)).toEqual(["commit-login"]);
+});
+
+test("easy tasks run before medium and complex ones", () => {
   const tasks: Task[] = [
-    { id: "long", kind: "code", group: "long", prompt: "" },
     { id: "complex", kind: "code", group: "complex", prompt: "" },
-    { id: "basic", kind: "code", prompt: "" },
+    { id: "medium", kind: "code", group: "medium", prompt: "" },
+    { id: "easy", kind: "code", prompt: "" },
   ];
-  expect(orderTasks(tasks).map((task) => task.id)).toEqual(["basic", "complex", "long"]);
+  expect(orderTasks(tasks).map((task) => task.id)).toEqual(["easy", "medium", "complex"]);
 });
 
 test("code extraction retains helpers in multiple JavaScript blocks", () => {

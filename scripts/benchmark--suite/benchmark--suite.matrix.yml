@@ -25,7 +25,7 @@ entries:
     iterations: 3
     noReasoning: true
     quality:
-      group: basic
+      group: easy
     note: Qwen4-35B-A3B UD-IQ4_XS at 128K, no MTP, qwen4 profile (mmap + lazy +
       token embeddings on CPU)
   - name: qwen4-mtp
@@ -111,7 +111,7 @@ entries:
     iterations: 3
     noReasoning: true
     quality:
-      group: basic
+      group: easy
     note: xe-serve's EXL3 3.65 bpw Qwen4 at the default rung, measured the same way
       as qwen4-baseline (no reasoning, version 3 basic pass) so the engine,
       quant and reasoning settings line up; its 2026-12-15 row was 65,536 with

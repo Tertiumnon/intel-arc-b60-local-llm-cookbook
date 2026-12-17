@@ -1,7 +1,15 @@
+/**
+ * The quality tiers. `easy`, `medium` and `complex` are the three shipped tiers - three verified tasks each, chosen
+ * from the tasks that have passed on the real server (see `content/results.md`). `long` and `sourced` are the other
+ * shapes the runner and `scripts/tasks--import` understand; no task ships in them today, so `--group=long` and
+ * `--group=sourced` report no match until a task is added.
+ */
+export type TaskGroup = "easy" | "medium" | "complex" | "long" | "sourced";
+
 export type Task = {
   id: string;
   kind: "code" | "commit";
-  group?: "basic" | "complex" | "long" | "sourced";
+  group?: TaskGroup;
   prompt: string;
   tests?: string;
   pattern?: string;
@@ -49,7 +57,7 @@ export type QualityOptions = {
   limit: number;
   depth: number;
   rep: string;
-  group?: "basic" | "complex" | "long" | "sourced";
+  group?: TaskGroup;
 };
 
 /**

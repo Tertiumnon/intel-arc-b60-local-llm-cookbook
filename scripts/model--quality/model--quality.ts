@@ -82,7 +82,7 @@ const judge = async (run: QualityRun, task: Task, result: QualityResult): Promis
   try {
     const verdict = await checkSandbox({ host: run.host, task, code, fixtures: run.fixtures });
     result.pass = verdict.pass;
-    result.note = verdict.pass && task.id === "complex-ttl-cache" ? "Functional checks passed; O(1) complexity requires manual review" : verdict.note;
+    result.note = verdict.note;
     result.status = verdict.pass ? "pass" : "fail";
   } catch {
     result.status = "error";
@@ -130,7 +130,7 @@ const runTasks = async (run: QualityRun, tasks: Task[]): Promise<void> => {
       await evaluate(run, task, result);
       await save();
       const { text: _text, reasoning: _reasoning, ...summary } = result;
-      await appendFile(path.join(root, "test-results", "runs.jsonl"), JSON.stringify({ time: new Date().toISOString(), test: "quality", suiteVersion: 4, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, maxTokens: options.maxTokens, temperature: options.temperature, topP: sampling.top_p, topK: sampling.top_k, minP: sampling.min_p, seed: options.seed, group: task.group ?? "basic", contextTokens: task.group === "long" || (task.group === "complex" && options.padded) ? options.contextTokens : null, depth: task.group === "long" ? options.depth : null, rep: options.rep, reasoningEffort: run.effortPlan.sendEffort ? effort : "unspecified", ...summary }) + "\n");
+      await appendFile(path.join(root, "test-results", "runs.jsonl"), JSON.stringify({ time: new Date().toISOString(), test: "quality", suiteVersion: 4, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, maxTokens: options.maxTokens, temperature: options.temperature, topP: sampling.top_p, topK: sampling.top_k, minP: sampling.min_p, seed: options.seed, group: task.group ?? "easy", contextTokens: task.group === "long" || (task.group === "complex" && options.padded) ? options.contextTokens : null, depth: task.group === "long" ? options.depth : null, rep: options.rep, reasoningEffort: run.effortPlan.sendEffort ? effort : "unspecified", ...summary }) + "\n");
       process.stdout.write(`${effort.padEnd(6)} ${task.id.padEnd(24)} ${result.status.toUpperCase()} tokens=${result.completionTokens} secs=${result.seconds} finish=${result.finish}${result.repeatedLines ? " repeated-lines" : ""} ${result.note}\n`);
     }
   }
@@ -157,7 +157,7 @@ const main = async (): Promise<void> => {
   // of a fixed figure that leaves most of it untested.
   const options: QualityOptions = { ...input, contextTokens: input.contextTokens ?? defaultContextFor(context, input.maxTokens) };
   const all = await loadYaml<Task[]>(path.join(import.meta.dir, "model--quality.task.yml"));
-  const selected = orderTasks(all.filter((task) => !options.group || (task.group ?? "basic") === options.group));
+  const selected = orderTasks(all.filter((task) => !options.group || (task.group ?? "easy") === options.group));
   const tasks = options.group === "complex" ? selected.slice(0, options.limit) : selected;
   if (!tasks.length) throw new Error("No quality tasks match --group - check model--quality.task.yml");
   if (tasks.some((task) => task.group === "long" || (task.group === "complex" && options.padded)) && options.contextTokens + options.maxTokens + contextHeadroom > context) throw new Error("--context plus --max-tokens and template headroom exceeds the server context - reduce one of them");
