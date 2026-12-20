@@ -7,7 +7,7 @@ The Ubuntu 26.04 host runs one model service at a time on port `8080`:
 | llama.cpp (Intel SYCL) | `/v1` | Main service |
 | Strata | `/v1` | Experimental |
 | Xenithium | `/v1` | Experimental, not installed yet |
-| xe-serve (Level Zero) | `/v1` | Installed 2026-12-14, measured 2026-12-15 at 65,536 and 131,072. Muse Glimmer 1.5 30B is wired (2026-12-20) but needs the engine at 0.17.0+ and is unmeasured — [install](./code_generation/INSTALL.md#muse-glimmer-15-30b-on-xe-serve) |
+| xe-serve (Level Zero) | `/v1` | Installed 2026-12-14, measured 2026-12-15 at 65,536 and 131,072. Muse Glimmer 1.5 30B is installed (2026-12-20), unmeasured, and needs the engine at 0.17.0+ — [install](./code_generation/INSTALL.md#muse-glimmer-15-30b-on-xe-serve) |
 | Intel Arc inference server (Level Zero) | `/v1` | Installed 2026-12-15, experimental B60 support, unmeasured |
 | OpenVINO (OVMS) | `/v3` | Archived, disabled |
 | ComfyUI (Intel XPU) | ComfyUI API | Image generation, see [image_generation](./image_generation/INSTALL.md) |

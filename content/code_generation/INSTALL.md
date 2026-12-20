@@ -102,13 +102,13 @@ bun run suite                  # switches and measures every matrix entry
 The switch and the `switch:coding` menu offer a second xe-serve model, **Muse Glimmer 1.5 30B** from
 [meta-models/Muse-Glimmer-1.5-30B-INT4](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4) (Apache-2.0,
 Meta's exact `W4A8` QAT, 13.38 GiB LLM + 1.57 GiB of 50-layer vision weights), served by xe-serve's native
-`muse_glimmer` engine. It is **wired but not installed and not measured** on this B60 (2026-12-20); every rung it
-offers is untested.
+`muse_glimmer` engine. The checkpoint and its runner were installed on 2026-12-20; **nothing about it has been run or
+measured on this B60**, so every rung it offers is untested.
 
-**The installed engine cannot load it.** The Muse engine and its 0-spill kernel pack landed in xe-serve `v0.17.0`
-(`v0.18.0` adds Muse continuous batching and the `DFlash-2` tap fix), and this box runs `v0.15.0-rc.4`. There is no
-`bun run update:engine:xe-serve`, so the update is manual and, like any engine swap, happens only while nothing else
-needs the GPU:
+**The installed engine cannot load it yet.** The Muse engine and its 0-spill kernel pack landed in xe-serve `v0.17.0`
+(`v0.18.0` adds Muse continuous batching and the `DFlash-2` tap fix), and this box ran `v0.15.0-rc.4` when the
+checkpoint was installed. There is no `bun run update:engine:xe-serve`, so the update is manual and, like any engine
+swap, happens only while nothing else needs the GPU:
 
 ```bash
 cd /models/xe-serve/source && git pull --ff-only && ./install.sh --install-bin
@@ -121,27 +121,40 @@ lesson from the arcis download: unauthenticated Xet transfers stalled at about 1
 ```bash
 HF_HUB_DISABLE_XET=1 ~/.local/bin/hf download meta-models/Muse-Glimmer-1.5-30B-INT4 \
   --local-dir /models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4
+```
 
-sudo tee /models/xe-serve/run-muse-glimmer-30b-int4.sh >/dev/null <<'SH'
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 export XES_MODEL=/models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4
 export XES_SERVED_NAME=muse-glimmer-30b-int4
+export XES_HOST=0.0.0.0
+export XES_PORT=8080
 export XES_CONTEXT=131072
 export XES_MAX_CONTEXT=262144
 if [[ $# -ge 1 ]]; then export XES_CONTEXT="$1"; fi
 # Only 13 of Muse's 52 layers carry growing KV, so int4 keeps 262,144 inside this card's 22.71 GiB.
-exec "$HOME/.local/bin/xe-serve" serve --model "$XES_MODEL" --port 8080 --kv-quant int4 --max-seq "$XES_CONTEXT"
-SH
-sudo chmod 755 /models/xe-serve/run-muse-glimmer-30b-int4.sh
+exec "$HOME/.local/bin/xe-serve" serve --model "$XES_MODEL" \
+  --served-model-name "$XES_SERVED_NAME" --host "$XES_HOST" --port "$XES_PORT" \
+  --kv-quant int4 --max-concurrent 1 --max-seq "$XES_CONTEXT"
 ```
 
+installed as `/models/xe-serve/run-muse-glimmer-30b-int4.sh`, mode 0755.
+
 Check the fit without touching the GPU first — `xe-serve inspect` reads the checkpoint and prints its tier and a
-per-card estimate, and `xe-serve doctor --model` prints the flags it would use on this card:
+per-card estimate:
 
 ```bash
 ~/.local/bin/xe-serve inspect /models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4
 ```
+
+On 2026-12-20, run against the installed `v0.15.0-rc.4`, it read the checkpoint (17 files, **15 GiB** on disk,
+14.92 GiB of tensors at 8.20 effective bits per weight, `model_type: muse_glimmer`, `fractional_q4` QAT) and estimated
+**BF16** KV: 8K 16.33 GiB, 32K 17.54 GiB, 128K 22.42 GiB ("fits" a 24 GB B60), 256K 28.92 GiB ("over"). Treat that
+as a worst case, not a verdict: that engine predates the Muse engine, so it knows neither Muse's compact global KV nor
+`--kv-quant int4`. Upstream's own math for the same checkpoint puts int4 KV at about 0.25 GiB at 64K and 1.0 GiB at
+256K — which is why the runner asks for int4 and sets `XES_MAX_CONTEXT=262144`. **That ceiling is a plan, not a fit
+measured here**, and the 128K rung is the one to watch on a first switch.
 
 Switch to it, and straight back to the EXL3 Qwen4, with:
 
@@ -152,9 +165,11 @@ bun run switch --preset=qwen4-xeserve                                         # 
 ```
 
 The runner carries one engine, int4 KV and one slot, and deliberately **no** `DFlash-2` drafter, so a first
-measurement is comparable with the `xeserve-qwen4-exl3` row. Upstream's own 1× Pro B60 recipe adds
-`--dflash /models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4-assistant --dflash-k 15` (1.44 GiB); add it one change at
-a time afterwards. `xeserve-muse-glimmer` in
+measurement is comparable with the `xeserve-qwen4-exl3` row. The drafter
+([meta-models/Muse-Glimmer-1.5-30B-INT4-assistant](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant),
+1.44 GiB) is **not** installed; upstream's own 1× Pro B60 recipe adds
+`--dflash /models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4-assistant --dflash-k 15`, one change at a time afterwards.
+`xeserve-muse-glimmer` in
 [benchmark--suite.matrix.yml](../../scripts/benchmark--suite/benchmark--suite.matrix.yml) measures it the way
 `xeserve-qwen4-exl3` was measured — 131,072, reasoning off — so the comparison is one command.
 
