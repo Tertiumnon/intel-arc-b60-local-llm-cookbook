@@ -8,9 +8,12 @@
   `:ctx64k` and `:ctx256k` rungs) offer Meta's INT4 QAT checkpoint through xe-serve's native `muse_glimmer` engine,
   and `xeserve-muse-glimmer` in the benchmark matrix measures it at 131,072 the way `xeserve-qwen4-exl3` was measured.
   Nothing about it has been run on the B60: the checkpoint and its runner are installed, but the installed engine
-  (`v0.15.0-rc.4`) predates the Muse engine, which needs `0.17.0` or newer with a matching 0-spill kernel pack. The
-  engine update, the fit check and the first switch are in
-  [code_generation/INSTALL.md](./content/code_generation/INSTALL.md#muse-glimmer-15-30b-on-xe-serve).
+  (`v0.15.0-rc.4`) predates the Muse engine, which needs `0.17.0` or newer with a matching 0-spill kernel pack, so the
+  ladder stops at 131,072 — the `262,144` rung waits for the int4 KV that ships with that update. A first switch on
+  2026-12-20 died on a `--kv-quant int4` the installed engine rejects; the flag is out of the runner and the rule it
+  left behind (runner flags the *installed* engine accepts, and read the journal after a failed switch) is in
+  [code_generation/INSTALL.md](./content/code_generation/INSTALL.md#muse-glimmer-15-30b-on-xe-serve) and in the
+  `adding-new-engines-or-models` failure catalogue.
 
 ### Changed
 

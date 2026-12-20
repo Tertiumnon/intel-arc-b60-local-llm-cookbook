@@ -197,16 +197,18 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(codingArgs(xeServe[0]!, 131072)).toEqual(["--service=xe-serve", "--model=qwen4-35b-exl3-3.65", "--context=131072"]);
   expect(codingArgs(xeServe[0]!, 65536)).toEqual(["--service=xe-serve", "--model=qwen4-35b-exl3-3.65", "--context=65536"]);
   expect(() => codingArgs(xeServe[0]!, 262144)).toThrow();
-  // Muse Glimmer 1.5 rides the whole ladder: only 13 of its 52 layers carry growing KV, so 262,144 is the runner's
-  // XES_MAX_CONTEXT and not a guess. Nothing is measured for it, so the menu must not invent a number.
+  // Muse Glimmer 1.5 rides the ladder only up to 131,072: the int4 KV that would lift 262,144 into 22.71 GiB ships
+  // with the 0.17.0 engine, and the runner's XES_MAX_CONTEXT has to agree with what the menu offers. Nothing is
+  // measured for it, so the menu must not invent a number.
   const muse = xeServe[1]!;
   expect(muse.args).toEqual(["--service=xe-serve", "--model=muse-glimmer-30b-int4", `--context=${preferredContext}`]);
-  expect(muse.contexts).toEqual([32768, 65536, 131072, 262144]);
+  expect(muse.contexts).toEqual([32768, 65536, 131072]);
   expect(muse.recommended).toBe(131072);
-  expect(muse.max).toBe(262144);
+  expect(muse.max).toBe(131072);
   expect(muse.note).toBeUndefined();
-  expect(codingArgs(muse, 262144)).toEqual(["--service=xe-serve", "--model=muse-glimmer-30b-int4", "--context=262144"]);
+  expect(codingArgs(muse, 131072)).toEqual(["--service=xe-serve", "--model=muse-glimmer-30b-int4", "--context=131072"]);
   expect(() => codingArgs(muse, 49152)).toThrow();
+  expect(() => codingArgs(muse, 262144)).toThrow();
   const qwen4Strata = strata.find((model) => model.args.includes("--model=qwen4:UD-Q4_K_XL"));
   if (!qwen4Strata) throw new Error("Missing Qwen4 Strata model");
   expect(qwen4Strata.recommended).toBe(131072);

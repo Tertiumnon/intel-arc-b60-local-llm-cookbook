@@ -225,14 +225,6 @@ muse-glimmer-xeserve:
   tested: false
   note: Meta Muse Glimmer 1.5 30B INT4 QAT on xe-serve's native engine; needs
     xe-serve 0.17.0 or newer, not measured on this card yet
-muse-glimmer-xeserve:ctx256k:
-  service: xe-serve
-  model: muse-glimmer-30b-int4
-  context: 262144
-  mtp: false
-  tested: false
-  note: top rung of the ladder; upstream runs 1x Pro B60 here with --kv-quant
-    int4, unmeasured on this card
 tts-qwen3:
   service: llama
   model: ggml-org/Qwen3-TTS-12Hz-1.7B-Base-GGUF/Qwen3-TTS-12Hz-1.7B-Base-Q8_0.gguf

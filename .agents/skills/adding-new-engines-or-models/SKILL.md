@@ -208,6 +208,12 @@ Real incidents, and how each is — or now is — caught:
   switch's `-ctxNNN` step raises on an incomplete variant; the menu offers only installed rungs.
 - **KV does not fit**: Inkling at 131K crashes the engine (not a missing file). → the registry
   `maxContext`; the switch refuses before SSH.
+- **A flag the installed engine rejects** (Muse Glimmer on xe-serve, 2026-12-20): the runner passed
+  `--kv-quant int4`, which `main.cpp` validates against a per-family whitelist, so the unit exited 1 before it
+  loaded any weights. → nothing in this repo catches it: `wait_service` only reports
+  `<unit> stopped during startup` and the engine's stderr stays in the journal. Read
+  `journalctl -u <unit> -n 40` after any failed switch before blaming the wiring, and keep runner flags to what the
+  *installed* engine accepts — not what upstream's newest release would accept.
 - **Profile flag leakage**: a preset names a `profile` the helper does not define. → the helper
   refuses unknown profiles; `PROFILES` is the only source and `model--switch.preset.yml` the only client-side
   reference.
