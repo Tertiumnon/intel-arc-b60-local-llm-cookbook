@@ -65,8 +65,10 @@ What is on the server:
 | `/models/xe-serve/source` | the checkout (`v0.15.0-rc.4`), built with `./install.sh --install-bin`; 0-spill AOT kernels for `bmg_g21` |
 | `~/.local/bin/xe-serve` | symlink to the build |
 | `/models/xe-serve/models/Qwen4-35B-A3B-exl3-3.65` | `turboderp/Qwen4-35B-A3B-exl3` revision `3.65bpw_h5_ng8`, 15.33 GiB |
+| `/models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4` | `meta-models/Muse-Glimmer-1.5-30B-INT4`, Meta's `W4A8` QAT, 15 GiB; **not loadable on the installed engine** — [below](#muse-glimmer-15-30b-on-xe-serve) |
 | `/models/xe-serve/ple/ngram_lm4_row128.bin` | `SergiioB/Qwen4-35B-A3B-PLE` prompt-lookup table (LM4 variant: for hosts with ~16 GB RAM, this box has 30) |
 | `/models/xe-serve/run-qwen4-35b-exl3-3.65.sh` | runner the helper points `xe-serve.service` at |
+| `/models/xe-serve/run-muse-glimmer-30b-int4.sh` | the second runner, waiting on the engine update |
 | `/etc/systemd/system/xe-serve.service` | unit baseline, installed **disabled**; the helper rewrites its `ExecStart` |
 
 `xe-serve inspect <dir>` reads the checkpoint without touching the GPU and prints its tier plus a per-card VRAM
@@ -114,8 +116,14 @@ nothing else needs the GPU:
 
 ```bash
 cd /models/xe-serve/source && git pull --ff-only && ./install.sh --install-bin
-~/.local/bin/xe-serve --version    # must report 0.18.0 and kernel pack v0.18.0
+~/.local/bin/xe-serve --version    # must be >= 0.17.0, and the kernel pack version must match the binary
 ```
+
+The checkout tracks `main`, not a tag, and `main` was **11 commits ahead of `v0.18.0`** on 2026-12-20, so `git pull`
+lands whatever `main` is that day and `--version` will not necessarily print `0.18.0`. The floor is what matters:
+`>= 0.17.0`, with a kernel pack that matches the binary (`v0.17.0` and `v0.18.0` each ship a new 0-spill pack, and
+`./install.sh --install-bin` builds both). Pin the tag with `git fetch --tags && git checkout v0.18.0` if a number
+that can be reproduced later matters more than the newest fix.
 
 Then the checkpoint (13.38 GiB) and the runner the helper points `xe-serve.service` at. `HF_HUB_DISABLE_XET=1` is the
 lesson from the arcis download: unauthenticated Xet transfers stalled at about 1 MiB/s there.
