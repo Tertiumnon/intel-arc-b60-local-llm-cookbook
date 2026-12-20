@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Muse Glimmer 1.5 30B on xe-serve.** `switch:coding` and `--preset=muse-glimmer-xeserve` (plus its `:ctx32k`,
+  `:ctx64k` and `:ctx256k` rungs) offer Meta's INT4 QAT checkpoint through xe-serve's native `muse_glimmer` engine,
+  and `xeserve-muse-glimmer` in the benchmark matrix measures it at 131,072 the way `xeserve-qwen4-exl3` was measured.
+  Nothing about it has run on the B60: the checkpoint and its runner are not installed yet, and the installed engine
+  (`v0.15.0-rc.4`) predates the Muse engine, which needs `0.17.0` or newer with a matching 0-spill kernel pack. The
+  install steps, the engine update and the runner are in
+  [code_generation/INSTALL.md](./content/code_generation/INSTALL.md#muse-glimmer-15-30b-on-xe-serve).
+
 ### Changed
 
 - **One way to reach the server, one way to end a command.** Nine scripts validated `AI_SSH_HOST` with their own copy of

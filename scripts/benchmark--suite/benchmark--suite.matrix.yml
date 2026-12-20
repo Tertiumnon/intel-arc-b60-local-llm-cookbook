@@ -116,3 +116,18 @@ entries:
       as qwen4-baseline (no reasoning, version 3 basic pass) so the engine,
       quant and reasoning settings line up; its 2026-12-15 row was 65,536 with
       reasoning on and is not comparable. SYCL switches do not apply to xe-serve
+  - name: xeserve-muse-glimmer
+    preset: muse-glimmer-xeserve
+    context: 131072
+    knobs: []
+    measure:
+      - speed
+      - quality
+    iterations: 3
+    noReasoning: true
+    quality:
+      group: easy
+    note: Meta Muse Glimmer 1.5 30B INT4 QAT on xe-serve's native engine, at the
+      same rung and reasoning setting as xeserve-qwen4-exl3 so the two xe-serve
+      rows are comparable. Needs the engine updated to 0.17.0 or newer first;
+      SYCL switches do not apply to xe-serve

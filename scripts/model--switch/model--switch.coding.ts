@@ -72,6 +72,19 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       max: 131072,
       note: "89.1 tok/s and 6/10 basic tasks at 131,072 - EXL3 weights, so not comparable with the llama.cpp Qwen4 rows",
     },
+    // meta-models Muse Glimmer 1.5 30B from the official INT4 QAT checkpoint (13.38 GiB LLM + 1.57 GiB 50L vision,
+    // Apache-2.0), served by xe-serve's native muse_glimmer engine. That engine and its 0-spill kernel pack landed in
+    // v0.17.0, so the installed v0.15.0-rc.4 cannot load this checkpoint at all: update the engine first (see
+    // content/code_generation/INSTALL.md#muse-glimmer-15-30b-on-xe-serve). Nothing has been measured on this card.
+    // Contexts are the whole ladder because Muse's global KV is small (only 13 of 52 layers grow): upstream's own
+    // 1x Pro B60 recipe runs 262,144 with --kv-quant int4, and the runner's XES_MAX_CONTEXT is what the helper enforces.
+    {
+      label: "meta-models/Muse-Glimmer-1.5-30B-INT4 (13.38 GiB + 1.57 GiB vision)",
+      args: ["--service=xe-serve", "--model=muse-glimmer-30b-int4", `--context=${preferredContext}`],
+      contexts: [32768, 65536, 131072, 262144],
+      recommended: preferredContext,
+      max: 262144,
+    },
   ];
   // urakozz/intel-arc-inference-server. Its hardware check names the B60 (0xe211) `Unsupported` and refuses it unless
   // the runner sets ALLOW_B60_EXPERIMENT=1, in which case it runs the B65 kernels and prints that the run is
