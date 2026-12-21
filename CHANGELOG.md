@@ -4,6 +4,18 @@
 
 ### Added
 
+- **Muse Glimmer on xe-serve now serves with its DFlash-2 drafter.** The official
+  `meta-models/Muse-Glimmer-1.5-30B-INT4-assistant` (1.63 GiB, fractional_q4) was downloaded to
+  `/models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4-assistant` and the runner gained
+  `--dflash <dir> --dflash-k 15 --kv-quant int4`. The flags are exactly what `v0.18.0`'s `src/main.cpp` allows for
+  `muse_glimmer` (assistant directory required, `bf16`/`int4` only, no `--dflash-vocab-map`), and the load journal
+  confirms `dflash2=on | dflash_k=15` with a 0.78 GiB `q4_global` KV pool at 131,072.
+
+  `bun run test:model:speed` at 131,072: **26.39 tok/s serial** → **87.44 tok/s with the drafter** (83.89 / 92.46 / 85.97
+  across the three runs), against Qwen4's 89.0. The serial figure was already 83% of the B60's 456 GB/s peak, so this
+  was never a quantization problem — a dense 30B is bandwidth-bound, and speculation is the lever. The
+  `muse-glimmer-xeserve` preset is now `tested: true`.
+
 - **`bun run update:engine:xe-serve` and `bun run rollback:engine:xe-serve`.** The engine move that used to be a
   hand-typed SSH sequence is now a command: `-- --check` reports installed vs newest read-only, `-- --tag=vX.Y.Z`
   pins a release, and an update stops the serving services, copies the live binary **and its kernel pack** into

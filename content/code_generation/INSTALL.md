@@ -65,10 +65,11 @@ What is on the server:
 | `/models/xe-serve/source` | the checkout (`v0.18.0` since 2026-12-21), built with `./install.sh --install-bin`; 0-spill AOT kernels for `bmg_g21` |
 | `~/.local/bin/xe-serve` | symlink to the build |
 | `/models/xe-serve/models/Qwen4-35B-A3B-exl3-3.65` | `turboderp/Qwen4-35B-A3B-exl3` revision `3.65bpw_h5_ng8`, 15.33 GiB |
-| `/models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4` | `meta-models/Muse-Glimmer-1.5-30B-INT4`, Meta's `W4A8` QAT, 15 GiB; **not loadable on the installed engine** — [below](#muse-glimmer-15-30b-on-xe-serve) |
+| `/models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4` | `meta-models/Muse-Glimmer-1.5-30B-INT4`, Meta's `W4A8` QAT, 15 GiB; loaded since 2026-12-21 (engine `v0.18.0`) — [below](#muse-glimmer-15-30b-on-xe-serve) |
+| `/models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4-assistant` | the official DFlash-2 drafter (`DFlash2DraftModel`, fractional_q4), 1.7 GiB; installed 2026-12-21 and on the runner below |
 | `/models/xe-serve/ple/ngram_lm4_row128.bin` | `SergiioB/Qwen4-35B-A3B-PLE` prompt-lookup table (LM4 variant: for hosts with ~16 GB RAM, this box has 30) |
 | `/models/xe-serve/run-qwen4-35b-exl3-3.65.sh` | runner the helper points `xe-serve.service` at |
-| `/models/xe-serve/run-muse-glimmer-30b-int4.sh` | the second runner, waiting on the engine update |
+| `/models/xe-serve/run-muse-glimmer-30b-int4.sh` | the second runner, with the drafter and int4 KV |
 | `/etc/systemd/system/xe-serve.service` | unit baseline, installed **disabled**; the helper rewrites its `ExecStart` |
 
 `xe-serve inspect <dir>` reads the checkpoint without touching the GPU and prints its tier plus a per-card VRAM
@@ -136,17 +137,22 @@ Two things that cost an afternoon on 2026-12-21 and are now encoded in the comma
 The floor that matters is `>= 0.17.0`, with a kernel pack that matches the binary: `v0.17.0` and `v0.18.0` each ship a
 new 0-spill pack, and `./install.sh --install-bin` builds both.
 
-Then the checkpoint (13.38 GiB) and the runner the helper points `xe-serve.service` at. `HF_HUB_DISABLE_XET=1` is the
-lesson from the arcis download: unauthenticated Xet transfers stalled at about 1 MiB/s there.
+Then the checkpoint (13.38 GiB), its drafter, and the runner the helper points `xe-serve.service` at.
+`HF_HUB_DISABLE_XET=1` is the lesson from the arcis download: unauthenticated Xet transfers stalled at about 1 MiB/s there.
+
 ```bash
 HF_HUB_DISABLE_XET=1 ~/.local/bin/hf download meta-models/Muse-Glimmer-1.5-30B-INT4 \
   --local-dir /models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4
+# the DFlash-2 assistant: 5 layers, fractional_q4, 1.63 GiB of weights (1.7 GiB on disk)
+HF_HUB_DISABLE_XET=1 ~/.local/bin/hf download meta-models/Muse-Glimmer-1.5-30B-INT4-assistant \
+  --local-dir /models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4-assistant
 ```
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
 export XES_MODEL=/models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4
+export XES_DFLASH=/models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4-assistant
 export XES_SERVED_NAME=muse-glimmer-30b-int4
 export XES_HOST=0.0.0.0
 export XES_PORT=8080
@@ -155,11 +161,16 @@ export XES_MAX_CONTEXT=131072
 if [[ $# -ge 1 ]]; then export XES_CONTEXT="$1"; fi
 exec "$HOME/.local/bin/xe-serve" serve --model "$XES_MODEL" \
   --served-model-name "$XES_SERVED_NAME" --host "$XES_HOST" --port "$XES_PORT" \
-  --max-concurrent 1 --max-seq "$XES_CONTEXT"
+  --max-concurrent 1 --max-seq "$XES_CONTEXT" \
+  --dflash "$XES_DFLASH" --dflash-k 15 --kv-quant int4
 ```
 
-installed as `/models/xe-serve/run-muse-glimmer-30b-int4.sh`, mode 0755. It deliberately carries **no `--kv-quant`**;
-see below for why. Switch to it, and straight back to the EXL3 Qwen4, with:
+installed as `/models/xe-serve/run-muse-glimmer-30b-int4.sh`, mode 0755. Both flags were added on 2026-12-21, one
+change at a time, and the journal confirms the load: `kv=q4_global`, `weights=14.82GiB kv=0.78GiB`, `dflash2=on |
+dflash_k=15`. `--dflash` needs the assistant directory explicitly and `--kv-quant` takes `bf16` or `int4` for Muse
+only (`src/main.cpp:10740`, `:10658`); do not add `--dflash-vocab-map` — Muse uses the native target `lm_head` +
+CandidateSelector, and that flag is Qwen4/Qwen3.5-only (`:10730`). Switch to it, and straight back to the EXL3 Qwen4,
+with:
 
 ```bash
 bun run switch --preset=muse-glimmer-xeserve    # 131,072; the runner refuses more (XES_MAX_CONTEXT)
@@ -197,11 +208,24 @@ the unit never came up. The flag is gone from the runner and the `262,144` rung 
 (`stopped_during_startup()` in the root helper), so the reason arrives in the same error as the exit code instead of
 having to be fetched by hand — that is what three repeats of this failure cost before it was fixed on 2026-12-21.
 
-Upstream's 1× Pro B60 recipe is `--kv-quant int4 --max-seq 262144` plus a DFlash-2 drafter
-([meta-models/Muse-Glimmer-1.5-30B-INT4-assistant](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant),
-1.44 GiB, **not** installed) as `--dflash <that dir> --dflash-k 15`. Only 13 of Muse's 52 layers carry growing KV, so
-int4 KV at about 1.0 GiB is what makes 262,144 affordable; add it one change at a time after the engine update, not
-before. `xeserve-muse-glimmer` in
+### What the drafter changed (measured 2026-12-21)
+
+`bun run test:model:speed` (256-token cap, reasoning on, 3 measured runs + warm-up) at 131,072:
+
+| | TTFT | gen tok/s | overall tok/s | prefill |
+|---|---:|---:|---:|---:|
+| serial, BF16 KV | 404–408 ms | **26.39** | 25.33 | 1,507.33 |
+| DFlash-2 K=15, int4 KV | 356–375 ms | **87.44** | 77.80 | 1,452.54 |
+
+The drafter is a 3.3× on the same checkpoint on the same card, and the number lands on Qwen4's 89.0. That is not a
+quantization win — the checkpoint did not change. A dense 30B reads ~14.4 GB of weights per token, so 26.39 was already
+83% of the card's 456 GB/s peak (upstream's own 1× B70 serial figure is 35.58 tok/s at 608 GB/s, and 35.58 × 456/608
+= 26.7); there was nothing to find by re-quantizing. Speculative decoding is the only thing that moves tokens per
+second for a bandwidth-bound dense model, because the drafter's 1.63 GiB is read once per block of accepted tokens
+instead of once per token. The acceptance varies by content (83.89 / 92.46 / 85.97 across the three runs), which is
+why the serial number was so steady and this one is not.
+
+`xeserve-muse-glimmer` in
 [benchmark--suite.matrix.yml](../../scripts/benchmark--suite/benchmark--suite.matrix.yml) measures it the way
 `xeserve-qwen4-exl3` was measured — 131,072, reasoning off — so the comparison is one command.
 ## Intel Arc inference server (arcis, experimental on this card)
