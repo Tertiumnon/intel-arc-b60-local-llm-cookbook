@@ -4,6 +4,17 @@
 
 ### Added
 
+- **`bun run update:engine:xe-serve` and `bun run rollback:engine:xe-serve`.** The engine move that used to be a
+  hand-typed SSH sequence is now a command: `-- --check` reports installed vs newest read-only, `-- --tag=vX.Y.Z`
+  pins a release, and an update stops the serving services, copies the live binary **and its kernel pack** into
+  `/models/xe-serve/.cookbook-rollback/<stamp>/` *before* the stop, checks the release tag out, rebuilds with
+  `./install.sh --install-bin`, verifies `--version`, and restarts whatever was running in a `finally`. Rollback
+  restores the saved pair without a rebuild or a download. `bun run versions` gained an xe-serve row.
+
+  Both halves exist because of what happened on 2026-12-21: a hand-run update overwrote `build/xe-serve` — the file
+  `$HOME/.local/bin/xe-serve` points at — while the unit was up, and a switch inside that window died with
+  `xe-serve: No such file or directory` (exit 127). The tests now assert the ordering that prevents it.
+
 - **A failed switch now says why.** `wait_service` and `wait_comfyui` used to end in `<unit> stopped during startup`
   and nothing else, while the engine had written the real reason — a rejected `model_type`, a flag the installed build
   does not accept — to the journal. The switch appends the unit's last journal error lines to the message it raises

@@ -64,6 +64,7 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 | `bun run tune:list` | Read-only: Intel SYCL switches, what the unit passes now and their upstream defaults |
 | `bun run tune:sparsefa` / `tune:mmid` / `tune:gather` / `tune:esimd` / `tune:graph` | Turn one SYCL switch on in `llama-cpp.service` |
 | `bun run tune:set` / `tune:unset` / `tune:reset` | Set a value the helper allows, drop one switch, or clear all of them |
+| `bun run update:engine:xe-serve` / `rollback:engine:xe-serve` | Move xe-serve to a release tag (or back): stops the serving services, saves the live binary **and kernel pack**, checks the tag out, rebuilds, verifies `--version`, restarts. `-- --check` is read-only; `-- --tag=vX.Y.Z` pins a release |
 | `bun run install:server` / `-- --apply` | Drift-check or install the `server/` mirror on the host |
 | `bun run typecheck` | `tsc --noEmit` (run `bun install` first) |
 | `bun run typecheck:python` | `mypy --strict` over the two Python files — the root helper and its test harness (`pyproject.toml` lists them; needs `python -m pip install mypy`) |
@@ -78,6 +79,10 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 - Prefer the newest projects built for Intel Arc (Strata, Intel `llm-scaler`, current models) over
   older generic stacks. Check a model's Hugging Face repo and license before adding it; do not
   invent file names — list the repo tree first.
+- **Every engine move goes through an `update:engine:*` / `rollback:engine:*` command.** No engine update is a
+  hand-typed SSH sequence: 2026-12-21, a hand-run xe-serve update left `$HOME/.local/bin/xe-serve` pointing at a binary
+  that did not exist yet for six minutes, and a switch inside that window died with exit 127. A new engine gets the
+  same treatment as `strata--update`: stop the serving units, copy rollback state first, `finally` restart.
 - Adding a model or engine follows the `adding-new-engines-or-models` skill: a Strata model is one entry in
   `scripts/model--switch/model--switch.registry.ts` (the single source of truth the switch and the menu derive from),
   the helper's `SERVICES`/`TAG` are the authority, and a Strata pack needs an engine new enough for its expert codecs —

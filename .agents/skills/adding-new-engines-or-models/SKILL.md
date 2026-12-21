@@ -163,6 +163,14 @@ the root helper manages before it works and starts the ones that were running ag
 a stray process outside those units still has to be found by hand, and stopping a server other
 work depends on is the owner's decision.
 
+**Every engine gets a command, never a hand-typed SSH sequence.** `update:engine:strata`,
+`update:engine:llama`, `update:engine:xenithium` and `update:engine:xe-serve` are the four; a fifth engine needs
+its own. `bun run update:engine:xe-serve -- --check` is the read-only probe for "is the floor met?", and
+`rollback:engine:xe-serve` restores the saved binary **and kernel pack** without rebuilding. The ordering it uses is
+the one that cost the box on 2026-12-21: copy the rollback state first, stop the units, build, verify, restart in a
+`finally`. A source build writes over the file the runners exec, so a unit started mid-build dies with
+`No such file or directory` and exit 127 — the window must be impossible to leave open.
+
 ## The wiring checklist
 
 The part that gets forgotten. Every row is a place that must agree; tick each one.

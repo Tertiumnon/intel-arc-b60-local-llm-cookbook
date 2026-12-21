@@ -7,6 +7,16 @@ export const XENITHIUM_DIR = "/models/Xenithium/source";
 export const XENITHIUM_BRANCH = "master";
 export const XENITHIUM_IMAGE = "xenithium:beta";
 
+// xe-serve is installed from a Git checkout: every runner execs the symlinked binary below, so moving that symlink is
+// the whole engine swap. $HOME is expanded by the shell these constants are interpolated into, never by TypeScript.
+export const XESERVE_DIR = "/models/xe-serve/source";
+export const XESERVE_BIN = "$HOME/.local/bin/xe-serve";
+export const XESERVE_BUILD = `${XESERVE_DIR}/build`;
+export const XESERVE_KERNELS = `${XESERVE_DIR}/kernels`;
+export const XESERVE_SERVICE = "xe-serve.service";
+// Rollback data lives next to the checkout, as with Strata, so a clean checkout cannot take it with it.
+export const XESERVE_ROLLBACK_DIR = "/models/xe-serve/.cookbook-rollback";
+
 export const LLAMA_IMAGE = "ghcr.io/ggml-org/llama.cpp:server-intel";
 export const LLAMA_PREVIOUS_IMAGE = "ghcr.io/ggml-org/llama.cpp:previous-server-intel";
 
@@ -18,6 +28,7 @@ export const REPO_OF_ENGINE: Record<EngineId, string> = {
   strata: "Niko1221/Strata",
   "llama.cpp": "ggml-org/llama.cpp",
   xenithium: "Niluthon/Xenithium",
+  "xe-serve": "SergiioB/xe-serve",
 };
 
 export const RELEASE_API = (repo: string): string => `https://api.github.com/repos/${repo}/releases/latest`;

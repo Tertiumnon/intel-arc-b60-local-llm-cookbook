@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { isNewerVersion, parseStrataVersion, servingUnits, staleStrataEngines, strataRows, STRATA_APP_PATTERN, STRATA_CONTROL_PATTERN } from "./engine--update.utils";
+import path from "node:path";
+import { isNewerVersion, parseStrataVersion, parseXeserveVersion, isXeServeNewer, servingUnits, staleStrataEngines, strataRows, STRATA_APP_PATTERN, STRATA_CONTROL_PATTERN } from "./engine--update.utils";
 
 const banner = "strata 0.2.28 (build 0.1.75.0; python 3.14.4 at /usr/bin/python3)";
 const installedVersions = { app: parseStrataVersion(STRATA_APP_PATTERN, banner), control: parseStrataVersion(STRATA_CONTROL_PATTERN, banner) };
@@ -116,5 +117,81 @@ describe("servingUnits", () => {
     );
     expect(units).toHaveLength(8);
     expect(units).toHaveLength(new Set(units).size);
+  });
+});
+// Captured from `xe-serve --version` on the B60 server: 0.15.0-rc.4 before the 2026-12-21 update, 0.18.0 after it.
+const xeserveBanner =
+  "xe-serve 0.15.0-rc.4 (commit 388dcea096e7, kernel-pack v0.15.0-rc.4/sha256 6feb15bf, pack-schema 1, api v1, features: dflash,mtp,vision,loop,tp,lora,responses-beta)";
+
+describe("parseXeserveVersion", () => {
+  test("reads the version, the commit and the kernel pack out of the banner", () => {
+    expect(parseXeserveVersion(xeserveBanner)).toEqual({
+      version: "0.15.0-rc.4",
+      commit: "388dcea096e7",
+      kernelPack: "v0.15.0-rc.4",
+      kernelSha: "6feb15bf",
+    });
+  });
+
+  test("refuses output that is not the banner, and says how to read it by hand", () => {
+    // A missing binary or a shell error message must not read as "version 0".
+    expect(() => parseXeserveVersion("bash: line 4: xe-serve: command not found")).toThrow("Could not read an xe-serve version");
+  });
+});
+
+describe("isXeServeNewer", () => {
+  test("reads a newer release as newer across the release that added the Muse engine", () => {
+    // 0.15.0-rc.4 -> 0.18.0 is the update that made Muse Glimmer loadable at all.
+    expect(isXeServeNewer("v0.18.0", "0.15.0-rc.4")).toBe(true);
+  });
+
+  test("treats an equal version as not newer", () => {
+    expect(isXeServeNewer("0.15.0-rc.4", "0.15.0-rc.4")).toBe(false);
+    expect(isXeServeNewer("v0.18.0", "0.18.0")).toBe(false);
+  });
+
+  test("reads a pre-release of the same core as newer than the release itself", () => {
+    expect(isXeServeNewer("0.18.0-rc.1", "0.18.0")).toBe(false);
+    expect(isXeServeNewer("0.18.0", "0.18.0-rc.1")).toBe(true);
+  });
+
+  test("lets the numeric core decide when both carry a suffix", () => {
+    expect(isXeServeNewer("0.17.1-rc.2", "0.15.0-rc.4")).toBe(true);
+    expect(isXeServeNewer("0.15.0-rc.9", "0.15.0-rc.4")).toBe(false);
+  });
+
+  test("refuses versions that are not numbers at all", () => {
+    expect(() => isXeServeNewer("latest", "0.15.0-rc.4")).toThrow("expected dot-separated numbers");
+  });
+});
+
+describe("the xe-serve update command", () => {
+  test("updates the service the root helper owns, not one it does not", async () => {
+    // update:engine:xe-serve stops and restarts whatever is serving, and it must be the same unit the switcher
+    // writes: the command reads no unit name of its own, so a rename in SERVICES has to break this test.
+    const source = await Bun.file(path.resolve(import.meta.dir, "../xeserve--update/xeserve--update.ts")).text();
+    expect(source).toContain("servingUnits()");
+    expect(source).not.toMatch(/systemctl\s+(stop|start)\s+"?(llama-cpp|strata|xenithium|arcis)\.service/);
+    expect(await servingUnits()).toContain("xe-serve.service");
+  });
+
+  test("stops the services before the build and starts them again whatever happens", async () => {
+    // 2026-12-21: a hand-run update left the symlink pointing at a binary that did not exist yet, and a switch inside
+    // that window died with exit 127. The finally block is what makes that window impossible to leave open.
+    // Compared inside the command body only: the header comment names install.sh long before the call site.
+    const source = await Bun.file(path.resolve(import.meta.dir, "../xeserve--update/xeserve--update.ts")).text();
+    const main = source.slice(source.indexOf("await cli(async () => {"));
+    const stop = main.indexOf('changeUnits("stop"');
+    const build = main.indexOf("await install()");
+    const start = main.indexOf('changeUnits("start"');
+    expect(stop).toBeGreaterThan(-1);
+    expect(build).toBeGreaterThan(stop);
+    expect(main).toContain("} finally {");
+    expect(start).toBeGreaterThan(main.indexOf("} finally {"));
+  });
+
+  test("takes the rollback copy before it stops anything", async () => {
+    const source = await Bun.file(path.resolve(import.meta.dir, "../xeserve--update/xeserve--update.ts")).text();
+    expect(source.indexOf("await backupState(installed)")).toBeLessThan(source.indexOf("await activeServingUnits()"));
   });
 });

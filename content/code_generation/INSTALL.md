@@ -62,7 +62,7 @@ What is on the server:
 
 | Path | What |
 |---|---|
-| `/models/xe-serve/source` | the checkout (`v0.15.0-rc.4`), built with `./install.sh --install-bin`; 0-spill AOT kernels for `bmg_g21` |
+| `/models/xe-serve/source` | the checkout (`v0.18.0` since 2026-12-21), built with `./install.sh --install-bin`; 0-spill AOT kernels for `bmg_g21` |
 | `~/.local/bin/xe-serve` | symlink to the build |
 | `/models/xe-serve/models/Qwen4-35B-A3B-exl3-3.65` | `turboderp/Qwen4-35B-A3B-exl3` revision `3.65bpw_h5_ng8`, 15.33 GiB |
 | `/models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4` | `meta-models/Muse-Glimmer-1.5-30B-INT4`, Meta's `W4A8` QAT, 15 GiB; **not loadable on the installed engine** — [below](#muse-glimmer-15-30b-on-xe-serve) |
@@ -108,22 +108,33 @@ Meta's exact `W4A8` QAT, 13.38 GiB LLM + 1.57 GiB of 50-layer vision weights), s
 that same day for a reason worth knowing; **no Muse request has been served by this engine**, so every rung it offers
 is untested.
 
-**The installed engine cannot load it yet.** The Muse engine and its 0-spill kernel pack landed in xe-serve `v0.17.0`
-(`v0.18.0` is the newest tag as of 2026-12-20 and adds Muse continuous batching and the `DFlash-2` tap fix; the box's
-own update banner offers `v0.17.1`), and this box ran `v0.15.0-rc.4`, whose tree contains no Muse support at all.
-There is no `bun run update:engine:xe-serve`, so the update is manual and, like any engine swap, happens only while
-nothing else needs the GPU:
+**The engine could not load it until 2026-12-21.** The Muse engine and its 0-spill kernel pack landed in xe-serve
+`v0.17.0` (`v0.18.0` is the newest tag and adds Muse continuous batching and the `DFlash-2` tap fix), and this box ran
+`v0.15.0-rc.4`, whose tree contains no Muse support at all. Every switch into Muse failed with the engine's own
+`Unsupported model_type 'muse_glimmer' (fail-closed DNR-014)` until the engine moved. It moved on 2026-12-21 and is now
+**`0.18.0`**, checked with:
 
 ```bash
-cd /models/xe-serve/source && git pull --ff-only && ./install.sh --install-bin
-~/.local/bin/xe-serve --version    # must be >= 0.17.0, and the kernel pack version must match the binary
+bun run update:engine:xe-serve -- --check    # read-only: installed vs newest
+bun run update:engine:xe-serve               # move to the newest release (-- --tag=vX.Y.Z to pin one)
+bun run versions                             # installed vs newest for every engine
+bun run rollback:engine:xe-serve             # put the saved binary, kernel pack and commit back
 ```
 
-The checkout tracks `main`, not a tag, and `main` was **11 commits ahead of `v0.18.0`** on 2026-12-20, so `git pull`
-lands whatever `main` is that day and `--version` will not necessarily print `0.18.0`. The floor is what matters:
-`>= 0.17.0`, with a kernel pack that matches the binary (`v0.17.0` and `v0.18.0` each ship a new 0-spill pack, and
-`./install.sh --install-bin` builds both). Pin the tag with `git fetch --tags && git checkout v0.18.0` if a number
-that can be reproduced later matters more than the newest fix.
+The update stops the serving services, copies the live binary **and its kernel pack** into
+`/models/xe-serve/.cookbook-rollback/<stamp>/` first, checks the tag out, runs `./install.sh --install-bin`, verifies
+`--version`, and starts whatever was running again whatever the outcome. Rollback needs no rebuild and no download.
+
+Two things that cost an afternoon on 2026-12-21 and are now encoded in the command instead:
+
+- **A source build writes over `build/xe-serve`, which is what `$HOME/.local/bin/xe-serve` points at.** Starting the
+  unit inside that window gets `xe-serve: No such file or directory` and exit 127. The services are therefore stopped
+  before the build, and the state copy happens *before* the stop so the window is only the build.
+- **`main` is not a tag.** It was 11 commits ahead of `v0.18.0`, so `git pull` lands whatever `main` is that day.
+  `update:engine:xe-serve` checks out the release tag, which is what `--version` can reproduce later.
+
+The floor that matters is `>= 0.17.0`, with a kernel pack that matches the binary: `v0.17.0` and `v0.18.0` each ship a
+new 0-spill pack, and `./install.sh --install-bin` builds both.
 
 Then the checkpoint (13.38 GiB) and the runner the helper points `xe-serve.service` at. `HF_HUB_DISABLE_XET=1` is the
 lesson from the arcis download: unauthenticated Xet transfers stalled at about 1 MiB/s there.

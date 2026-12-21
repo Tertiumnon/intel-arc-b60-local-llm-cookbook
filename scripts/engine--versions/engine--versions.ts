@@ -6,8 +6,18 @@ import {
   STRATA_DIR,
   XENITHIUM_BRANCH,
   XENITHIUM_DIR,
+  XESERVE_BIN,
+  XESERVE_DIR,
 } from "../engine--update/engine--update.constants";
-import { latestRelease, parseStrataVersion, strataRows, STRATA_APP_PATTERN, STRATA_CONTROL_PATTERN } from "../engine--update/engine--update.utils";
+import {
+  isXeServeNewer,
+  latestRelease,
+  parseStrataVersion,
+  parseXeserveVersion,
+  strataRows,
+  STRATA_APP_PATTERN,
+  STRATA_CONTROL_PATTERN,
+} from "../engine--update/engine--update.utils";
 import { requireSuccess, runScript, sshHost } from "../ssh--run/ssh--run";
 import type { StrataUpdateCheck, VersionRow } from "../engine--update/engine--update.types";
 import { cli } from "../cli--run/cli--run";
@@ -54,9 +64,21 @@ const xenithiumReport = async (): Promise<void> => {
   console.log(`Xenithium   source      ${head}; origin/${XENITHIUM_BRANCH} is ${remote}; newest release ${release.tag_name} (${release.published_at.slice(0, 10)})${behind}`);
 };
 
+const xeserveReport = async (): Promise<void> => {
+  const release = await latestRelease(REPO_OF_ENGINE["xe-serve"]);
+  const checkout = requireSuccess(host, await runScript(host, `git -C ${XESERVE_DIR} describe --tags`)).trim();
+  const installed = parseXeserveVersion(requireSuccess(host, await runScript(host, `${XESERVE_BIN} --version`)));
+  const stale = isXeServeNewer(release.tag_name.replace(/^v/, ""), installed.version) ? "   UPDATE" : "";
+  console.log(`xe-serve    checkout    ${checkout}; installed ${installed.version} (kernel pack ${installed.kernelPack}); newest upstream ${release.tag_name} (${release.published_at.slice(0, 10)})${stale}`);
+};
+
 await cli(async () => {
   await strataReport();
   await llamaReport();
   await xenithiumReport();
-  console.log("\nUpdate with: bun run update:engine:strata | update:engine:llama | update:engine:xenithium. Undo Strata with: bun run rollback:engine:strata.");
+  await xeserveReport();
+  console.log(
+    "\nUpdate with: bun run update:engine:strata | update:engine:llama | update:engine:xenithium | update:engine:xe-serve. " +
+      "Undo with: bun run rollback:engine:strata | rollback:engine:llama | rollback:engine:xe-serve.",
+  );
 });

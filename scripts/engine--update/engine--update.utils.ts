@@ -1,6 +1,6 @@
 import path from "node:path";
 import { RELEASE_API } from "./engine--update.constants";
-import type { GitHubRelease, StrataUpdateCheck, VersionRow } from "./engine--update.types";
+import type { GitHubRelease, StrataUpdateCheck, VersionRow, XeserveVersion } from "./engine--update.types";
 import { requireSuccess, runScript } from "../ssh--run/ssh--run";
 
 export const latestRelease = async (repo: string): Promise<GitHubRelease> => {
@@ -66,6 +66,31 @@ export const checkoutBranch = async (host: string, dir: string, branch: string):
 // "UPDATE" for it would be a guess.
 export const isStale = (installed: string, newest: string): boolean =>
   DOTTED_VERSION.test(installed) && DOTTED_VERSION.test(newest) && isNewerVersion(newest, installed);
+
+// "xe-serve 0.15.0-rc.4 (commit 388dcea096e7, kernel-pack v0.15.0-rc.4/sha256 6feb15bf, pack-schema 1, api v1, ...)"
+export const XESERVE_VERSION_PATTERN = /^xe-serve (\S+) \(commit ([0-9a-f]{7,40}), kernel-pack (\S+)\/sha256 ([0-9a-f]{7,64})/m;
+
+export const parseXeserveVersion = (output: string): XeserveVersion => {
+  const match = XESERVE_VERSION_PATTERN.exec(output);
+  if (!match) throw new Error(`Could not read an xe-serve version from "${output.trim()}"; check it by hand with: ssh <host> '$HOME/.local/bin/xe-serve --version'`);
+  return { version: match[1] as string, commit: match[2] as string, kernelPack: match[3] as string, kernelSha: match[4] as string };
+};
+
+/**
+ * Whether a candidate xe-serve release is newer than the installed one. isNewerVersion refuses the pre-release
+ * suffixes xe-serve ships ("0.15.0-rc.4"), and the suffix is exactly what separates the installed build from the
+ * release that added the Muse engine, so the numeric core decides first and a suffix only breaks a tie.
+ */
+export const isXeServeNewer = (candidate: string, installed: string): boolean => {
+  // GitHub tags carry a "v" the banner does not (v0.18.0 vs 0.18.0), and both shapes reach this comparison.
+  const strip = (value: string): string => value.replace(/^v/, "");
+  const core = (value: string): string => strip(value).split("-")[0] as string;
+  const pre = (value: string): boolean => strip(value).includes("-");
+  const nextCore = core(candidate);
+  const currentCore = core(installed);
+  if (nextCore !== currentCore) return isNewerVersion(nextCore, currentCore);
+  return !pre(candidate) && pre(installed);
+};
 
 /**
  * The shape engines the feed offers a newer build for: both versions known and dotted, and the offered one newer.

@@ -1,4 +1,4 @@
-export type EngineId = "strata" | "llama.cpp" | "xenithium";
+export type EngineId = "strata" | "llama.cpp" | "xenithium" | "xe-serve";
 
 export interface GitHubRelease {
   tag_name: string;
@@ -28,4 +28,15 @@ export interface VersionRow {
   installed: string;
   newest: string;
   fresh: boolean;
+}
+
+// `xe-serve --version`: "xe-serve 0.18.0 (commit 34e833078fb0, kernel-pack v0.18.0/sha256 a2c1b5ec, pack-schema 1,
+// api v1, features: dflash,mtp,vision,loop,tp,lora,responses-beta)". The kernel pack is part of the engine as far as
+// this repo is concerned: v0.17.0 shipped Muse Glimmer *and* a mandatory 0-spill pack, and a binary running kernels
+// built for another release is a failure mode this box has already paid for.
+export interface XeserveVersion {
+  version: string;
+  commit: string;
+  kernelPack: string;
+  kernelSha: string;
 }
