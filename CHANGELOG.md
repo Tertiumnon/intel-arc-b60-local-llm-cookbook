@@ -4,6 +4,12 @@
 
 ### Added
 
+- **A failed switch now says why.** `wait_service` and `wait_comfyui` used to end in `<unit> stopped during startup`
+  and nothing else, while the engine had written the real reason — a rejected `model_type`, a flag the installed build
+  does not accept — to the journal. The switch appends the unit's last journal error lines to the message it raises
+  (`unit_failures(unit)`, `stopped_during_startup(unit)`), so the three repeats of the Muse/xe-serve failure on
+  2026-12-21 end here. `service_failures()` became the general `unit_failures(unit)` it always wanted to be.
+
 - **The root helper is strictly typed.** `server/usr/local/sbin/llama-model-switch` and
   `scripts/helper/helper.executor.py` now pass `mypy --strict`, checked by `bun run typecheck:python` (the file list
   lives in `pyproject.toml`). The SYCL knob table is a frozen `SyclKnob` instead of a positional 4-tuple, the sampling

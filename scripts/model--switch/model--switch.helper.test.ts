@@ -326,6 +326,22 @@ test("arcis is ready on its own health id and serves that id", async () => {
   expect(result.calls).toEqual(["http://127.0.0.1:8080/health", "http://127.0.0.1:8080/v1/models"]);
 });
 
+test("a unit that dies during startup reports the engine's reason, not only the exit", async () => {
+  // 2026-12-21: three switches to Muse Glimmer ended in "xe-serve.service stopped during startup" while the engine had
+  // printed "Unsupported model_type 'muse_glimmer'" to the journal a minute earlier. The switch reads that journal.
+  const reason = "Error: Unsupported model_type 'muse_glimmer' (fail-closed DNR-014). Supported families: qwen3_5.";
+  const message = await refusal({
+    patches: [
+      { name: "unit_state", kind: "return", value: false },
+      { name: "unit_failures", kind: "return", value: reason },
+    ],
+    call: { name: "wait_service", args: ["xe-serve", "muse-glimmer-30b-int4", 5] },
+  });
+  expect(message).toContain("xe-serve.service stopped during startup");
+  expect(message).toContain(reason);
+  expect(message).toContain("restored the previous units");
+});
+
 test("arcis keeps waiting when health names a model the listing does not carry", async () => {
   // A stale process answering on the port must not be taken for the model this switch asked for.
   const result = await helper({

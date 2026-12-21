@@ -215,10 +215,9 @@ Real incidents, and how each is — or now is — caught:
   `maxContext`; the switch refuses before SSH.
 - **A flag the installed engine rejects** (Muse Glimmer on xe-serve, 2026-12-20): the runner passed
   `--kv-quant int4`, which `main.cpp` validates against a per-family whitelist, so the unit exited 1 before it
-  loaded any weights. → nothing in this repo catches it: `wait_service` only reports
-  `<unit> stopped during startup` and the engine's stderr stays in the journal. Read
-  `journalctl -u <unit> -n 40` after any failed switch before blaming the wiring, and keep runner flags to what the
-  *installed* engine accepts — not what upstream's newest release would accept.
+  loaded any weights. → nothing in this repo catches it. Since 2026-12-21 `wait_service` appends the unit's journal
+  error lines to its own message (`unit_failures`/`stopped_during_startup`), so the reason arrives with the exit code;
+  keep runner flags to what the *installed* engine accepts — not what upstream's newest release would accept.
 - **Prose in a runner hijacks a setting**: `runner_setting()` is `re.search(r"\bNAME=([^\s#'\"]+)")` over the whole
   file and takes the **first** match, comments included, so a comment writing `XES_MAX_CONTEXT=262144` becomes the
   ceiling the helper enforces. → keep `NAME=value` out of runner comments (write "lift XES_MAX_CONTEXT to 262144"),

@@ -171,7 +171,7 @@ fit**.
 ### The failed switch, and the rule it left behind
 
 The first `bun run switch:coding` into this model (2026-12-20) rewrote the unit, started it, and died with
-`RuntimeError: xe-serve.service stopped during startup`. That message carries no reason, because the engine's stderr
+`RuntimeError: xe-serve.service stopped during startup`. That message carried no reason, because the engine's stderr
 stays in the journal — `journalctl -u xe-serve.service -n 40` had it in one line:
 
 ```
@@ -182,8 +182,9 @@ Qwen3.5/3.8 hybrid (int8) and Llama/Qwen dense (int8) only (got model_type=muse_
 The first runner passed `--kv-quant int4`, copied from upstream's newest-release recipe. The installed `v0.15.0-rc.4`
 validates that flag against a per-family whitelist (`src/main.cpp:7580`) and exits 1 before it loads any weights, so
 the unit never came up. The flag is gone from the runner and the `262,144` rung it was there to unlock goes with it.
-**A runner carries only flags the *installed* engine accepts, and after any failed switch, read the journal before
-blaming the wiring.**
+**A runner carries only flags the *installed* engine accepts.** A switch failure now carries the journal lines with it
+(`stopped_during_startup()` in the root helper), so the reason arrives in the same error as the exit code instead of
+having to be fetched by hand — that is what three repeats of this failure cost before it was fixed on 2026-12-21.
 
 Upstream's 1× Pro B60 recipe is `--kv-quant int4 --max-seq 262144` plus a DFlash-2 drafter
 ([meta-models/Muse-Glimmer-1.5-30B-INT4-assistant](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant),

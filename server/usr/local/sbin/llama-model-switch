@@ -292,17 +292,35 @@ def service(*args: str) -> None:
     subprocess.run(("systemctl", *args), check=True)
 
 
-def service_failures(limit: int = 60) -> str:
-    """The error lines of the last unit attempts, so a switch that cannot start says why instead of only timing out."""
+def unit_failures(unit: str, limit: int = 200) -> str:
+    """The error lines of one unit's last attempts, so a switch that cannot start says why instead of only stopping.
+
+    The engines write the reason to stderr - a rejected model_type, a flag the installed build does not accept, a
+    missing checkpoint - and journalling it is the only place it lands, so a switch that reads nothing here reports an
+    exit code and costs the operator a manual `journalctl`.
+    """
     try:
         log = subprocess.run(
-            ("journalctl", "-u", "llama-cpp.service", "--no-pager", "-n", str(limit)),
+            ("journalctl", "-u", unit, "--no-pager", "-n", str(limit)),
             capture_output=True, text=True, check=False,
         ).stdout
     except OSError:
         return ""
     errors = [line for line in (log or "").splitlines() if re.search(r"\sE\s|error|failed", line, re.IGNORECASE)]
     return "\n".join(errors[-6:]) or "(no error lines in the journal)"
+
+
+def stopped_during_startup(unit: str) -> RuntimeError:
+    """The failure a switch raises when a unit exits before it can serve: the engine's reason, not just the exit.
+
+    A switch that reported only "stopped during startup" sent three operators to the journal to find an engine that
+    does not support the model they asked for (2026-12-21, Muse Glimmer on xe-serve 0.15.0-rc.4).
+    """
+    return RuntimeError(
+        f"{unit} stopped during startup; last errors from its journal:\n{unit_failures(unit)}\n"
+        "The switch restored the previous units. Read those lines before changing any wiring: an engine that rejects "
+        "the model, a flag the installed build does not accept and a missing checkpoint all say so here."
+    )
 
 
 def json_object(body: bytes) -> JsonMapping:
@@ -342,7 +360,7 @@ def wait_ready(model: str, seconds: int = 360) -> None:
         state = (subprocess.run(("systemctl", "is-failed", "llama-cpp.service"), capture_output=True, text=True).stdout or "").strip()
         if state == "failed":
             raise RuntimeError(
-                f"llama-cpp.service failed while loading /models/{model}; last errors from the journal:\n{service_failures()}\n"
+                f"llama-cpp.service failed while loading /models/{model}; last errors from the journal:\n{unit_failures('llama-cpp.service')}\n"
                 "Check what this preset needs; the unit was rolled back to its previous contents."
             )
         time.sleep(5)
@@ -505,7 +523,7 @@ def wait_comfyui(kind: str, seconds: int) -> None:
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         if not unit_state("is-active", SERVICES[kind]):
-            raise RuntimeError(f"{SERVICES[kind]} stopped during startup")
+            raise stopped_during_startup(SERVICES[kind])
         try:
             with urlopen("http://127.0.0.1:8080/system_stats", timeout=5):
                 return
@@ -524,7 +542,7 @@ def wait_service(kind: str, model_id: str, seconds: int) -> str:
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         if not unit_state("is-active", SERVICES[kind]):
-            raise RuntimeError(f"{SERVICES[kind]} stopped during startup")
+            raise stopped_during_startup(SERVICES[kind])
         try:
             if kind == "arcis":
                 # b70-serve names the served model after the Hugging Face repo id it was started with, so the runner's
