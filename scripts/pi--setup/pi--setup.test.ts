@@ -27,6 +27,44 @@ test("setup selects the served model and preserves existing Pi settings", async 
   }
 });
 
+test("setup keeps previously written models and other providers when the served model changes", async (): Promise<void> => {
+  const home = await mkdtemp(path.join(tmpdir(), "pi-setup-"));
+  try {
+    const agent = path.join(home, ".pi", "agent");
+    await mkdir(agent, { recursive: true });
+    await writeFile(path.join(agent, "models.json"), JSON.stringify({
+      $schema: "https://pi.dev/schemas/models.schema.json",
+      providers: {
+        other: { baseUrl: "http://other.invalid/v1", apiKey: "other-key", models: [{ id: "other-model" }] },
+        "arc-b60": { baseUrl: "http://old.invalid/v1", apiKey: "old-key", models: [{ id: "first-model", contextWindow: 65536 }] },
+      },
+    }));
+    const run = async (mockBody: string): Promise<number> => {
+      const mock = path.join(home, `fetch-${mockBody.length}.js`);
+      await writeFile(mock, `globalThis.fetch = async () => new Response(JSON.stringify(${JSON.stringify({ data: [JSON.parse(mockBody)] })}));`);
+      const command = Bun.spawn([process.execPath, "--preload", mock, path.join(import.meta.dir, "pi--setup.ts")], {
+        env: { ...process.env, HOME: home, USERPROFILE: home, AI_API_URL: "http://test.invalid/v1", AI_API_KEY: "test", BUN_CONFIG_NO_DOTENV: "1" },
+        stdout: "ignore", stderr: "pipe",
+      });
+      return command.exited;
+    };
+    expect(await run(JSON.stringify({ id: "first-model", meta: { n_ctx: 65536 } }))).toBe(0);
+    expect(await run(JSON.stringify({ id: "second-model", meta: { n_ctx: 131072 } }))).toBe(0);
+    // Re-running for first-model at a new context updates its entry in place, no duplicate.
+    expect(await run(JSON.stringify({ id: "first-model", meta: { n_ctx: 262144 } }))).toBe(0);
+    const config = JSON.parse(await readFile(path.join(agent, "models.json"), "utf8"));
+    expect(config.providers.other).toEqual({ baseUrl: "http://other.invalid/v1", apiKey: "other-key", models: [{ id: "other-model" }] });
+    expect(config.providers["arc-b60"].baseUrl).toBe("http://test.invalid/v1");
+    expect(config.providers["arc-b60"].models.map((m: { id: string }) => m.id)).toEqual(["first-model", "second-model"]);
+    expect(config.providers["arc-b60"].models[0]).toMatchObject({ id: "first-model", contextWindow: 262144, maxTokens: 32768 });
+    expect(config.providers["arc-b60"].models[1]).toMatchObject({ id: "second-model", contextWindow: 131072 });
+    const settings = JSON.parse(await readFile(path.join(agent, "settings.json"), "utf8"));
+    expect(settings).toMatchObject({ defaultModel: "first-model", modelThinkingLevels: { "arc-b60/first-model": "medium", "arc-b60/second-model": "medium" } });
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test("setup reads the context of a server that reports max_model_len instead of meta.n_ctx", async (): Promise<void> => {
   const home = await mkdtemp(path.join(tmpdir(), "pi-setup-"));
   try {

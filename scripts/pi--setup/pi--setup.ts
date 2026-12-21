@@ -9,7 +9,9 @@ import { required } from "../env--read/env--read";
  * pi--setup.ts
  * Point the Pi coding agent at the model the Arc B60 server is serving now.
  * Reads AI_API_URL and AI_API_KEY from .env, asks the server for its model and
- * context, and updates Pi's model and default selection (old files are kept as .previous).
+ * context, and adds or updates it in Pi's model list (old files are kept as .previous).
+ * Previously written models are kept, so switching the served model does not
+ * drop the ones Pi already knows about - only the default selection moves.
  *
  * Usage: bun run pi
  * Then:  pi
@@ -63,40 +65,68 @@ const thinkingLevel = await pickThinkingLevel(baseUrl, apiKey, model.id);
 
 const file = path.join(homedir(), ".pi", "agent", "models.json");
 const settingsFile = path.join(homedir(), ".pi", "agent", "settings.json");
+
+// Merge into the existing models.json rather than replacing it: a model
+// written by an earlier `bun run pi` stays selectable in Pi even after the
+// server switches to a different one. Only the entry for the served id is
+// replaced (its context may have changed); other providers pass through.
+type PiProvider = { models?: unknown; [key: string]: unknown };
+const readModelsFile = async (): Promise<Record<string, unknown>> => {
+  if (!existsSync(file)) return { $schema: "https://pi.dev/schemas/models.schema.json", providers: {} };
+  const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(`Invalid Pi models in ${file} - fix the JSON object before running setup`);
+  }
+  const providers = (parsed as { providers?: unknown }).providers;
+  if (providers !== undefined && (!providers || typeof providers !== "object" || Array.isArray(providers))) {
+    throw new Error(`Invalid Pi providers in ${file} - fix the JSON object before running setup`);
+  }
+  return parsed as Record<string, unknown>;
+};
+const existing = await readModelsFile();
+const providers = (existing.providers as Record<string, PiProvider> | undefined) ?? {};
+const arcB60 = providers["arc-b60"] ?? {};
+if (arcB60.models !== undefined && !Array.isArray(arcB60.models)) {
+  throw new Error(`Invalid arc-b60 models in ${file} - models must be an array before running setup`);
+}
+const existingModels: unknown[] = arcB60.models ?? [];
 const settings: unknown = existsSync(settingsFile) ? JSON.parse(await readFile(settingsFile, "utf8")) : {};
 if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
   throw new Error(`Invalid Pi settings in ${settingsFile} - fix the JSON object before running setup`);
 }
 const modelThinkingLevels = { ...(settings as { modelThinkingLevels?: Record<string, ThinkingLevel> }).modelThinkingLevels, [`arc-b60/${model.id}`]: thinkingLevel };
-const config = {
-  $schema: "https://pi.dev/schemas/models.schema.json",
+const servedModel = {
+  id: model.id,
+  name: `${model.id} (Arc B60)`,
+  reasoning: true,
+  input: ["text"],
+  contextWindow,
+  maxTokens: Math.min(MAX_OUTPUT_TOKENS, Math.floor(contextWindow / 4)),
+  compat: { thinkingTokenBudgetField: "thinking_budget_tokens" },
+  // Loop fix, arcis only, per request: arcis serves under the repo id (no --served-model-name in the runner).
+  // Penalties are measured-harmful on this checkpoint (presence/frequency 0.3 broke the quality suite and did not
+  // fix live loops; see CHANGELOG), so the cut is the engine's thinking budget - a field b70-serve honors from
+  // 1.5.2 - capped at 8,192 tokens per response; it only binds when reasoning overflows and forces the model to
+  // answer. Other engines get no sampling fields; they never showed the loops and keep their model-card settings.
+  // Untested until the next session on arcis.
+  samplingParams: model.id.startsWith("urakozz/") ? { thinking_budget_tokens: 8192 } : undefined,
+};
+const existingIndex = existingModels.findIndex((entry) => (entry as { id?: unknown })?.id === model.id);
+const models = existingIndex === -1 ? [...existingModels, servedModel] : existingModels.map((entry, index) => (index === existingIndex ? servedModel : entry));
+const config: Record<string, unknown> = {
+  ...existing,
+  $schema: existing.$schema ?? "https://pi.dev/schemas/models.schema.json",
   providers: {
+    ...providers,
     "arc-b60": {
+      ...arcB60,
       baseUrl,
       api: "openai-completions",
       apiKey,
-      models: [
-        {
-          id: model.id,
-          name: `${model.id} (Arc B60)`,
-          reasoning: true,
-          input: ["text"],
-          contextWindow,
-          maxTokens: Math.min(MAX_OUTPUT_TOKENS, Math.floor(contextWindow / 4)),
-          compat: { thinkingTokenBudgetField: "thinking_budget_tokens" },
-          // Loop fix, arcis only, per request: arcis serves under the repo id (no --served-model-name in the runner).
-          // Penalties are measured-harmful on this checkpoint (presence/frequency 0.3 broke the quality suite and did not
-          // fix live loops; see CHANGELOG), so the cut is the engine's thinking budget - a field b70-serve honors from
-          // 1.5.2 - capped at 8,192 tokens per response; it only binds when reasoning overflows and forces the model to
-          // answer. Other engines get no sampling fields; they never showed the loops and keep their model-card settings.
-          // Untested until the next session on arcis.
-          samplingParams: model.id.startsWith("urakozz/") ? { thinking_budget_tokens: 8192 } : undefined,
-        },
-      ],
+      models,
     },
   },
 };
-
 await mkdir(path.dirname(file), { recursive: true });
 if (existsSync(file)) await copyFile(file, `${file}.previous`);
 if (existsSync(settingsFile)) await copyFile(settingsFile, `${settingsFile}.previous`);

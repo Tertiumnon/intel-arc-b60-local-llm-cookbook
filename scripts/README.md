@@ -209,7 +209,9 @@ pi --provider arc-b60
 ```
 
 Reads `AI_API_URL` and `AI_API_KEY` from `.env`, takes the loaded model and context
-from `/models`, and keeps the previous file as `models.json.previous`.
+from `/models`, and merges it into `models.json` — previously written models and other
+providers are kept, only the served model's entry is replaced (and it becomes the default).
+The previous file is kept as `models.json.previous`.
 
 The switch also writes one VS Code provider per service (`Arc B60 (llama)`,
 `Arc B60 (strata)`, `Arc B60 (openvino)`), so entries do not build up.

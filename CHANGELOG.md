@@ -57,6 +57,8 @@
 
 ### Changed
 
+- **`bun run pi` keeps previously written models.** It used to rewrite `~/.pi/agent/models.json` from scratch with only the currently served model, so switching the server dropped every model an earlier run had written. It now merges into the existing file: the served model's entry is added or replaced in place (its context may have changed), other `arc-b60` models and other providers pass through untouched, and only the default selection in `settings.json` moves. The `.previous` backup is still written.
+
 - **One way to reach the server, one way to end a command.** Nine scripts validated `AI_SSH_HOST` with their own copy of
   `/^[A-Za-z0-9._-]+$/` and four rebuilt `Bun.spawn(["ssh", "-o", "BatchMode=yes", ...])` around their own stdout/stderr
   collectors, so the same alias check and the same stream handling lived in a dozen places; eight commands also carried

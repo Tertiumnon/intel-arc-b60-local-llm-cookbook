@@ -1,9 +1,12 @@
 # Pi setup
 
 Run `bun run pi` after switching to a language model. The command reads `AI_API_URL` and
-`AI_API_KEY` from the environment, fetches the served model and its context, and writes Pi's
-`models.json` and default model selection in `settings.json`. Other settings, including the
-thinking level, are preserved. Existing files are copied to `.previous` before replacement.
+`AI_API_KEY` from the environment, fetches the served model and its context, and adds or updates the model in Pi's
+`models.json` and moves the default model selection in `settings.json`. Previously written
+models and other providers are kept — only the entry for the served model is replaced, so
+several locally served models stay selectable and only the default changes. Other settings,
+including per-model thinking levels, are preserved. Existing files are copied to `.previous`
+before replacement.
 
 The written model caps output at 32768 tokens (or a quarter of the served context, whichever is
 smaller), because reasoning tokens share the output budget when thinking is enabled. The model
