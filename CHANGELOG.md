@@ -4,6 +4,17 @@
 
 ### Added
 
+- **The root helper is strictly typed.** `server/usr/local/sbin/llama-model-switch` and
+  `scripts/helper/helper.executor.py` now pass `mypy --strict`, checked by `bun run typecheck:python` (the file list
+  lives in `pyproject.toml`). The SYCL knob table is a frozen `SyclKnob` instead of a positional 4-tuple, the sampling
+  table is `dict[str, tuple[str, float, float]]`, and the three copy-pasted runner branches (xenithium, xe-serve,
+  arcis) are one typed `runner_target()` reading a `RUNNER_ENGINES` table, so a new engine is one row instead of a
+  copied block. Two real defects fell out of the typing: a `target` name collision that would have handed the rollback
+  path a `RunnerTarget` where it expects a unit name, and a `TAG` regex that lost the `iq3_s` quant in transcription.
+  Behaviour is otherwise unchanged — every regex, policy table and function name was compared against the previous
+  version mechanically, and the 136 cases in `bun test` still pass. The harness now registers the helper in
+  `sys.modules` before executing it, which is what lets the helper use dataclasses at all.
+
 - **Muse Glimmer 1.5 30B on xe-serve.** `switch:coding` and `--preset=muse-glimmer-xeserve` (plus its `:ctx32k`,
   `:ctx64k` and `:ctx256k` rungs) offer Meta's INT4 QAT checkpoint through xe-serve's native `muse_glimmer` engine,
   and `xeserve-muse-glimmer` in the benchmark matrix measures it at 131,072 the way `xeserve-qwen4-exl3` was measured.

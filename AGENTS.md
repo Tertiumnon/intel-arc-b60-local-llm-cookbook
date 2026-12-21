@@ -66,11 +66,15 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 | `bun run tune:set` / `tune:unset` / `tune:reset` | Set a value the helper allows, drop one switch, or clear all of them |
 | `bun run install:server` / `-- --apply` | Drift-check or install the `server/` mirror on the host |
 | `bun run typecheck` | `tsc --noEmit` (run `bun install` first) |
+| `bun run typecheck:python` | `mypy --strict` over the two Python files — the root helper and its test harness (`pyproject.toml` lists them; needs `python -m pip install mypy`) |
 
 ## Rules for changes
 
 - Follow the global coding rules (strict TypeScript, const arrow functions with return types, no
   `any`, fail fast with an error that says how to fix it, no fallbacks for missing env, no debug logs).
+  The Python files are held to the same rule: `server/usr/local/sbin/llama-model-switch` and
+  `scripts/helper/helper.executor.py` pass `mypy --strict` (`bun run typecheck:python`). The helper's `SERVICES` and
+  `SAMPLING` tables are read out of its source by regex from the TypeScript suites, so they stay flat literals.
 - Prefer the newest projects built for Intel Arc (Strata, Intel `llm-scaler`, current models) over
   older generic stacks. Check a model's Hugging Face repo and license before adding it; do not
   invent file names — list the repo tree first.

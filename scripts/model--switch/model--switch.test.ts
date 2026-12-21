@@ -259,8 +259,8 @@ test("every sampling field the helper names is a field the client carries, in a 
   // after the connection is up. A field the client refuses is a failure before SSH; a field the client cannot carry at
   // all is a request that falls back to the checkpoint's own generation_config - a measurement that looks like a control.
   const helper = await Bun.file("server/usr/local/sbin/llama-model-switch").text();
-  const table = /SAMPLING\s*=\s*\{([\s\S]*?)\n\}/.exec(helper)?.[1];
-  if (!table) throw new Error("llama-model-switch has no SAMPLING table; the client's paramRanges cannot be checked against it");
+  const table = /SAMPLING[^=]*=\s*\{([\s\S]*?)\n\}/.exec(helper)?.[1];
+  if (!table) throw new Error("llama-model-switch has no SAMPLING table; the client's paramRanges cannot be checked against it, and the table's shape changed");
   const rows: Record<string, { min: number; max: number }> = {};
   for (const line of table.split("\n")) {
     const row = /"([a-z_]+)":\s*\("[^"]+",\s*(-?[0-9.]+),\s*(-?[0-9.]+)\)/.exec(line);

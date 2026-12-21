@@ -7,3 +7,4 @@ dist/
 images/
 audio/
 plans/
+.venv-types/

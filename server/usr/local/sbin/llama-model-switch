@@ -1,67 +1,102 @@
 #!/usr/bin/env python3
-"""Narrow root helper for the B60 model switch command."""
+"""Narrow root helper for the B60 model switch command.
+
+Strictly typed: `bun run typecheck:python` runs mypy --strict over this file and scripts/helper/. Everything below is
+root policy - the only flags, ranges, services and runners a switch may write into a system unit - so the tables carry
+real types rather than loose tuples: a swapped bound, a knob without a value pattern or a runner setting read as the
+wrong kind is a type error here instead of a wrong value on a running server.
+
+Two shapes in this file are APIs and must stay put:
+
+  * the TypeScript suites read the service map and the sampling table out of this source with a regex
+    (scripts/engine--update/engine--update.utils.ts and scripts/model--switch/model--switch.test.ts), so both stay
+    flat literals with one entry per line;
+  * scripts/helper/helper.executor.py imports this module and patches its functions by name, so every path a switch
+    builds has to come from a `Path(...)` call at call time, never from a module-level constant.
+"""
+
+from __future__ import annotations
 
 import json
 import os
+from dataclasses import dataclass
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import time
+from typing import Final
 from urllib.request import urlopen
 
+JsonMapping = dict[str, object]
 
-UNIT = Path("/etc/systemd/system/llama-cpp.service")
-MODELS = Path("/models/gguf")
-NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.gguf\Z")
-SERVICES = {"llama": "llama-cpp.service", "strata": "strata.service", "xenithium": "xenithium.service", "xe-serve": "xe-serve.service", "arcis": "arcis.service", "openvino": "openvino-model-server.service", "comfyui": "comfyui.service", "comfyui3d": "comfyui-3d.service"}
-CONTEXTS = (32768, 65536, 131072, 262144)
-CONTEXT_ERROR = f"context must be one of {', '.join(str(size) for size in CONTEXTS)}"
-REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\Z")
-TAG = re.compile(r"(?:(?:swift-|coder-)?(?:q2_0|iq2_xs|iq3_xxs|iq3_s|iq1_m)|inkling-2-mini-sq-20|qwen4-ud-q4_k_xl|qwen4-gsq-iq3_xxs)(?:-ctx(?:32768|65536|131072|262144))?\Z")
+UNIT: Final[Path] = Path("/etc/systemd/system/llama-cpp.service")
+MODELS: Final[Path] = Path("/models/gguf")
+NAME: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.gguf\Z")
+# The service units that own port 8080 one at a time. The client reads this map out of this source by regex, so it
+# stays a flat string -> string literal with no brace inside it.
+SERVICES: Final[dict[str, str]] = {"llama": "llama-cpp.service", "strata": "strata.service", "xenithium": "xenithium.service", "xe-serve": "xe-serve.service", "arcis": "arcis.service", "openvino": "openvino-model-server.service", "comfyui": "comfyui.service", "comfyui3d": "comfyui-3d.service"}
+CONTEXTS: Final[tuple[int, ...]] = (32768, 65536, 131072, 262144)
+CONTEXT_ERROR: Final[str] = f"context must be one of {', '.join(str(size) for size in CONTEXTS)}"
+REPO: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+TAG: Final[re.Pattern[str]] = re.compile(r"(?:(?:swift-|coder-)?(?:q2_0|iq2_xs|iq3_xxs|iq3_s|iq1_m)|inkling-2-mini-sq-20|qwen4-ud-q4_k_xl|qwen4-gsq-iq3_xxs)(?:-ctx(?:32768|65536|131072|262144))?\Z")
 # The lowercase runner tag every engine runner is named with (/models/<engine>/run-<tag>.sh).
-RUNNER_TAG = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
+RUNNER_TAG: Final[re.Pattern[str]] = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 
 # Root policy again: Qwen4 needs its engram table out of VRAM and mapped lazily, and a 24 GB card cannot hold the
 # experts next to KV, so llama.cpp has to be told. These fixed flag sets are the only extra llama.cpp arguments a
 # switch may inject; `model--switch.preset.yml` names one with "profile" and nothing here can be widened from the client side.
 # All of it is untested on this B60 (plans/add-more-effective-approach.md phase 5); measure before trusting a number.
-PROFILES = {
+PROFILES: Final[dict[str, str]] = {
     # Engram/PLE table in system RAM, weights mapped lazily: what Unsloth documents for a 24 GB card.
     "qwen4": "--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU",
     # Same, plus a GPU cache for the experts held in CPU RAM. Unsloth measured roughly 2x decode with it; the size
     # below is a guess for the headroom left after KV and MTP, so treat it as the first thing to tune.
     "qwen4-moe-cache": "--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU --moe-cache-mib 4096",
 }
-PROFILE_FLAGS = ("--load-mode", "--lazy-mode", "--moe-cache-mib", "-ot")
+PROFILE_FLAGS: Final[tuple[str, ...]] = ("--load-mode", "--lazy-mode", "--moe-cache-mib", "-ot")
 
 # Root policy for the Intel SYCL backend switches. These are the only GGML_SYCL_* environment variables a client may
 # put into llama-cpp.service, each with the values it accepts and the value upstream builds with when nothing is set.
 # Nothing here is measured on this B60; they exist so one command can turn one switch on and another can take every
 # one back out. Defaults come from ggml-org/llama.cpp docs/backend/SYCL.md, read 2026-12-14 at v1.1.1.
-SYCL_KNOBS = {
+@dataclass(frozen=True)
+class SyclKnob:
+    """One SYCL switch: its environment name, the values it takes, upstream's default and what it does."""
+
+    env: str
+    pattern: str
+    default: str
+    why: str
+
+    def accepts(self, value: str) -> bool:
+        return re.fullmatch(self.pattern, value) is not None
+
+
+SYCL_KNOBS: Final[dict[str, SyclKnob]] = {
     # Sparse Flash-attention; Qwen4 uses full_attention_interval 4, so this is the one that matters for it.
-    "sparsefa": ("GGML_SYCL_SPARSE_FA", r"[01]", "0", "sparse flash-attention"),
+    "sparsefa": SyclKnob("GGML_SYCL_SPARSE_FA", r"[01]", "0", "sparse flash-attention"),
     # 1 already is the device-side MoE schedule; 3 also drops the heuristic that sends batches averaging more than 64
     # routed rows per expert to the library GEMM, which is what large prompts hit.
-    "mmid-schedule": ("GGML_SYCL_MMID_SCHED", r"[0-3]", "1", "GPU-built MoE routing and tile schedule"),
+    "mmid-schedule": SyclKnob("GGML_SYCL_MMID_SCHED", r"[0-3]", "1", "GPU-built MoE routing and tile schedule"),
     # Upstream sets every bit, so the experiment here is clearing them: 0 turns the XMX dequant-GEMM paths off.
-    "xmx-gather-types": ("GGML_SYCL_XMX_GATHER_TYPES", r"[0-9]+", "every bit set", "weight formats on the XMX path"),
+    "xmx-gather-types": SyclKnob("GGML_SYCL_XMX_GATHER_TYPES", r"[0-9]+", "every bit set", "weight formats on the XMX path"),
     # Upstream enables it, so 0 measures what it contributes with MTP and short prompt batches.
-    "xmx-esimd": ("GGML_SYCL_ENABLE_XMX_ESIMD", r"[01]", "1", "XMX multi-column mat-vec kernels"),
+    "xmx-esimd": SyclKnob("GGML_SYCL_ENABLE_XMX_ESIMD", r"[01]", "1", "XMX multi-column mat-vec kernels"),
     # Recorded SYCL graphs are still in development upstream and model dependent, so this one stays unmeasured.
-    "graph": ("GGML_SYCL_ENABLE_GRAPH", r"[01]", "0", "SYCL Graphs (experimental upstream)"),
+    "graph": SyclKnob("GGML_SYCL_ENABLE_GRAPH", r"[01]", "0", "SYCL Graphs (experimental upstream)"),
 }
-SYCL_ENV = re.compile(r"(?<!\S)-e (GGML_SYCL_[A-Z0-9_]+)=([^ \t\\]+)")
-SYCL_PORT = re.compile(r"(?<!\S)-p[ \t]+\d+:8000")
+SYCL_ENV: Final[re.Pattern[str]] = re.compile(r"(?<!\S)-e (GGML_SYCL_[A-Z0-9_]+)=([^ \t\\]+)")
+SYCL_PORT: Final[re.Pattern[str]] = re.compile(r"(?<!\S)-p[ \t]+\d+:8000")
 
 
 # Root policy, not data: these flags and ranges are the only sampling that may be injected into
 # system units, so a config writable by non-root users can never widen them. The per-model
 # recommended values live client-side in scripts/model--switch/model--switch.sampling.yml; this dict decides
-# what the helper accepts on the way to the unit file.
-SAMPLING = {
+# what the helper accepts on the way to the unit file. Each entry is the llama.cpp flag and the range it takes, and
+# the TypeScript client reads this table out of this source by regex, so keep one entry per line.
+SAMPLING: Final[dict[str, tuple[str, float, float]]] = {
     "temperature": ("--temp", 0.0, 2.0),
     "top_p": ("--top-p", 0.0, 1.0),
     "top_k": ("--top-k", 1, 1000),
@@ -71,30 +106,79 @@ SAMPLING = {
 }
 
 
+@dataclass(frozen=True)
+class RunnerEngine:
+    """An engine whose unit points at an installed runner script that declares its own settings.
+
+    `prefix` is the stem of those settings (XEN_MODEL, XES_MODEL, ...); `checkpoint` is the one that names the
+    directory to load, which is the Hugging Face cache directory for arcis rather than a model directory.
+    """
+
+    root: str
+    prefix: str
+    checkpoint: str
+    example: str
+    doc: str
+
+
+RUNNER_ENGINES: Final[dict[str, RunnerEngine]] = {
+    "xenithium": RunnerEngine("/models/Xenithium", "XEN", "MODEL", "qwen38-27b-w4a16", "content/setup.md"),
+    "xe-serve": RunnerEngine("/models/xe-serve", "XES", "MODEL", "qwen4-35b-exl3-3.65", "content/code_generation/INSTALL.md"),
+    # The checkpoint is the Hugging Face cache directory the runner reads, not the repo id it passes to the
+    # container, so the existence check here verifies the download rather than the name.
+    "arcis": RunnerEngine("/models/arcis", "ARCIS", "CACHE", "qwen4-35b-w4a16", "content/code_generation/INSTALL.md"),
+}
+
+
+@dataclass(frozen=True)
+class RunnerTarget:
+    """What one runner declares: the script to point the unit at, the id the engine will list, the allocation asked for."""
+
+    runner: Path
+    model_id: str
+    context: int
+
+
 def parse_sampling(arg: str) -> str:
+    """Turn `key=value` pairs into llama.cpp flags, refusing anything outside the table's ranges."""
     if arg == "-":
         return ""
     flags: list[str] = []
     for pair in arg.split():
         key, sep, raw = pair.partition("=")
         spec = SAMPLING.get(key)
-        if not sep or not spec:
+        if not sep or spec is None:
             raise ValueError(f"sampling must be key=value pairs from {', '.join(SAMPLING)}")
         flag, low, high = spec
         try:
             value = float(raw)
-        except ValueError:
-            raise ValueError(f"sampling {key} must be a number")
+        except ValueError as error:
+            raise ValueError(f"sampling {key} must be a number") from error
         if not low <= value <= high:
             raise ValueError(f"sampling {key} must be {low}..{high}")
         flags.extend((flag, str(int(value)) if value == int(value) else str(value)))
     return " ".join(flags)
 
 
-def replace_unit(unit: str, model: str, context: int, mtp: bool, projector: str | None, sampling: str, profile: str = "") -> str:
+def execstart_of(unit: str) -> re.Match[str]:
+    """The ExecStart line of a unit file, backslash continuations included."""
     match = re.search(r"(?m)^ExecStart=(?:[^\n]*\\\n)*[^\n]*", unit)
     if not match:
         raise ValueError("llama-cpp.service has no ExecStart")
+    return match
+
+
+def command_of(unit: str) -> str:
+    return execstart_of(unit).group()
+
+
+def set_command(unit: str, command: str) -> str:
+    match = execstart_of(unit)
+    return unit[: match.start()] + command + unit[match.end():]
+
+
+def replace_unit(unit: str, model: str, context: int, mtp: bool, projector: str | None, sampling: str, profile: str = "") -> str:
+    match = execstart_of(unit)
     command = match.group()
     for pattern in (r"(?<!\S)-m[ \t]+/models/[^\s\\]+", r"(?<!\S)--ctx-size[ \t]+\d+"):
         if len(re.findall(pattern, command)) != 1:
@@ -107,13 +191,13 @@ def replace_unit(unit: str, model: str, context: int, mtp: bool, projector: str 
     # Profile flags are stripped unconditionally: the unit must carry the requested profile and nothing from an earlier
     # one. Leaving --moe-cache-mib behind made a later non-MoE preset fail with "MoE cache requires a MoE model" and
     # crash-loop until the readiness wait ran out (2026-12-14, Terse Coder after qwen4-moe-cache).
-    strip = [*PROFILE_FLAGS, "--spec-type", "--spec-draft-n-max", "--mmproj",
-             *(spec[0] for spec in SAMPLING.values())]
+    strip: tuple[str, ...] = (*PROFILE_FLAGS, "--spec-type", "--spec-draft-n-max", "--mmproj",
+                              *(spec[0] for spec in SAMPLING.values()))
     for flag in strip:
         command = re.sub(rf"[ \t]+{re.escape(flag)}[ \t]+[^\s\\]+", "", command)
     if command.count("--jinja") != 1:
         raise ValueError("expected one --jinja in ExecStart")
-    extras = []
+    extras: list[str] = []
     if mtp:
         extras.extend(("--spec-type draft-mtp", "--spec-draft-n-max 1"))
     if projector:
@@ -123,7 +207,7 @@ def replace_unit(unit: str, model: str, context: int, mtp: bool, projector: str 
     if sampling:
         extras.append(sampling)
     command = command.replace("--jinja", " ".join((*extras, "--jinja")), 1)
-    return unit[: match.start()] + command + unit[match.end() :]
+    return unit[: match.start()] + command + unit[match.end():]
 
 
 def sycl_state(unit: str) -> dict[str, str]:
@@ -131,11 +215,13 @@ def sycl_state(unit: str) -> dict[str, str]:
     return {name: value for name, value in SYCL_ENV.findall(command_of(unit))}
 
 
-def command_of(unit: str) -> str:
-    match = re.search(r"(?m)^ExecStart=(?:[^\n]*\\\n)*[^\n]*", unit)
-    if not match:
-        raise ValueError("llama-cpp.service has no ExecStart")
-    return match.group()
+def _tidy(command: str) -> str:
+    """Collapse the runs of spaces a removed switch leaves behind."""
+    return re.sub(r"[ \t]{2,}", " ", command)
+
+
+def _without_switches(command: str) -> str:
+    return _tidy(SYCL_ENV.sub("", command))
 
 
 def apply_sycl(unit: str, knob: str | None, value: str | None) -> str:
@@ -145,52 +231,42 @@ def apply_sycl(unit: str, knob: str | None, value: str | None) -> str:
         updated = SYCL_ENV.sub("", command)
     else:
         spec = SYCL_KNOBS.get(knob)
-        if not spec:
+        if spec is None:
             raise ValueError(f"SYCL knob must be one of {', '.join(sorted(SYCL_KNOBS))}")
-        name, pattern, _default, _why = spec
-        updated = SYCL_ENV.sub(lambda match: "" if match.group(1) == name else match.group(), command)
+        updated = SYCL_ENV.sub(lambda match: "" if match.group(1) == spec.env else match.group(), command)
         if value is not None:
-            if not re.fullmatch(pattern, value):
-                raise ValueError(f"{knob} takes a value matching {pattern} (asked for {value})")
+            if not spec.accepts(value):
+                raise ValueError(f"{knob} takes a value matching {spec.pattern} (asked for {value})")
             if SYCL_PORT.search(updated) is None:
                 raise ValueError("llama-cpp.service has no Docker port mapping to anchor the switch on")
-            updated = SYCL_PORT.sub(lambda match: f"{match.group()} -e {name}={value}", updated, count=1)
-    # A removed switch leaves its gap behind, so collapse runs of spaces back to one before writing.
-    tidy = lambda text: re.sub(r"[ 	]{2,}", " ", text)
-    without_switches = lambda text: tidy(SYCL_ENV.sub("", text))
-    if updated != command and without_switches(updated) != without_switches(command):
+            updated = SYCL_PORT.sub(lambda match: f"{match.group()} -e {spec.env}={value}", updated, count=1)
+    if updated != command and _without_switches(updated) != _without_switches(command):
         raise ValueError("the ExecStart rewrite changed something other than the SYCL switches")
-    return set_command(unit, tidy(updated))
-
-
-def set_command(unit: str, command: str) -> str:
-    match = re.search(r"(?m)^ExecStart=(?:[^\n]*\\\n)*[^\n]*", unit)
-    if not match:
-        raise ValueError("llama-cpp.service has no ExecStart")
-    return unit[: match.start()] + command + unit[match.end():]
+    return set_command(unit, _tidy(updated))
 
 
 def sycl_list() -> None:
     """Print every knob with its upstream default and what the live unit passes right now."""
     current = sycl_state(UNIT.read_text())
-    for knob, (name, _pattern, default, why) in SYCL_KNOBS.items():
-        state = current.get(name)
-        print(f"{knob:<16} {name}={state if state else '(not set)'}  upstream default {default}  {why}", flush=True)
+    for knob, spec in SYCL_KNOBS.items():
+        state = current.get(spec.env)
+        print(f"{knob:<16} {spec.env}={state if state else '(not set)'}  upstream default {spec.default}  {spec.why}", flush=True)
 
 
 def tune_sycl(argv: list[str]) -> None:
     """Rewrite the llama.cpp unit's SYCL switches without touching the model or restarting anything."""
     before = UNIT.read_text()
     action = argv[0] if argv else "list"
+    knob: str | None = None
+    value: str | None = None
     if action == "list":
         sycl_list()
         return
-    knob, value = None, None
     if action == "reset":
         pass
     elif action.startswith("set="):
-        knob, _, value = action[4:].partition("=")
-        value = value or None
+        knob, _, raw = action[4:].partition("=")
+        value = raw or None
     elif action.startswith("unset="):
         knob = action[6:]
     else:
@@ -225,8 +301,28 @@ def service_failures(limit: int = 60) -> str:
         ).stdout
     except OSError:
         return ""
-    errors = [line for line in log.splitlines() if re.search(r"\sE\s|error|failed", line, re.IGNORECASE)]
+    errors = [line for line in (log or "").splitlines() if re.search(r"\sE\s|error|failed", line, re.IGNORECASE)]
     return "\n".join(errors[-6:]) or "(no error lines in the journal)"
+
+
+def json_object(body: bytes) -> JsonMapping:
+    """A decoded HTTP body, and only if it decoded to a mapping."""
+    loaded: object = json.loads(body)
+    if not isinstance(loaded, dict):
+        raise ValueError("the endpoint returned no JSON object")
+    return loaded
+
+
+def listed_ids(body: bytes) -> list[str]:
+    """The model ids a /v1/models listing reports."""
+    data = json_object(body).get("data")
+    if not isinstance(data, list):
+        raise ValueError("the listing returned no data array")
+    ids: list[str] = []
+    for item in data:
+        if isinstance(item, dict) and isinstance(item.get("id"), str):
+            ids.append(item["id"])
+    return ids
 
 
 def wait_ready(model: str, seconds: int = 360) -> None:
@@ -234,17 +330,16 @@ def wait_ready(model: str, seconds: int = 360) -> None:
     while time.monotonic() < deadline:
         try:
             with urlopen("http://127.0.0.1:8080/health", timeout=5) as response:
-                if json.load(response).get("status") != "ok":
+                if json_object(response.read()).get("status") != "ok":
                     raise ValueError("health endpoint did not return ok")
             with urlopen("http://127.0.0.1:8080/v1/models", timeout=5) as response:
-                ids = [item.get("id") for item in json.load(response).get("data", [])]
-            if f"/models/{model}" in ids:
-                return
+                if f"/models/{model}" in listed_ids(response.read()):
+                    return
         except (OSError, ValueError):
             pass
         # A crash-looping server never becomes ready. Report the reason at once: waiting the whole timeout for a unit
         # that exited on the first attempt costs minutes and tells the operator nothing.
-        state = subprocess.run(("systemctl", "is-failed", "llama-cpp.service"), capture_output=True, text=True).stdout.strip()
+        state = (subprocess.run(("systemctl", "is-failed", "llama-cpp.service"), capture_output=True, text=True).stdout or "").strip()
         if state == "failed":
             raise RuntimeError(
                 f"llama-cpp.service failed while loading /models/{model}; last errors from the journal:\n{service_failures()}\n"
@@ -310,11 +405,80 @@ def main(args: list[str]) -> None:
 
 
 def runner_setting(runner: Path, name: str) -> str:
-    """Read one XEN_ setting from a Xenithium runner script, whether it is exported or passed with -e."""
+    """Read one engine setting from a runner script, whether it is exported or passed with -e.
+
+    This is a `re.search` over the whole file and takes the FIRST mention, comments included, so a runner must not
+    write NAME=value in prose - see the runbook's failure catalogue.
+    """
     match = re.search(rf"\b{name}=([^\s#'\"]+)", runner.read_text())
     if not match:
         raise ValueError(f"{runner} must set {name}")
     return match.group(1)
+
+
+def runner_number(runner: Path, name: str) -> int:
+    """An engine setting that has to be a number of tokens."""
+    raw = runner_setting(runner, name)
+    if not raw.isdigit():
+        raise ValueError(f"{runner} must set {name} to a number of tokens (got {raw})")
+    return int(raw)
+
+
+def runner_path(runner: Path, name: str) -> Path:
+    """An engine setting naming a path on the host."""
+    return Path(runner_setting(runner, name))
+
+
+def runner_ceiling(runner: Path, name: str, default: int) -> int:
+    """The largest allocation a runner declares, or its default when it declares none."""
+    match = re.search(rf"\b{name}=(\d+)", runner.read_text())
+    return int(match.group(1)) if match else default
+
+
+def runner_target(kind: str, args: list[str]) -> RunnerTarget:
+    """Read one runner-based engine's script and check the requested context against what it serves.
+
+    Every engine here names its runner the same way and declares the same four settings under its own prefix, so the
+    differences live in RUNNER_ENGINES and nowhere else.
+    """
+    engine = RUNNER_ENGINES[kind]
+    if len(args) not in (1, 2) or not RUNNER_TAG.fullmatch(args[0]):
+        raise ValueError(f"{kind} takes one installed runner tag, e.g. {engine.example}, and optionally its context")
+    runner = Path(engine.root) / f"run-{args[0]}.sh"
+    if not runner.is_file() or not os.access(runner, os.X_OK):
+        raise FileNotFoundError(f"{runner} is missing; install it as described in {engine.doc}")
+    checkpoint = runner_path(runner, f"{engine.prefix}_{engine.checkpoint}")
+    if not checkpoint.is_dir():
+        raise FileNotFoundError(checkpoint)
+    model_id = runner_setting(runner, f"{engine.prefix}_SERVED_NAME")
+    default = runner_number(runner, f"{engine.prefix}_CONTEXT")
+    if len(args) == 2 and not args[1].isdigit():
+        raise ValueError(f"{kind} context must be a number of tokens")
+    context = int(args[1]) if len(args) == 2 else default
+    if context not in CONTEXTS:
+        raise ValueError(f"{CONTEXT_ERROR}; the {args[0]} runner default is {default}, so pass --context= explicitly (asked for {context})")
+    maximum = runner_ceiling(runner, f"{engine.prefix}_MAX_CONTEXT", default)
+    if context > maximum:
+        raise ValueError(f"the {args[0]} runner serves up to {maximum} tokens of context ({engine.prefix}_MAX_CONTEXT); asked for {context}")
+    return RunnerTarget(runner, model_id, context)
+
+
+def runner_switch(unit: str, kind: str, args: list[str]) -> tuple[str, RunnerTarget]:
+    """The rewritten unit and the target a runner-based switch installs.
+
+    The live unit already carries the context the last switch wrote ("run-<tag>.sh 65536"), and the first one is
+    created by hand with it, so both forms have to match.
+    """
+    engine = RUNNER_ENGINES[kind]
+    target = runner_target(kind, args)
+    updated, count = re.subn(
+        rf"(?m)^ExecStart={re.escape(engine.root)}/run-[a-z0-9._-]+\.sh( \d+)?$",
+        lambda match: f"ExecStart={target.runner} {target.context}",
+        unit,
+    )
+    if count != 1:
+        raise ValueError(f"{SERVICES[kind]} has no runner ExecStart")
+    return updated, target
 
 
 def units() -> list[str]:
@@ -368,26 +532,25 @@ def wait_service(kind: str, model_id: str, seconds: int) -> str:
                 # field), so health is the check and the listing only has to agree with it. Comparing the runner's
                 # name here made a switch wait out the whole timeout on a server that was already serving.
                 with urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
-                    health = json.load(response)
+                    health = json_object(response.read())
                 if health.get("status") != "ok":
                     raise ValueError("health endpoint did not return ok")
                 served = str(health.get("model") or "")
                 if not served:
                     raise ValueError("health endpoint named no model")
                 with urlopen(f"http://127.0.0.1:{port}/v1/models", timeout=5) as response:
-                    ids = [item.get("id") for item in json.load(response).get("data", [])]
-                if served not in ids:
-                    raise ValueError(f"/health names {served}, which /v1/models does not list")
+                    if served not in listed_ids(response.read()):
+                        raise ValueError(f"/health names {served}, which /v1/models does not list")
                 return served
             with urlopen(f"http://127.0.0.1:{port}/{version}/models", timeout=5) as response:
-                ids = [item.get("id") for item in json.load(response).get("data", [])]
+                ids = listed_ids(response.read())
             if model_id in ids:
                 # Xenithium's /health is a bare 200 with no body and xe-serve has no /health at all, so listing the
                 # model is the whole check for both.
                 if kind in ("xenithium", "xe-serve", "openvino"):
                     return model_id
                 with urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
-                    health = json.load(response)
+                    health = json_object(response.read())
                 if health.get("status") == "ok" and health.get("loaded"):
                     return model_id
         except (OSError, ValueError):
@@ -408,8 +571,8 @@ def select(kind: str, args: list[str]) -> None:
         if len(args) != 5:
             raise ValueError("llama requires MODEL.gguf CONTEXT MTP PROJECTOR SAMPLING")
         # sudo cannot pass a sampling token whose value contains spaces (wildcards are forbidden in
-        # command-argument patterns), so argv-restricted callers hand it through the environment
-        # instead; env_keep forwards it and parse_sampling validates it exactly like a positional arg.
+        # command-argument patterns), so argv-restricted callers hand it through the environment instead; env_keep
+        # forwards it and parse_sampling validates it exactly like a positional arg.
         if os.environ.get("LLAMA_SWITCH_SAMPLING"):
             args = [*args[:-1], os.environ["LLAMA_SWITCH_SAMPLING"]]
         model, context_arg, mtp_arg, projector_arg, sampling_arg = args
@@ -431,87 +594,19 @@ def select(kind: str, args: list[str]) -> None:
         config = Path("/models/Strata") / f"strata-{tag}.json"
         if not runner.is_file() or not os.access(runner, os.X_OK):
             raise FileNotFoundError(runner)
-        settings = json.loads(config.read_text())
-        model_id = settings["model_name"]
-        arglist = settings["args"]
-        context = int(arglist[arglist.index("--max-context") + 1])
+        settings: JsonMapping = json.loads(config.read_text())
+        model_id = str(settings["model_name"])
+        declared = settings.get("args")
+        if not isinstance(declared, list) or "--max-context" not in declared:
+            raise ValueError(f"{config} must list --max-context in its args")
+        context = int(str(declared[declared.index("--max-context") + 1]))
         updated, count = re.subn(r"(?m)^ExecStart=/models/Strata/run-[a-z0-9_-]+\.sh$", f"ExecStart={runner}", before)
         if count != 1:
             raise ValueError("strata.service has no runner ExecStart")
-    elif kind == "xenithium":
-        if len(args) not in (1, 2) or not RUNNER_TAG.fullmatch(args[0]):
-            raise ValueError("xenithium takes one installed runner tag, e.g. qwen38-27b-w4a16, and optionally its context")
-        runner = Path("/models/Xenithium") / f"run-{args[0]}.sh"
-        if not runner.is_file() or not os.access(runner, os.X_OK):
-            raise FileNotFoundError(f"{runner} is missing; install it as described in content/setup.md")
-        checkpoint = Path(runner_setting(runner, "XEN_MODEL"))
-        if not checkpoint.is_dir():
-            raise FileNotFoundError(checkpoint)
-        model_id = runner_setting(runner, "XEN_SERVED_NAME")
-        default = int(runner_setting(runner, "XEN_CONTEXT"))
-        if len(args) == 2 and not args[1].isdigit():
-            raise ValueError("xenithium context must be a number of tokens")
-        context = int(args[1]) if len(args) == 2 else default
-        if context not in CONTEXTS:
-            raise ValueError(f"{CONTEXT_ERROR}; the {args[0]} runner default is {default}, so pass --context= explicitly (asked for {context})")
-        # The runner declares the largest allocation it will serve; without XEN_MAX_CONTEXT it serves one size.
-        ceiling = re.search(r"\bXEN_MAX_CONTEXT=(\d+)", runner.read_text())
-        maximum = int(ceiling.group(1)) if ceiling else default
-        if context > maximum:
-            raise ValueError(f"the {args[0]} runner serves up to {maximum} tokens of context (XEN_MAX_CONTEXT); asked for {context}")
-        updated, count = re.subn(r"(?m)^ExecStart=/models/Xenithium/run-[a-z0-9._-]+\.sh( \d+)?$", lambda match: f"ExecStart={runner} {context}", before)
-        if count != 1:
-            raise ValueError("xenithium.service has no runner ExecStart")
-    elif kind == "xe-serve":
-        if len(args) not in (1, 2) or not RUNNER_TAG.fullmatch(args[0]):
-            raise ValueError("xe-serve takes one installed runner tag, e.g. qwen4-35b-exl3-3.65, and optionally its context")
-        runner = Path("/models/xe-serve") / f"run-{args[0]}.sh"
-        if not runner.is_file() or not os.access(runner, os.X_OK):
-            raise FileNotFoundError(f"{runner} is missing; install it as described in content/code_generation/INSTALL.md")
-        checkpoint = Path(runner_setting(runner, "XES_MODEL"))
-        if not checkpoint.is_dir():
-            raise FileNotFoundError(checkpoint)
-        model_id = runner_setting(runner, "XES_SERVED_NAME")
-        default = int(runner_setting(runner, "XES_CONTEXT"))
-        if len(args) == 2 and not args[1].isdigit():
-            raise ValueError("xe-serve context must be a number of tokens")
-        context = int(args[1]) if len(args) == 2 else default
-        if context not in CONTEXTS:
-            raise ValueError(f"{CONTEXT_ERROR}; the {args[0]} runner default is {default}, so pass --context= explicitly (asked for {context})")
-        ceiling = re.search(r"\bXES_MAX_CONTEXT=(\d+)", runner.read_text())
-        maximum = int(ceiling.group(1)) if ceiling else default
-        if context > maximum:
-            raise ValueError(f"the {args[0]} runner serves up to {maximum} tokens of context (XES_MAX_CONTEXT); asked for {context}")
-        # The live unit already carries the context the last switch wrote ("run-<tag>.sh 65536"), and the first one is
-        # created by hand with it, so both forms have to match - see the xe-serve tests.
-        updated, count = re.subn(r"(?m)^ExecStart=/models/xe-serve/run-[a-z0-9._-]+\.sh( \d+)?$", lambda match: f"ExecStart={runner} {context}", before)
-        if count != 1:
-            raise ValueError("xe-serve.service has no runner ExecStart")
-    elif kind == "arcis":
-        if len(args) not in (1, 2) or not RUNNER_TAG.fullmatch(args[0]):
-            raise ValueError("arcis takes one installed runner tag, e.g. qwen4-35b-w4a16, and optionally its context")
-        runner = Path("/models/arcis") / f"run-{args[0]}.sh"
-        if not runner.is_file() or not os.access(runner, os.X_OK):
-            raise FileNotFoundError(f"{runner} is missing; install it as described in content/code_generation/INSTALL.md")
-        # The checkpoint is the Hugging Face cache directory the runner reads, not the repo id it passes to the
-        # container, so this checks the download rather than the name.
-        checkpoint = Path(runner_setting(runner, "ARCIS_CACHE"))
-        if not checkpoint.is_dir():
-            raise FileNotFoundError(checkpoint)
-        model_id = runner_setting(runner, "ARCIS_SERVED_NAME")
-        default = int(runner_setting(runner, "ARCIS_CONTEXT"))
-        if len(args) == 2 and not args[1].isdigit():
-            raise ValueError("arcis context must be a number of tokens")
-        context = int(args[1]) if len(args) == 2 else default
-        if context not in CONTEXTS:
-            raise ValueError(f"{CONTEXT_ERROR}; the {args[0]} runner default is {default}, so pass --context= explicitly (asked for {context})")
-        ceiling = re.search(r"\bARCIS_MAX_CONTEXT=(\d+)", runner.read_text())
-        maximum = int(ceiling.group(1)) if ceiling else default
-        if context > maximum:
-            raise ValueError(f"the {args[0]} runner serves up to {maximum} tokens of context (ARCIS_MAX_CONTEXT); asked for {context}")
-        updated, count = re.subn(r"(?m)^ExecStart=/models/arcis/run-[a-z0-9._-]+\.sh( \d+)?$", lambda match: f"ExecStart={runner} {context}", before)
-        if count != 1:
-            raise ValueError("arcis.service has no runner ExecStart")
+    elif kind in RUNNER_ENGINES:
+        updated, installed = runner_switch(before, kind, args)
+        model_id = installed.model_id
+        context = installed.context
     elif kind in ("comfyui", "comfyui3d"):
         if args:
             raise ValueError(f"{kind} takes no arguments")
@@ -573,11 +668,12 @@ def llama_profile(argv: list[str]) -> list[str]:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--sycl"]:
-        tune_sycl(sys.argv[2:])
-    elif sys.argv[1:3] == ["--service", "llama"]:
-        select("llama", llama_profile(sys.argv[3:]))
-    elif len(sys.argv) >= 3 and sys.argv[1] == "--service":
-        select(sys.argv[2], sys.argv[3:])
+    argv: list[str] = sys.argv[1:]
+    if argv[:1] == ["--sycl"]:
+        tune_sycl(argv[1:])
+    elif argv[:2] == ["--service", "llama"]:
+        select("llama", llama_profile(argv[2:]))
+    elif len(argv) >= 2 and argv[0] == "--service":
+        select(argv[1], argv[2:])
     else:
-        select("llama", sys.argv[1:])
+        select("llama", argv)

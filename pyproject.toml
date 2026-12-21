@@ -1,0 +1,9 @@
+# mypy configuration only. This repository is Bun + TypeScript; this file exists so the two Python files are held to
+# the same strictness as the TypeScript: server/usr/local/sbin/llama-model-switch (the root helper, mirrored at its
+# install path) and scripts/helper/helper.executor.py (the harness that runs the helper's cases).
+# `bun run typecheck:python` runs it. The TypeScript suite stays `bun test` / `bun run typecheck`.
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["server/usr/local/sbin/llama-model-switch", "scripts/helper/helper.executor.py"]

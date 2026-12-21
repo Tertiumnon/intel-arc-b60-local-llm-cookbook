@@ -46,6 +46,7 @@
     "rollback:engine:llama": "bun scripts/llama--update/llama--update.ts --rollback",
     "update:engine:xenithium": "bun scripts/xenithium--update/xenithium--update.ts",
     "typecheck": "tsc --noEmit",
+    "typecheck:python": "python -m mypy",
     "changelog": "npx @tertium/gith changelog",
     "release:patch": "npx @tertium/gith release --patch",
     "release:minor": "npx @tertium/gith release --minor",

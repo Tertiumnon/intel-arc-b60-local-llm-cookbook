@@ -112,6 +112,11 @@ llama.cpp is preset-driven: `model--switch.preset.yml` is the source of truth an
 2. **Helper.** Add the service to `SERVICES` (the authority) and a branch to `select()` that
    validates the tag, locates the installed files, reads the model id and context, and rewrites the
    unit's `ExecStart`. Mirror with `bun run install:server -- --apply`.
+   An engine whose unit points at an installed `run-<tag>.sh` that declares its own settings does **not** need a new
+   branch: add one row to `RUNNER_ENGINES` in the helper (root path, setting prefix, checkpoint setting, example tag,
+   doc path) and `runner_target()` reads and validates it. The helper is `mypy --strict` (`bun run
+   typecheck:python`), and its `SERVICES`/`SAMPLING` tables are read out of its source by regex from the TypeScript
+   suites, so those two stay flat literals.
 3. **Client.** Add the service to `services` in `model--switch.constants.ts` (this widens the
    `Service` union every `Preset` carries) and add a dispatch branch in `model--switch.ts`.
 4. **Menu.** Add a `CodingModel[]` in `model--switch.coding.ts`.
