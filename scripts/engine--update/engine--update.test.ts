@@ -165,6 +165,23 @@ describe("isXeServeNewer", () => {
   });
 });
 
+describe("the xenithium update command", () => {
+  test("moves a pull request head through the same command as a release tag", async () => {
+    // The Muse Glimmer port (Niluthon/Xenithium#96) is pre-release work: its head is not a tag the release
+    // feed can name, so the command takes --ref and fetches the PR head from the base repository. A hand-typed
+    // checkout is what the 2026-12-21 xe-serve incident rules out.
+    const source = await Bun.file(path.resolve(import.meta.dir, "../xenithium--update/xenithium--update.ts")).text();
+    expect(source).toContain("--ref=");
+    expect(source).toContain("refs/pull/");
+    expect(source).toContain("git checkout --detach");
+  });
+
+  test("refuses a tag and a ref together rather than picking one", async () => {
+    const source = await Bun.file(path.resolve(import.meta.dir, "../xenithium--update/xenithium--update.ts")).text();
+    expect(source).toContain("Pass either --tag= or --ref=, not both");
+  });
+});
+
 describe("the xe-serve update command", () => {
   test("updates the service the root helper owns, not one it does not", async () => {
     // update:engine:xe-serve stops and restarts whatever is serving, and it must be the same unit the switcher

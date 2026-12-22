@@ -50,6 +50,16 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
   // The engine is experimental, so it stays last in the menu; its runner is installed by hand (content/setup.md).
   // Its 131,072 rung was measured once on 2026-12-22, so only that rung is marked. The switch refuses a context
   // that runner does not serve.
+  //
+  // Muse Glimmer 1.5 30B rides the Xenithium port (Niluthon/Xenithium#96, branch muse-glimmer-1.5-30b, checked
+  // out by update:engine:xenithium -- --ref=96): the muni501 GPTQ int4 g128 bake (20.8 GiB) with the meta-models
+  // DFlash2 assistant, served with the documented recipe of the checkout's docs/muse-glimmer.md on one card
+  // (XEN_TP 1, 8 slots, auto KV pool, prefix cache, 4096-token prefill chunks, int4 drafter) and vision off:
+  // the recipe's 4.45 GiB tower reservation leaves room for only 10,432 tokens of context on this card - below
+  // the lowest rung - which is how the first switch on 2026-12-22 failed; with vision off the 131,072 KV
+  // (1.79 GiB) fits the 5.47 GiB the load leaves free, so every rung here fits on paper. Nothing is measured on
+  // this B60 yet: the port was validated on 2x B70 (TP2) and a single B70. The runner caps at 131,072; the
+  // trained length is 1,048,576 but no rung above this has been started here.
   const xenithium: CodingModel[] = [
     {
       label: "Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound (15.5 GiB int4 experts on one card)",
@@ -61,6 +71,13 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       recommended: preferredContext,
       max: maxOf(xenithiumContexts),
       note: "690.6 tok/s mean decode and 9/9 quality tasks at 131,072 on 2026-12-22 (decode spread 264-1,464); 262,144 unstarted",
+    },
+    {
+      label: "muni501/Muse-Glimmer-1.5-30B-GPTQ-Int4-G128 + DFlash2 assistant (unmeasured on this card)",
+      args: ["--service=xenithium", "--model=muse-glimmer-30b-gptq-int4", `--context=${preferredContext}`],
+      contexts: [32768, 65536, 131072],
+      recommended: preferredContext,
+      max: 131072,
     },
   ];
   // First run 2026-12-15 at 65,536: 88.4 tok/s with reasoning on, a different engine, quant and reasoning setting
@@ -162,6 +179,17 @@ export const codingArgs = (model: CodingModel, context: number): string[] => {
   if (model.args[0].startsWith("--preset=")) return [`${model.args[0]}:ctx${suffix[context]}`];
   return withContext(`--context=${context}`);
 };
+
+/** The reasoning effort of the post-switch smoke request. Muse's Jinja chat template (the Xenithium port's
+ * checkpoint) accepts only low/medium/high/xhigh and defaults an absent value to xhigh - a "Reasoning strength:
+ * 512" line in the system prompt - so the "none" smoke request, which the server turns into a thinking-off
+ * request with the effort dropped, still tells the model to think hard; the parser drops the to=self blocks and
+ * the 128-token budget runs out before the answer arrives: HTTP 200 with empty content (2026-12-22, the first
+ * Muse switch that loaded). "low" is the template's own minimal setting; every other engine and model keeps
+ * "none" (qwen4 maps it to off, the rest ignore it). Scoped to the Xenithium Muse entry: xe-serve's Muse and
+ * the other engines' checks passed with "none". */
+export const smokeEffort = (service: string, modelId: string): string =>
+  service === "xenithium" && modelId.includes("muse") ? "low" : "none";
 
 const contextLabels = (model: CodingModel, hardware: string): string[] =>
   model.contexts.map((size) => {

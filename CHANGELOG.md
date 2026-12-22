@@ -4,6 +4,27 @@
 
 ### Added
 
+- **Muse Glimmer 1.5 30B on Xenithium (port branch, unmeasured).** The checkout moved from the `v0.3.1` tag to the
+  head of [PR #96](https://github.com/Niluthon/Xenithium/pull/96) (`muse-glimmer-1.5-30b`, `e3045f1` — a `muse_glimmer`
+  arch on the qwen35 runtime with a 50-block ViT-G/14 vision tower) and the `xenithium:beta` image was rebuilt from it.
+  The documented serving recipe of the checkout's `docs/muse-glimmer.md` is installed for one card: the
+  [muni501 GPTQ int4 g128 bake](https://huggingface.co/muni501/Muse-Glimmer-1.5-30B-GPTQ-Int4-G128) (20.8 GiB) plus
+  the official DFlash-2 assistant under `/models/xenithium/`, and a new runner
+  `/models/Xenithium/run-muse-glimmer-30b-gptq-int4.sh` (`XEN_TP=1`, **vision off on this card**, 8 slots, auto KV
+  pool, prefix cache, 4096-token prefill chunks, int4 drafter; default and ceiling 131,072). `bun run switch:coding`
+  offers it at 32k/64k/128k. **Nothing has loaded or been measured on this B60 yet** — the first switch on
+  2026-12-22 refused the documented recipe at the load's own KV check (the 4.45 GiB vision reservation leaves room
+  for only 10,432 tokens, below the lowest rung); with vision off the 131,072 KV (1.79 GiB) fits the 5.47 GiB the
+  load leaves free, so every rung fits on paper, and `content/setup.md` §8 carries the numbers. The xe-serve Muse
+  entry stays the measured reference. The PR branch fails its own settings gate (two raw
+  `std::getenv` reads and an unregenerated catalog snapshot); `scripts/xenithium.muse-gate-fixes.patch` fixes all three
+  in the working tree and is re-applied after any checkout of the branch.
+
+- **`bun run update:engine:xenithium -- --ref=`.** The Xenithium move can now take a pull request number (`-- --ref=96`),
+  tag, branch or commit instead of only a release tag: the PR head is fetched from the base repository as
+  `refs/pull/N/head`, so pre-release work travels through the same audited command as a release instead of a hand-typed
+  SSH checkout sequence. The image rebuild stays manual and is printed the same way as for tags.
+
 - **Xenithium serves Qwen4-35B-A3B int4 instead of Qwen3.8-27B.** The engine moved to `v0.3.1` and its image was
   rebuilt; the installed model is now `Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound` (Apache-2.0, 41.9 GiB on
   disk, int4 experts 15.5 GiB on the card) under the shipped one-card preset (`XEN_MODEL_ENV=qwen4-35b-a3b`,
@@ -114,6 +135,15 @@
   passes its own name to the reader and throws before it acts.
 
 ### Fixed
+
+- **The post-switch smoke request now speaks Muse's template language.** The first Muse switch that loaded
+  (2026-12-22, vision off) passed the switch and died in `checkModel`: HTTP 200 with empty content. Muse's Jinja
+  template accepts only `low`/`medium`/`high`/`xhigh` and defaults an absent `reasoning_effort` to `xhigh` - a
+  "Reasoning strength: 512" line in the system prompt - so the `none` smoke request, which the server turns into a
+  thinking-off request with the effort dropped, still told the model to think hard; the parser drops the `to=self`
+  blocks and the 128-token budget ran out before the answer arrived. `smokeEffort()` in
+  `scripts/model--switch/model--switch.coding.ts` now sends `low` (the template's minimal setting) for the
+  Xenithium Muse entry and `none` everywhere else; a test pins the split.
 
 - **Sampling presets now carry the field b70-serve actually reads.** `scripts/model--switch/model--switch.params.ts`
   named the knobs after llama.cpp (`repeat_penalty`, `repeat_penalty: [0, 2]`) and the preset text echoed that name.

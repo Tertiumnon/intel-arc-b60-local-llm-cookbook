@@ -134,7 +134,9 @@ tag back. Only one generation of "previous" is kept.
 
 **Xenithium.** There is no prebuilt binary, so `update:engine:xenithium` only moves the checkout and prints
 the throttled image rebuild from [content/setup.md](../content/setup.md#8-xenithium-experimental).
-Pass `-- --tag=v0.2.0` to pin a specific release instead of the newest.
+Pass `-- --tag=v0.2.0` to pin a specific release instead of the newest. Pass `-- --ref=96` (or any
+tag, branch or commit) to move to pre-release work the release feed cannot name, such as the head of a
+pull request; the PR head is fetched from the base repository as `refs/pull/N/head`.
 
 ## First run on a server (`install:check`, `install:units`)
 

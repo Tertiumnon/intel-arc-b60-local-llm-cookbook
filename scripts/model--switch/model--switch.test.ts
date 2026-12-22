@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { loadYaml } from "../yaml/yaml";
-import { codingArgs, codingEngines } from "./model--switch.coding";
+import { codingArgs, codingEngines, smokeEffort } from "./model--switch.coding";
 import { contextSizes, preferredContext, services } from "./model--switch.constants";
 import { describeHardware } from "./model--switch.hardware";
 import { paramRanges, paramsText, validateParams } from "./model--switch.params";
@@ -184,12 +184,24 @@ test("coding engines group models by engine with recommended and max contexts", 
   // No installed config exists for these, so the menu must not offer them.
   expect(() => codingArgs(coder, 262144)).toThrow();
   const xenithium = engines[2].models;
-  expect(xenithium).toHaveLength(1);
+  expect(xenithium).toHaveLength(2);
   expect(xenithium[0]?.contexts).toEqual([32768, 65536, 131072, 262144]);
   expect(xenithium[0]?.recommended).toBe(131072);
   expect(xenithium[0]?.max).toBe(262144);
   expect(codingArgs(xenithium[0]!, 131072)).toEqual(["--service=xenithium", "--model=qwen4-35b-a3b-w4a16", "--context=131072"]);
   expect(codingArgs(xenithium[0]!, 262144)).toEqual(["--service=xenithium", "--model=qwen4-35b-a3b-w4a16", "--context=262144"]);
+  // Muse Glimmer 1.5 rides the Xenithium port (PR #96) on the same ladder shape as the xe-serve Muse entry: the
+  // runner caps at 131,072 and nothing is measured on this card, so the menu must not invent a number.
+  const museXenithium = xenithium[1]!;
+  expect(museXenithium.args).toEqual(["--service=xenithium", "--model=muse-glimmer-30b-gptq-int4", `--context=${preferredContext}`]);
+  expect(museXenithium.contexts).toEqual([32768, 65536, 131072]);
+  expect(museXenithium.recommended).toBe(131072);
+  expect(museXenithium.max).toBe(131072);
+  expect(museXenithium.note).toBeUndefined();
+  expect(codingArgs(museXenithium, 131072)).toEqual(["--service=xenithium", "--model=muse-glimmer-30b-gptq-int4", "--context=131072"]);
+  expect(codingArgs(museXenithium, 65536)).toEqual(["--service=xenithium", "--model=muse-glimmer-30b-gptq-int4", "--context=65536"]);
+  expect(() => codingArgs(museXenithium, 49152)).toThrow();
+  expect(() => codingArgs(museXenithium, 262144)).toThrow();
   const xeServe = engines[3].models;
   expect(xeServe).toHaveLength(2);
   expect(xeServe[0]?.contexts).toEqual([32768, 65536, 131072]);
@@ -295,4 +307,16 @@ test("hardware description lists every GPU and the system RAM", () => {
   expect(describeHardware({ gpus: [{ name: "Intel Arc Pro B60", vramGb: 24 }, { name: "Intel Arc Pro B60", vramGb: 24 }], systemRamGb: 62.4 })).toBe(
     "Intel Arc Pro B60 24 GB + Intel Arc Pro B60 24 GB + 62.4 GB system RAM",
   );
+});
+
+test("the smoke request's effort is the template's contract, per engine", () => {
+  // 2026-12-22: the first Muse switch that loaded passed the switch and died in the smoke check - Muse's Jinja
+  // template defaults an absent reasoning_effort to xhigh ("Reasoning strength: 512"), the server drops the
+  // effort of a thinking-off request, the parser drops the to=self blocks, and the 128-token budget ran out
+  // before the answer arrived: HTTP 200 with empty content. "low" is the template's minimal setting; every
+  // other engine and model keeps "none", including xe-serve's Muse (a different engine and template).
+  expect(smokeEffort("xenithium", "muse-glimmer")).toBe("low");
+  expect(smokeEffort("xenithium", "qwen4-35b-a3b")).toBe("none");
+  expect(smokeEffort("xe-serve", "muse-glimmer-xeserve")).toBe("none");
+  expect(smokeEffort("llama", "some-model")).toBe("none");
 });

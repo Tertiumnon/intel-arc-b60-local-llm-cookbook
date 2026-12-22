@@ -6,7 +6,7 @@ The Ubuntu 26.04 host runs one model service at a time on port `8080`:
 |---|---|---|
 | llama.cpp (Intel SYCL) | `/v1` | Main service |
 | Strata | `/v1` | Experimental |
-| Xenithium | `/v1` | Installed 2026-12-22 (v0.3.1), measured 2026-12-22 at 131,072. Qwen4-35B-A3B int4 is installed; 262,144 is a plan only — [results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026) |
+| Xenithium | `/v1` | Installed 2026-12-22 (v0.3.1), measured 2026-12-22 at 131,072. Qwen4-35B-A3B int4 is installed; 262,144 is a plan only — [results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026). Muse Glimmer 1.5 30B was installed 2026-12-22 from the PR #96 port branch and is unmeasured — [§8](#8-xenithium-experimental) |
 | xe-serve (Level Zero) | `/v1` | Installed 2026-12-14, measured 2026-12-15 at 65,536 and 131,072. Muse Glimmer 1.5 30B is installed (2026-12-20), unmeasured, and needs the engine at 0.17.0+ — [install](./code_generation/INSTALL.md#muse-glimmer-15-30b-on-xe-serve) |
 | Intel Arc inference server (Level Zero) | `/v1` | Installed 2026-12-15, experimental B60 support, measured 2026-12-15 at 131,072; 9/9 of the current suite 2026-12-17 — [results](./results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026) |
 | OpenVINO (OVMS) | `/v3` | Archived, disabled |
@@ -412,7 +412,9 @@ built"). Install `huggingface_hub` for the `hf` command (`pipx install huggingfa
 `.git/lfs` holds the LFS objects.
 
 To move to a newer release later, `bun run update:engine:xenithium [-- --tag=vX.Y.Z]` checks out the tag; the image
-still has to be rebuilt by hand.
+still has to be rebuilt by hand. `-- --ref=96` (a pull request number) or `-- --ref=<tag|branch|sha>` moves the
+checkout to pre-release work the release feed cannot name — the PR head is fetched from the base repository as
+`refs/pull/N/head` — and the image rebuild is printed the same way.
 
 Build in Docker (`XEN_BUILD_REV=$(git -C /models/Xenithium/source describe --always) scripts/docker.sh build`).
 The host route (`scripts/install-deps.sh` + `build-host.sh`) also exists, but `install-deps.sh` pins apt packages and
@@ -541,16 +543,83 @@ Two things that look like errors in the journal and are not:
 - The switch waits on `/v1/models` naming the model, because `/health` answers a bare 200 with an empty body
   (`src/server/server.cpp`, the `/health` branch). A readiness check that parses that body never succeeds.
 
+### Muse Glimmer 1.5 30B (port branch, unmeasured)
+
+On 2026-12-22 the checkout moved from the `v0.3.1` tag to the head of PR #96 (`muse-glimmer-1.5-30b`, `e3045f1`) with
+`bun run update:engine:xenithium -- --ref=96`, and the `xenithium:beta` image was rebuilt from it. The move carried
+the build-jobs patch (the PR does not touch `docker/Dockerfile` or `models/presets/`). The port adds a `muse_glimmer`
+architecture on the qwen35 runtime — 32q/2kv group-16 GQA, sliding-2048 and full-NoPE rings, sandwich RMSNorm,
+untied head — plus a 50-block ViT-G/14 vision tower, and it serves GPTQ int4 (group 128, symmetric, `desc_act=false`)
+baked from `OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored`. Upstream validated it on 2× B70 (TP2) and one B70;
+**nothing has been served or measured on this B60**, so every rung below is a plan, not a measurement.
+
+Checkpoint and drafter, downloaded 2026-12-22 with upstream `scripts/download-model.sh` and
+`MODELS_DIR=/models/xenithium`:
+
+```bash
+ssh your-ssh-alias 'cd /models/Xenithium/source && PATH="$HOME/.local/bin:$PATH" MODELS_DIR=/models/xenithium scripts/download-model.sh muni501/Muse-Glimmer-1.5-30B-GPTQ-Int4-G128 muse-glimmer-30b-gptq-int4'
+ssh your-ssh-alias 'cd /models/Xenithium/source && PATH="$HOME/.local/bin:$PATH" MODELS_DIR=/models/xenithium scripts/download-model.sh meta-models/Muse-Glimmer-1.5-30B-assistant muse-glimmer-30b-assistant'
+```
+
+The bake is the PR author's: 20.8 GiB in six shards, with vision, projector, embeddings and `lm_head` left bf16.
+The drafter is the official DFlash-2 assistant (5.2 GiB). The serving recipe is `docs/muse-glimmer.md` in the
+checkout; the runner `/models/Xenithium/run-muse-glimmer-30b-gptq-int4.sh` carries it adapted to one card and to
+this card's memory — `XEN_TP=1` (the recipe's 2 is for two B70s), jinja chat template, **vision off**
+(`XEN_VISION=0`; the fit note below explains), 8 slots, `XEN_KV_POOL_TOKENS=auto`, prefix cache, 4096-token
+prefill chunks, `XEN_DRAFTER=1` with `XEN_DRAFTER_MODEL` at the assistant directory, `XEN_SEG_ROWS=8`, drafter
+tree and draft vocab off, int4 drafter. Default and ceiling are 131,072; the trained length is 1,048,576 but no
+rung above this has been started here.
+
+**The first switch on 2026-12-22 (16:35) refused the documented recipe, and the fit gate is the load itself.**
+With the recipe's vision on, the load's own KV check reported: 6.97 GiB of VRAM free after the weights (the
+drafter is already loaded by then), 1.5 GiB kept for the runtime's first use, 4.45 GiB set aside for the vision
+tower loaded after the model — leaving room for at most **10,432 tokens** of context, below the helper's lowest
+rung, so no rung was servable and the helper restored the Qwen4 unit. The binding term is the tower reservation,
+not the weights: the vision plan zeroes its reservation when `XEN_VISION` is 0, and the 131,072-token KV
+(1.79 GiB, of which ~0.95 GiB is fixed ring buffers) then fits the 5.47 GiB with room to spare — on paper;
+nothing has loaded yet. If you want vision back, the honest options are a bigger card or the smaller official
+INT4 QAT checkpoint (13.38 GiB LLM + 1.57 GiB vision, which xe-serve serves); the Xenithium port has not been
+shown to load that checkpoint. A `SERVE_PLAN=idle` run with the runner's exports is still the cheap way to
+confirm a fit before a switch — but its free-VRAM figure is only meaningful with the service stopped, since a
+running service holds the card.
+
+**The retry on 2026-12-22 (16:43) loaded — and then died in the response check.** With vision off the model loaded
+in 60.5 s (`KV pool ... 131072 tokens ... VRAM free 4.76 after the load`) and served; the switch printed
+`MODEL_ID=muse-glimmer`, and then `checkModel` failed with HTTP 200 and empty content. The cause is the smoke
+request's shape, not the model: it sends `reasoning_effort: "none"`, which the server turns into a thinking-off
+request with the effort dropped — and Muse's Jinja template defaults an absent effort to `xhigh`, a "Reasoning
+strength: 512" line in the system prompt. The model thinks in `to=self` blocks, the parser drops them while
+thinking is off, and the check's 128-token budget runs out before the answer arrives. The check now sends
+`reasoning_effort: "low"` (the template's minimal setting) for the Xenithium Muse entry — `smokeEffort()` in
+`scripts/model--switch/model--switch.coding.ts`, with a test pinning the split — and `none` everywhere else. This
+has not been re-run on the card yet: the first load that passes the check is still the first measurement.
+
+**The PR branch fails its own host gates; this box carries a local patch for them.** The settings gate (test 1) failed
+the first image build on 2026-12-22 for three things the PR left behind: it read `XEN_PF_PROFILE` and
+`XEN_MUSE_ANSWER_FALLBACK` with raw `std::getenv` (the gate allows reads only through `util/env.hpp`), and it added
+the `muse_glimmer` arch settings without regenerating `tests/data/settings_catalog.json` and the `docs/server-env.md`
+tables. [scripts/xenithium.muse-gate-fixes.patch](../scripts/xenithium.muse-gate-fixes.patch) fixes all three in the
+working tree: the two reads go through `env_flag` / `env_unless_zero` (`src/arch/qwen35/model.cpp` already reads
+`XEN_PF_PROFILE` through `env_flag`), `XEN_MUSE_ANSWER_FALLBACK` joins the scan's tool-variable whitelist, and the
+two generated files are regenerated with `build/xenithium-settings snapshot --write` and `docs --write`. Re-apply it
+after any checkout of the PR branch, next to the build-jobs patch:
+
+```bash
+ssh your-ssh-alias 'git -C /models/Xenithium/source apply --check /tmp/xenithium.muse-gate-fixes.patch 2>/dev/null && git -C /models/Xenithium/source apply /tmp/xenithium.muse-gate-fixes.patch || echo "gate fixes already in the working tree"'
+```
+
 ### Switch
 
 ```bash
 bun run switch --service=xenithium --model=qwen4-35b-a3b-w4a16 --context=131072
+bun run switch --service=xenithium --model=muse-glimmer-30b-gptq-int4 --context=131072
 ssh your-ssh-alias 'ls /models/Xenithium/run-*.sh'    # installed runner tags
 ```
 
 Always pass `--context`: the runner defaults to `XEN_CONTEXT=131072`, and the helper refuses an off-ladder size for
 llama.cpp, Strata ctx tags and Xenithium alike. The switch also refuses a context above the runner's
-`XEN_MAX_CONTEXT` (262,144), so change that in the runner rather than passing a larger `--context`. 131,072 is
+`XEN_MAX_CONTEXT` — 262,144 for the Qwen4 runner, 131,072 for the Muse Glimmer runner — so change that in the runner
+rather than passing a larger `--context`. 131,072 is
 measured ([results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026)); before starting 262,144
 for the first time, confirm the fit with `SERVE_PLAN=idle` — a plan is not a load.
 Return to the main service with `bun run switch --preset=terse`.

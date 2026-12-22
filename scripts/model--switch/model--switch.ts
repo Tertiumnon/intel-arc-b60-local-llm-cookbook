@@ -7,6 +7,7 @@ import { requireSuccess, runRemote, sshHost } from "../ssh--run/ssh--run";
 import { loadYaml } from "../yaml/yaml";
 import { required } from "../env--read/env--read";
 import { contextSizes, services, type Service } from "./model--switch.constants";
+import { smokeEffort } from "./model--switch.coding";
 import { compareEngineVersions, defaultStrataSpec, strataModelFor } from "./model--switch.registry";
 import { paramsText, validateParams, type RequestParams } from "./model--switch.params";
 
@@ -154,7 +155,7 @@ const checkModel = async (url: string, modelId: string, service: string): Promis
   const response = await fetch(`${url}/chat/completions`, {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: modelId, messages: [{ role: "user", content: "Reply READY." }], max_tokens: 128, reasoning_effort: "none" }),
+    body: JSON.stringify({ model: modelId, messages: [{ role: "user", content: "Reply READY." }], max_tokens: 128, reasoning_effort: smokeEffort(service, modelId) }),
     signal: AbortSignal.timeout(120000),
   });
   if (!response.ok || !(await response.json() as { choices?: Array<{ message?: { content?: string } }> }).choices?.[0]?.message?.content?.trim()) {

@@ -54,6 +54,27 @@ spread and 9/9 of the current quality suite —
 [results](../results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026). The 262,144 rung has never been
 started. Install steps and caveats are in [setup.md](../setup.md#8-xenithium-experimental).
 
+### Muse Glimmer 1.5 30B on Xenithium (port branch, unmeasured)
+
+The checkout moved from the `v0.3.1` tag to the head of [PR #96](https://github.com/Niluthon/Xenithium/pull/96)
+(`muse-glimmer-1.5-30b`) on 2026-12-22 via `bun run update:engine:xenithium -- --ref=96`, and the image was rebuilt
+from it. The port adds a `muse_glimmer` arch on the qwen35 runtime and a 50-block ViT-G/14 vision tower; it serves
+the [muni501 GPTQ int4 g128 bake](https://huggingface.co/muni501/Muse-Glimmer-1.5-30B-GPTQ-Int4-G128) (20.8 GiB,
+baked from `OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored`) with the official DFlash-2 assistant as drafter. The
+runner `/models/Xenithium/run-muse-glimmer-30b-gptq-int4.sh` carries the checkout's `docs/muse-glimmer.md` serving
+recipe adapted to one card (`XEN_TP=1`, 8 slots, auto KV pool, prefix cache, 4096-token prefill chunks, int4
+drafter) and to this card's memory: **vision off** — the recipe's 4.45 GiB tower reservation leaves room for only
+10,432 tokens here, below the lowest rung, which is how the first switch on 2026-12-22 failed; with vision off the
+131,072 KV (1.79 GiB) fits the 5.47 GiB the load leaves free. Default and ceiling 131,072. **Nothing has loaded or
+been measured on this B60 yet** — upstream validated the port on 2× B70 (TP2) and one B70, so every rung is still a
+plan; the fit note in [setup.md](../setup.md#8-xenithium-experimental) carries the numbers. The xe-serve Muse entry
+below (Meta's W4A8 QAT, measured drafter) stays the reference; this entry is the Xenithium port. Details in
+[setup.md](../setup.md#8-xenithium-experimental).
+
+```bash
+bun run switch --service=xenithium --model=muse-glimmer-30b-gptq-int4 --context=131072
+```
+
 ## xe-serve (installed 2026-12-14, measured once)
 
 A second engine is installed beside llama.cpp and Strata: [xe-serve](https://github.com/SergiioB/xe-serve) (Apache-2.0,
