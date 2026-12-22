@@ -172,7 +172,7 @@ context, MTP on or off, whether the exact setting was tested, and optionally `pa
 ```bash
 bun run switch --preset=NAME             # run a llama preset by name
 bun run switch --service=strata --model=coder:IQ1_M
-bun run switch --service=xenithium --model=qwen38-27b-w4a16
+bun run switch --service=xenithium --model=qwen4-35b-a3b-w4a16
 bun run switch --service=openvino --model=OpenVINO/Qwen3-Coder-30B-A3B-Instruct-int4-ov
 ```
 

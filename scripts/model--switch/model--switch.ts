@@ -283,7 +283,7 @@ const main = async (): Promise<void> => {
   } else if (service === "xenithium") {
     // No default: the runner tags installed on the server are unknown until a model is downloaded.
     if (!modelArg) throw new Error("xenithium requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/Xenithium/run-*.sh");
-    if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`xenithium --model must be an installed runner tag such as qwen38-27b-w4a16, got ${modelArg}`);
+    if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`xenithium --model must be an installed runner tag such as qwen4-35b-a3b-w4a16, got ${modelArg}`);
     const result = await helper(["sudo", "-n", HELPER, "--service", "xenithium", modelArg, ...(contextArg ? [contextArg] : [])]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);

@@ -4,6 +4,16 @@
 
 ### Added
 
+- **Xenithium serves Qwen4-35B-A3B int4 instead of Qwen3.8-27B.** The engine moved to `v0.3.1` and its image was
+  rebuilt; the installed model is now `Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound` (Apache-2.0, 41.9 GiB on
+  disk, int4 experts 15.5 GiB on the card) under the shipped one-card preset (`XEN_MODEL_ENV=qwen4-35b-a3b`,
+  `XEN_Q38_TP=1`, checkpoint MTP drafting, int8-v4 KV pool of 1,048,576 tokens, 4 slots of 262,144). A new runner,
+  `/models/Xenithium/run-qwen4-35b-a3b-w4a16.sh` (default 131,072, `XEN_MAX_CONTEXT` 262,144), wires it through the
+  existing helper; `bun run switch:coding` offers the whole ladder for it and `content/setup.md` §8 carries the
+  download and runner. The FP8 checkpoint does not fit one 24 GB card, so the int4 form is the single-card path.
+  Untested on this B60: `SERVE_PLAN=idle` at 131,072 and 262,144 is the fit gate before a real start. The old
+  Qwen3.8 runner stays as a fallback only.
+
 - **Muse Glimmer on xe-serve now serves with its DFlash-2 drafter.** The official
   `meta-models/Muse-Glimmer-1.5-30B-INT4-assistant` (1.63 GiB, fractional_q4) was downloaded to
   `/models/xe-serve/models/Muse-Glimmer-1.5-30B-INT4-assistant` and the runner gained

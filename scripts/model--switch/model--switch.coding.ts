@@ -28,8 +28,8 @@ type CodingEngine = {
 
 const sortedContexts = (contexts: Iterable<number>): number[] => [...new Set(contexts)].sort((a, b) => a - b);
 const contextText = (size: number): string => `${size.toLocaleString("en-US")} tokens`;
-// Xenithium's installed runner caps XEN_MAX_CONTEXT at 131,072, so it never reaches the top rung.
-const xenithiumContexts = sortedContexts([32768, 65536, 131072]);
+// Xenithium's installed runner is the one-card Qwen4 preset (262,144), so the menu offers the whole ladder.
+const xenithiumContexts = sortedContexts([32768, 65536, 131072, 262144]);
 const maxOf = (contexts: readonly number[]): number => Math.max(...contexts);
 
 export const codingEngines = (presets: Record<string, Preset | string>): CodingEngine[] => {
@@ -51,11 +51,11 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
   // installed by hand first (content/setup.md). The switch refuses a context that runner does not serve.
   const xenithium: CodingModel[] = [
     {
-      label: "dbirks/Qwen3.8-27B-W4A16-AutoRound (18.1 GiB)",
-      // The runner's own default of 49,152 is no longer a supported ladder size, so the switch always passes
-      // --context explicitly; it refuses sizes above XEN_MAX_CONTEXT (131,072 here). Nothing on this engine has been
-      // measured at any size since the cleanup, so the pick follows the large-task default and is untested.
-      args: ["--service=xenithium", "--model=qwen38-27b-w4a16", `--context=${preferredContext}`],
+      label: "Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound (15.5 GiB int4 experts on one card)",
+      // The runner defaults to 131,072 and the switch always passes --context explicitly; it refuses sizes above
+      // XEN_MAX_CONTEXT (262,144, the upstream one-card preset's context). Nothing on this engine has been
+      // measured at any size, so the pick follows the large-task default and is untested.
+      args: ["--service=xenithium", "--model=qwen4-35b-a3b-w4a16", `--context=${preferredContext}`],
       contexts: xenithiumContexts,
       recommended: preferredContext,
       max: maxOf(xenithiumContexts),

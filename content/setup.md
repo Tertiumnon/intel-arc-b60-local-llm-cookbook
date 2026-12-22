@@ -394,12 +394,12 @@ now needs a re-measurement.
 
 ### Install (once, on an idle server)
 
-Upstream v0.1.0 is days old; pin the tag and note it here.
+The installed tag is v0.3.1 (moved from v0.1.0 on 2026-12-22); pin the tag and note it here.
 
 ```bash
 ssh your-ssh-alias 'sudo mkdir -p /models/Xenithium /models/xenithium && sudo chown $USER /models/Xenithium /models/xenithium'
 ssh your-ssh-alias 'git clone https://github.com/Niluthon/Xenithium.git /models/Xenithium/source'
-ssh your-ssh-alias 'git -C /models/Xenithium/source checkout --detach v0.1.0'   # b088533, 38 MB
+ssh your-ssh-alias 'git -C /models/Xenithium/source checkout --detach v0.3.1'
 ```
 
 The checkout has no weights and the engine has no release binaries ("the tag's message is the release, nothing is
@@ -426,98 +426,104 @@ ssh your-ssh-alias 'cd /models/Xenithium/source && docker build -f docker/Docker
   -t xenithium:beta .'    # 4.13 GB image; re-apply the patch after pulling a new tag
 ```
 
-Measured Hugging Face sizes (2026-12-09), because upstream's stated VRAM footprints are per card at TP2 and do not
-match these folders on a single B60:
+The installed model is **Qwen4-35B-A3B int4** (upstream `qwen4-35b-a3b`, arch `qwen38`,
+`model_type` `qwen4_moe`): on one card the FP8 checkpoint does not fit (30 GiB of experts at TP1, 16.5 GiB per card
+at TP2), so the single-card form is the ready-to-run int4 checkpoint with BF16 trunk and int8 n-gram rows.
+Apache-2.0, 41.9 GiB on disk (`Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound`); the int4 experts are 15.5 GiB
+on the card at TP1. The upstream one-card preset (`models/presets/qwen4-35b-a3b.tp1.env`) drafts with the
+checkpoint's own MTP layer (`XEN_MTP=self`), not DFlash 2, and keeps a 1,048,576-token int8-v4 KV pool with 4 slots
+of 262,144 — about 2,000 of the 10,240 experts stay in pinned host RAM until the pool fills. Nothing here has been
+measured; `SERVE_PLAN=idle` below is the fit check before a real start.
 
-| Checkpoint | Folder size | Licence |
-|---|---:|---|
-| [dbirks/Qwen3.8-27B-W4A16-AutoRound](https://huggingface.co/dbirks/Qwen3.8-27B-W4A16-AutoRound) | 18.1 GiB | Apache-2.0 |
-| [incoai/Qwen3.8-27B-DFlash2](https://huggingface.co/incoai/Qwen3.8-27B-DFlash2) (drafter) | 3.6 GiB | Apache-2.0 |
-| [RecursiveSI/flint-int4](https://huggingface.co/RecursiveSI/flint-int4) | 21.0 GiB | Apache-2.0 |
-| [Nanbeige/Nanbeige4.3-33B-INT4](https://huggingface.co/Nanbeige/Nanbeige4.3-33B-INT4) | 21.0 GiB | Apache-2.0 |
-| [Intel/Qwen3.8-Flash-Next-W4A16-AutoRound](https://huggingface.co/Intel/Qwen3.8-Flash-Next-W4A16-AutoRound) | 168.8 GiB | other |
-
-The 18 GiB folder is not what lands on the card: the engine's own plan puts the weights at **12.9 GiB**, so the 27B
-fits with room to spare (table below). Start with the drafter off (`XEN_DRAFTER=0`, which takes `0`/`1`, not
-`on`/`off` as `docs/server-env.md` words it) and add `incoai/Qwen3.8-27B-DFlash2` only if a load leaves room.
-Download with
-upstream `scripts/download-model.sh <repo> <local-name>` and `MODELS_DIR=/models/xenithium`:
+Download with upstream `scripts/download-model.sh` and `MODELS_DIR=/models/xenithium`:
 
 ```bash
-ssh your-ssh-alias 'cd /models/Xenithium/source && MODELS_DIR=/models/xenithium scripts/download-model.sh dbirks/Qwen3.8-27B-W4A16-AutoRound qwen38-27b-w4a16'
+ssh your-ssh-alias 'cd /models/Xenithium/source && PATH="$HOME/.local/bin:$PATH" MODELS_DIR=/models/xenithium scripts/download-model.sh Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound qwen4-35b-a3b-w4a16'
 ```
 
-That checkpoint lands as `/models/xenithium/qwen38-27b-w4a16`: 7 weight shards plus
-`model_extra_tensors.safetensors`, the index, `config.json`, `tokenizer.json`, `generation_config.json` and
-`quantization_config.json` — 18.14 GiB (19,473,014,986 bytes) measured on this server, 19 GB of it while the LFS
-objects are still in `.git`. The download took about 45 minutes at ~9 MiB/s.
+That lands `/models/xenithium/qwen4-35b-a3b-w4a16` (about 42 GiB; the `hf` download took most of an hour at ~1 GiB/min
+on 2026-12-22). The `qwen38-27B-W4A16` runner installed on 2026-12-09 is superseded by this one and stays only as a
+fallback; do not wire new work to it.
 
-### Runner per model
+### Runner
 
 The unit runs one runner script per model; the switch rewrites its `ExecStart` and reads the settings from the
-`export` lines below. `start-server.sh` needs `build/xenithium-server` next to it, which the image build does not
-produce, so the runner hands the same variables to the image (`-e NAME` forwards each export) on the host network,
-where port 8080 needs no mapping:
+`export` lines below. `start-server.sh` layers the shipped preset (`XEN_MODEL_ENV` + `XEN_Q38_TP`) under those
+exports, so the exports win: `XEN_MODEL` points at the `/models` copy (the preset's `~/models` default is for the
+upstream layout) and `XEN_CONTEXT` stays a literal the helper can parse. `start-server.sh` needs
+`build/xenithium-server` next to it, which the image build does not produce, so the runner hands the same variables
+to the image (`-e NAME` forwards each export) on the host network, where port 8080 needs no mapping:
 
 ```bash
 #!/usr/bin/env bash
-# The switch rewrites the unit to "run-<tag>.sh CONTEXT" and reads these settings, so XEN_CONTEXT stays a literal.
+# Xenithium runner for Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound, served from the xenithium:beta image.
+# llama-model-switch rewrites its unit to "run-qwen4-35b-a3b-w4a16.sh CONTEXT" and reads the settings below, so
+# the default XEN_CONTEXT stays a literal it can parse. The shipped qwen4-35b-a3b preset layers the one-card
+# settings under these exports, which win over the preset.
 set -euo pipefail
-export XEN_MODEL=/models/xenithium/qwen38-27b-w4a16
-export XEN_SERVED_NAME=qwen38-27b-w4a16
-export XEN_DRAFTER=0            # 0 or 1
+export XEN_MODEL=/models/xenithium/qwen4-35b-a3b-w4a16
+export XEN_SERVED_NAME=qwen4-35b-a3b
+export XEN_MODEL_ENV=qwen4-35b-a3b
+export XEN_Q38_TP=1
 export XEN_HOST=0.0.0.0
 export XEN_PORT=8080
-export XEN_TP=1                 # one 24 GB B60
-export XEN_SLOTS=1              # keep llama.cpp's --parallel 1 rule until concurrency is measured
-export XEN_KV=int8
-export XEN_CONTEXT=49152        # default; the only size measured to load and serve here
-export XEN_MAX_CONTEXT=131072   # largest allocation this card was planned for; larger requests are refused
+export XEN_CONTEXT=131072
+export XEN_MAX_CONTEXT=262144
 if [[ $# -ge 1 ]]; then
   [[ "$1" =~ ^[1-9][0-9]*$ ]] || { echo "usage: ${0##*/} [CONTEXT]" >&2; exit 2; }
   export XEN_CONTEXT="$1"
 fi
-exec docker run --rm --name "xenithium-${XEN_SERVED_NAME}" --network host --device /dev/dri   -v /models:/models:ro   -e XEN_MODEL -e XEN_SERVED_NAME -e XEN_DRAFTER -e XEN_HOST -e XEN_PORT -e XEN_TP -e XEN_SLOTS -e XEN_CONTEXT -e XEN_KV   xenithium:beta scripts/start-server.sh
+exec docker run --rm --name "xenithium-${XEN_SERVED_NAME}" --network host --device /dev/dri \
+  -v /models:/models:ro \
+  -v /models/Xenithium/source/models:/opt/xenithium/models:ro \
+  -e XEN_MODEL -e XEN_SERVED_NAME -e XEN_MODEL_ENV -e XEN_Q38_TP -e XEN_HOST -e XEN_PORT -e XEN_CONTEXT \
+  xenithium:beta scripts/start-server.sh
 ```
 
-Save it as `/models/Xenithium/run-qwen38-27b-w4a16.sh`, owned by `ai`, then `chmod 755`. The setting names are from
-upstream `docs/server-env.md`; check them again after an update.
+Save it as `/models/Xenithium/run-qwen4-35b-a3b-w4a16.sh`, owned by `ai`, then `chmod 755`. The second mount puts the
+host checkout's `models/` (shipped presets plus the per-model file) over the image's copy. The setting names are from
+upstream `docs/server-env.md` and the preset files; check them again after an update. The helper's ceiling check
+reads `XEN_MAX_CONTEXT` from the first mention, so never write `NAME=value` in a comment above its export.
 
-### The memory plan (measured, no model load)
+### Per-model settings file
+
+The shipped `qwen4-35b-a3b` preset is keyed to the upstream folder `~/models/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound`,
+so pointing `XEN_MODEL` at `/models/xenithium/qwen4-35b-a3b-w4a16` makes the server skip it (and its `.tp1` layer) with
+"is for /root/models/..., not XEN_MODEL=...". Keep a per-model file named after the folder, carrying the one-card
+settings plus the three overrides:
+
+```bash
+ssh your-ssh-alias 'cp /models/Xenithium/source/models/presets/qwen4-35b-a3b.tp1.env /models/Xenithium/source/models/qwen4-35b-a3b-w4a16.env'
+# then prepend XEN_MODEL=/models/xenithium/qwen4-35b-a3b-w4a16, XEN_SERVED_NAME=qwen4-35b-a3b,
+# XEN_Q38_TP=1, XEN_THINKING=auto
+```
+
+It is untracked, so `bun run update:engine:xenithium` leaves it alone; re-copy it after an engine update and re-run the
+plan below.
+
+### The memory plan (no model load)
 
 `SERVE_PLAN=idle` makes `start-server.sh` print its plan instead of loading anything, so it runs beside a live
 server; it exits 2 when the load does not fit:
 
 ```bash
 ssh your-ssh-alias 'docker run --rm --network host --device /dev/dri -v /models:/models:ro \
-  -e SERVE_PLAN=idle -e XEN_MODEL=/models/xenithium/qwen38-27b-w4a16 -e XEN_DRAFTER=0 \
-  -e XEN_TP=1 -e XEN_SLOTS=1 -e XEN_CONTEXT=49152 -e XEN_KV=int8 xenithium:beta scripts/start-server.sh'
+  -v /models/Xenithium/source/models:/opt/xenithium/models:ro \
+  -e SERVE_PLAN=idle -e XEN_MODEL=/models/xenithium/qwen4-35b-a3b-w4a16 -e XEN_SERVED_NAME=qwen4-35b-a3b \
+  -e XEN_MODEL_ENV=qwen4-35b-a3b -e XEN_Q38_TP=1 -e XEN_HOST=0.0.0.0 -e XEN_PORT=8080 \
+  -e XEN_CONTEXT=131072 xenithium:beta scripts/start-server.sh'
 ```
 
-Planned for Qwen3.8-27B W4A16, int8 KV, one slot, drafter off, on this B60 (weights 12.92 GiB, scratch 2.24,
-embeddings 2.37, state 0.18, reserve 0.25 — all fixed, so only KV grows):
+Planned on this B60 (v0.3.1, one-card preset, 4 slots, int8-v4 KV, 3 GiB reserve; the plan fills the card to
+23.849 of 23.85 GiB by design — the auto KV pool takes what the reserve leaves):
 
-| `XEN_CONTEXT` | KV cache | Planned card total | Of 23.85 GiB free |
-|---:|---:|---:|---|
-| 49,152 | 1.52 GiB | 19.48 GiB | fits with 4.4 GiB spare |
-| 65,536 | 2.03 GiB | 19.99 GiB | fits with 3.9 GiB spare |
-| 131,072 | 4.06 GiB | 22.02 GiB | fits with 1.8 GiB spare |
+| `XEN_CONTEXT` | KV pool | Hot experts on card | Cold experts in host RAM | Pinned host RAM | Findings |
+|---:|---:|---:|---:|---:|---|
+| 131,072 | 524,288 tokens, 4.68 GiB | 5,830 of 10,240 | 4,410 | 11.61 GiB | none |
+| 262,144 | 1,048,576 tokens, 9.37 GiB | 2,533 of 10,240 | 7,707 | 16.59 GiB | none |
 
-The only finding at every size is `memory.prefix-cut`: the plan wants an 8 GiB host prefix cache and cuts it to
-whatever host RAM is left after pinning 9.2 GiB of weights — on a busy box that drops to ~6.8 GiB.
-
-### What a real start looks like (measured, beside a live Strata)
-
-The 49,152-token runner was started twice through `bun run switch --service=xenithium`, and both times it reached
-`serving on http://0.0.0.0:8080`:
-
-| Step | Time / size |
-|---|---|
-| Model load (TP1, W4 a8, int8-fast attention) | 44.5 s |
-| Warm-up | 6.8 s |
-| VRAM free after the load and KV pool | 7.35 GiB of 22.7 GiB |
-| KV pool | 49,152 tokens, 1.52 GiB, 0.25 GiB reserve |
-| Prefix cache | 55 snapshots × 146.8 MiB in 7.89 GiB of pinned host memory |
+Both rungs fit, but the top rung keeps only a quarter of the experts on the card, so decode pays PCIe reads once the
+pool fills. Neither rung has been started yet — a plan is not a load.
 
 Two things that look like errors in the journal and are not:
 
@@ -528,31 +534,18 @@ Two things that look like errors in the journal and are not:
 - The switch waits on `/v1/models` naming the model, because `/health` answers a bare 200 with an empty body
   (`src/server/server.cpp`, the `/health` branch). A readiness check that parses that body never succeeds.
 
-### Unit and helper
-
-```bash
-scp server/etc/systemd/system/xenithium.service your-ssh-alias:/tmp/
-ssh -t your-ssh-alias 'sudo install -m 644 /tmp/xenithium.service /etc/systemd/system/xenithium.service && sudo systemctl daemon-reload'
-scp server/usr/local/sbin/llama-model-switch your-ssh-alias:/tmp/llama-model-switch
-ssh -t your-ssh-alias 'sudo install -o root -g root -m 755 /tmp/llama-model-switch /usr/local/sbin/llama-model-switch'
-ssh your-ssh-alias 'systemctl is-enabled xenithium.service || true'   # disabled until you switch to it
-```
-
-Do not `systemctl enable --now` it while another service is serving.
-
 ### Switch
 
 ```bash
-bun run switch --service=xenithium --model=qwen38-27b-w4a16 --context=65536
+bun run switch --service=xenithium --model=qwen4-35b-a3b-w4a16 --context=131072
 ssh your-ssh-alias 'ls /models/Xenithium/run-*.sh'    # installed runner tags
 ```
 
-Always pass `--context`: the only installed runner defaults to `XEN_CONTEXT=49152`, which is no longer on the served
-ladder (32K/64K/128K/256K), and the helper now refuses an off-ladder size for llama.cpp, Strata ctx tags and
-Xenithium alike. The switch also refuses a context the installed runner does not serve, so change `XEN_CONTEXT` in the
-runner and give it a matching tag rather than passing a larger `--context`. **Only ~49K has ever been measured here**;
-expect 262,144 to fail on one 24 GB card until something says otherwise. Return to the main service with
-`bun run switch --preset=terse`.
+Always pass `--context`: the runner defaults to `XEN_CONTEXT=131072`, and the helper refuses an off-ladder size for
+llama.cpp, Strata ctx tags and Xenithium alike. The switch also refuses a context above the runner's
+`XEN_MAX_CONTEXT` (262,144), so change that in the runner rather than passing a larger `--context`. Nothing has been
+measured on this engine yet; confirm the fit with `SERVE_PLAN=idle` at 131,072 and 262,144 before a real start.
+Return to the main service with `bun run switch --preset=terse`.
 
 The menu lists Xenithium before anything is installed on the server, so expect these errors and finish the steps
 above: `service must be llama, strata, ...` means `/usr/local/sbin/llama-model-switch` is still an older

@@ -185,12 +185,11 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(() => codingArgs(coder, 262144)).toThrow();
   const xenithium = engines[2].models;
   expect(xenithium).toHaveLength(1);
-  expect(xenithium[0]?.contexts).toEqual([32768, 65536, 131072]);
+  expect(xenithium[0]?.contexts).toEqual([32768, 65536, 131072, 262144]);
   expect(xenithium[0]?.recommended).toBe(131072);
-  expect(xenithium[0]?.max).toBe(131072);
-  expect(codingArgs(xenithium[0]!, 131072)).toEqual(["--service=xenithium", "--model=qwen38-27b-w4a16", "--context=131072"]);
-  expect(codingArgs(xenithium[0]!, 65536)).toEqual(["--service=xenithium", "--model=qwen38-27b-w4a16", "--context=65536"]);
-  expect(() => codingArgs(xenithium[0]!, 262144)).toThrow();
+  expect(xenithium[0]?.max).toBe(262144);
+  expect(codingArgs(xenithium[0]!, 131072)).toEqual(["--service=xenithium", "--model=qwen4-35b-a3b-w4a16", "--context=131072"]);
+  expect(codingArgs(xenithium[0]!, 262144)).toEqual(["--service=xenithium", "--model=qwen4-35b-a3b-w4a16", "--context=262144"]);
   const xeServe = engines[3].models;
   expect(xeServe).toHaveLength(2);
   expect(xeServe[0]?.contexts).toEqual([32768, 65536, 131072]);
