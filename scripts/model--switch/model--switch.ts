@@ -10,6 +10,7 @@ import { contextSizes, services, type Service } from "./model--switch.constants"
 import { smokeEffort } from "./model--switch.coding";
 import { compareEngineVersions, defaultStrataSpec, strataModelFor } from "./model--switch.registry";
 import { paramsText, validateParams, type RequestParams } from "./model--switch.params";
+import { displayName, splitQuant, type DisplayParts } from "./model--switch.display";
 
 const root = path.resolve(import.meta.dir, "../..");
 const envFile = path.join(root, ".env");
@@ -48,7 +49,7 @@ const vscodePath = (): string => {
 type VsModel = Record<string, unknown> & { id?: string; url?: string };
 type VsProvider = Record<string, unknown> & { models: VsModel[] };
 
-const updateVsCode = async ({ modelId, context, vision, service, url, samplingParams }: { modelId: string; context: number; vision: boolean; service: Service; url: string; samplingParams: RequestParams | undefined }): Promise<void> => {
+const updateVsCode = async ({ modelId, context, vision, service, url, samplingParams, display }: { modelId: string; context: number; vision: boolean; service: Service; url: string; samplingParams: RequestParams | undefined; display: DisplayParts }): Promise<void> => {
   const file = vscodePath();
   let providers: VsProvider[];
   let original = "";
@@ -63,7 +64,9 @@ const updateVsCode = async ({ modelId, context, vision, service, url, samplingPa
 
   url = `${url}/chat/completions`;
   // One provider per service, found by name. Matching by URL is ambiguous because every service shares port 8080.
-  const providerName = `Arc B60 (${service})`;
+  // The provider is `arc-b60--{engine}` and the model carries the full {server}--{engine}--{author}--{model}--{quant} display name;
+  // the `id` stays the server's own id, which a request must match exactly.
+  const providerName = `arc-b60--${service}`;
   const legacyName = service === "strata" ? "Strata (Arc B60)" : undefined;
   let provider = providers.find((entry) => entry.name === providerName) ?? providers.find((entry) => entry.name === legacyName);
   if (!provider) {
@@ -72,7 +75,8 @@ const updateVsCode = async ({ modelId, context, vision, service, url, samplingPa
   }
   provider.name = providerName;
   // Only the selected service appears in VS Code; other providers are re-added by their own switch.
-  providers = providers.filter((entry) => entry === provider || !String(entry.name ?? "").startsWith("Arc B60 ("));
+  const isOurs = (entry: VsProvider): boolean => String(entry.name ?? "").startsWith("arc-b60--") || String(entry.name ?? "").startsWith("Arc B60 (");
+  providers = providers.filter((entry) => entry === provider || !isOurs(entry));
   // Keep exactly one model per service so stale entries cannot pile up.
   const model: VsModel = {};
   provider.models = [model];
@@ -80,7 +84,7 @@ const updateVsCode = async ({ modelId, context, vision, service, url, samplingPa
   const headroom = Math.min(4096, Math.floor(context / 8));
   Object.assign(model, {
     id: modelId,
-    name: modelId.replace(/^\/models\//, ""),
+    name: displayName(service, display),
     url,
     toolCalling: true,
     vision,
@@ -94,7 +98,7 @@ const updateVsCode = async ({ modelId, context, vision, service, url, samplingPa
   if (original) await copyFile(file, `${file}.previous`);
   await writeFile(file, `${JSON.stringify(providers, null, 2)}\n`);
   // Copies for the repo. The API key is replaced with a placeholder; the server does not check it.
-  const current = providers.filter((entry) => String(entry.name ?? "").startsWith("Arc B60 (")).map((entry) => ({ ...entry, apiKey: "local" }));
+  const current = providers.filter(isOurs).map((entry) => ({ ...entry, apiKey: "local" }));
   await mkdir(path.join(root, "dist"), { recursive: true });
   await writeFile(path.join(root, "dist", "vscode.json"), `${JSON.stringify(current, null, 2)}\n`);
   const baseUrl = url.replace(/\/chat\/completions$/, "");
@@ -106,11 +110,11 @@ const updateVsCode = async ({ modelId, context, vision, service, url, samplingPa
   const piConfig = {
     $schema: "https://pi.dev/schemas/models.schema.json",
     providers: {
-      [`arc-b60-${service}`]: {
+      [`arc-b60--${service}`]: {
         baseUrl,
         api: "openai-completions",
         apiKey: "local",
-        models: [{ id: modelId, reasoning: true, input: vision ? ["text", "image"] : ["text"], samplingParams }],
+        models: [{ id: modelId, name: displayName(service, display), reasoning: true, input: vision ? ["text", "image"] : ["text"], samplingParams }],
       },
     },
   };
@@ -244,6 +248,8 @@ const main = async (): Promise<void> => {
   let vision = false;
   let details = "";
   let extraEnv: Record<string, string> = {};
+  // The {server}--{engine}--{author}--{model}--{quant} label the clients show; each branch fills in what it knows.
+  let display: DisplayParts = { model: "" };
 
   if (service === "llama") {
     if (modelArg) {
@@ -279,6 +285,7 @@ const main = async (): Promise<void> => {
     await helper(["sudo", "-n", HELPER, "--service", "llama", model.local, String(context), mtp, projector?.local ?? "-", samplingArg, ...(profile ? [`--profile=${profile}`] : [])]);
     id = `/models/${model.local}`;
     description = `${model.repo}/${model.file}`;
+    display = { author: model.repo.split("/")[0], ...splitQuant(model.file.replace(/\.gguf$/i, "")) };
     vision = Boolean(projector);
     details = `; MTP: ${mtp}; projector: ${projector?.local ?? "none"}`;
   } else if (service === "xenithium") {
@@ -290,6 +297,7 @@ const main = async (): Promise<void> => {
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("xenithium helper did not report model ID and context; install the runner as described in content/setup.md");
     description = modelArg;
+    display = splitQuant(modelArg);
   } else if (service === "xe-serve") {
     // No default: the runner tags installed on the server are unknown until a checkpoint is downloaded.
     if (!modelArg) throw new Error("xe-serve requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/xe-serve/run-*.sh");
@@ -299,6 +307,7 @@ const main = async (): Promise<void> => {
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("xe-serve helper did not report model ID and context; install the runner as described in content/code_generation/INSTALL.md");
     description = modelArg;
+    display = splitQuant(modelArg);
   } else if (service === "strata") {
     // The registry is the single source of truth for the family:quant set, the server tag and each model's hardware
     // ceiling. An unknown spec - or a family paired with the wrong quant - is refused here instead of reaching the
@@ -405,6 +414,10 @@ fi
     // Name the variant that actually came up: without --context the base config is used, and its --max-context can be
     // smaller than the menu's recommended rung (Qwen4's base config is 65,536 while a ctx131072 variant exists).
     description = `${selected}${details ? ` ${details}` : ""} as ${contextArg ? `${tag}-ctx${contextArg}` : tag}`;
+    // The registry label is `author/repo (quant)`; the spec already carries the quant, so take author+model from it.
+    const label = strataModel.label.replace(/ \(.*\)$/, "");
+    const slash = label.indexOf("/");
+    display = slash > 0 ? { author: label.slice(0, slash), model: label.slice(slash + 1), quant } : { model: family, quant };
   } else if (service === "arcis") {
     // Same shape as xe-serve: the installed runner tags on the server decide what can be served, and the runner's own
     // ARCIS_MAX_CONTEXT is the ceiling the helper enforces.
@@ -415,6 +428,7 @@ fi
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("arcis helper did not report model ID and context; install the runner as described in content/code_generation/INSTALL.md");
     description = modelArg;
+    display = splitQuant(modelArg);
   } else {
     if (service !== "openvino") throw new Error(`unknown service ${service}; use --service=${services.join("|")}`);
     const selected = modelArg ?? "OpenVINO/Qwen3-Coder-30B-A3B-Instruct-int4-ov";
@@ -423,6 +437,7 @@ fi
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? selected;
     context = Number(Bun.env.MODEL_CONTEXT_TOKENS || 16384);
     description = selected;
+    display = { author: selected.split("/")[0], ...splitQuant(selected.split("/")[1] ?? selected) };
   }
   if (preset?.tts) {
     await checkTts(url, id);
@@ -438,7 +453,7 @@ fi
   Bun.env.AI_API_URL = url;
   Bun.env.AI_MODEL_ID = id;
   Bun.env.SPEED_TEST_MODEL = id;
-  await updateVsCode({ modelId: id, context, vision, service, url, samplingParams: params });
+  await updateVsCode({ modelId: id, context, vision, service, url, samplingParams: params, display });
 
   console.log(`Selected ${service}: ${description}${details}; request params: ${paramsText(params)}`);
 };

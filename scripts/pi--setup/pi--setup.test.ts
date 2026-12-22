@@ -79,7 +79,8 @@ test("setup reads the context of a server that reports max_model_len instead of 
     });
     expect(await command.exited).toBe(0);
     const config = JSON.parse(await readFile(path.join(agent, "models.json"), "utf8"));
-    expect(config.providers["arc-b60"].models[0]).toMatchObject({ id: "xenithium-model", contextWindow: 49152, maxTokens: 12288 });
+    // owned_by names the engine, so the entry gets the shared {server}--{engine}--... display name and provider.
+    expect(config.providers["arc-b60--xenithium"].models[0]).toMatchObject({ id: "xenithium-model", name: "arc-b60--xenithium--xenithium-model", contextWindow: 49152, maxTokens: 12288 });
   } finally {
     await rm(home, { recursive: true, force: true });
   }

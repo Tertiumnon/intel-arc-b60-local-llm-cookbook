@@ -234,16 +234,31 @@ An arcis switch with no preset still sends `thinking_budget_tokens: 8192`; no ot
 
 ```bash
 bun run pi                               # writes ~/.pi/agent/models.json from the live server
-pi --provider arc-b60
+pi --provider arc-b60                    # or arc-b60--{engine} when /models names the engine
 ```
+
+The entry's display name (and the provider key, when the engine is known) follows the shared
+`{server}--{engine}--{author}--{model}--{quantization}` scheme, e.g.
+`arc-b60--llama--unsloth--Qwen4-35B-A3B--UD-IQ4_XS`; the `id` stays the server's own `/models` id.
 
 Reads `AI_API_URL` and `AI_API_KEY` from `.env`, takes the loaded model and context
 from `/models`, and merges it into `models.json` — previously written models and other
 providers are kept, only the served model's entry is replaced (and it becomes the default).
 The previous file is kept as `models.json.previous`.
 
-The switch also writes one VS Code provider per service (`Arc B60 (llama)`,
-`Arc B60 (strata)`, `Arc B60 (openvino)`), so entries do not build up.
+The switch also writes one VS Code provider per service (`arc-b60--llama`,
+`arc-b60--strata`, `arc-b60--openvino`), so entries do not build up.
+
+## opencode
+
+```bash
+bun run opencode                         # writes ~/.config/opencode/opencode.json from the live server
+opencode
+```
+
+Same display-name scheme as Pi: the served model is merged into `opencode.json` under a
+`arc-b60--{engine}` provider (or `arc-b60` when `/models` names no engine), becomes the default
+`model`, and other providers are kept.
 
 ## test:model:speed
 

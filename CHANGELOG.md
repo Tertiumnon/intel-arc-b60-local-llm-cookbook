@@ -4,6 +4,15 @@
 
 ### Added
 
+- **One display-name scheme for Pi, opencode and VS Code:** `{server}--{engine}--{author}--{model}--{quantization}`
+  (e.g. `arc-b60--llama--unsloth--Qwen4-35B-A3B--UD-IQ4_XS`), built by the new
+  `scripts/model--switch/model--switch.display.ts` and used by the switch's VS Code and `dist/pi.json` output, by
+  `bun run pi` (which derives it from the served `/models` id, engine from `owned_by`), and by the new
+  `bun run opencode` (`~/.config/opencode/opencode.json`). The author segment is dropped when a runner tag reports
+  none. The `id` a request sends stays the server's own `/models` id — only the picker label changes. VS Code
+  providers are now `arc-b60--{engine}` (old `Arc B60 ({engine})` / `Strata (Arc B60)` names still migrate). Not
+  run on the real server yet.
+
 - **Muse Glimmer 1.5 30B on Xenithium (port branch, measured 2026-12-22).** The checkout moved from the `v0.3.1` tag to the
   head of [PR #96](https://github.com/Niluthon/Xenithium/pull/96) (`muse-glimmer-1.5-30b`, `e3045f1` — a `muse_glimmer`
   arch on the qwen35 runtime with a 50-block ViT-G/14 vision tower) and the `xenithium:beta` image was rebuilt from it.

@@ -8,7 +8,9 @@ several locally served models stay selectable and only the default changes. Othe
 including per-model thinking levels, are preserved. Existing files are copied to `.previous`
 before replacement.
 
-The written model caps output at 32768 tokens (or a quarter of the served context, whichever is
+The written model carries the shared `{server}--{engine}--{author}--{model}--{quantization}` display name
+(derived from the served `/models` id, with the engine from `owned_by` when present); the `id` itself stays
+the server's id. The written model caps output at 32768 tokens (or a quarter of the served context, whichever is
 smaller), because reasoning tokens share the output budget when thinking is enabled. The model
 carries `compat.thinkingTokenBudgetField: "thinking_budget_tokens"`, so Pi also sends llama.cpp's
 per-request reasoning budget (16384 tokens at high by Pi's default `thinkingBudgets`), which stops

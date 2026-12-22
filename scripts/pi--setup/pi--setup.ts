@@ -4,6 +4,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { required } from "../env--read/env--read";
+import { displayNameFromId, engineFromOwnedBy } from "../model--switch/model--switch.display";
 
 /**
  * pi--setup.ts
@@ -17,8 +18,9 @@ import { required } from "../env--read/env--read";
  * Then:  pi
  */
 
-// llama.cpp and Strata report meta.n_ctx; Xenithium reports max_model_len.
-type ServerModel = { id: string; meta?: { n_ctx?: number }; max_model_len?: number };
+// llama.cpp and Strata report meta.n_ctx; Xenithium reports max_model_len. `owned_by` names the engine on some
+// engines only; when it is absent the display name is just the served id (see model--switch.display.ts).
+type ServerModel = { id: string; meta?: { n_ctx?: number }; max_model_len?: number; owned_by?: string };
 
 type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -85,19 +87,23 @@ const readModelsFile = async (): Promise<Record<string, unknown>> => {
 };
 const existing = await readModelsFile();
 const providers = (existing.providers as Record<string, PiProvider> | undefined) ?? {};
-const arcB60 = providers["arc-b60"] ?? {};
+// The provider carries the engine when /models names one (`arc-b60--xenithium`); without one it stays `arc-b60`,
+// and models written under either name merge into the new key so switching engines keeps the history.
+const engine = engineFromOwnedBy(model.owned_by);
+const providerKey = engine ? `arc-b60--${engine}` : "arc-b60";
+const arcB60 = providers[providerKey] ?? providers["arc-b60"] ?? {};
 if (arcB60.models !== undefined && !Array.isArray(arcB60.models)) {
-  throw new Error(`Invalid arc-b60 models in ${file} - models must be an array before running setup`);
+  throw new Error(`Invalid ${providerKey} models in ${file} - models must be an array before running setup`);
 }
 const existingModels: unknown[] = arcB60.models ?? [];
 const settings: unknown = existsSync(settingsFile) ? JSON.parse(await readFile(settingsFile, "utf8")) : {};
 if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
   throw new Error(`Invalid Pi settings in ${settingsFile} - fix the JSON object before running setup`);
 }
-const modelThinkingLevels = { ...(settings as { modelThinkingLevels?: Record<string, ThinkingLevel> }).modelThinkingLevels, [`arc-b60/${model.id}`]: thinkingLevel };
+const modelThinkingLevels = { ...(settings as { modelThinkingLevels?: Record<string, ThinkingLevel> }).modelThinkingLevels, [`${providerKey}/${model.id}`]: thinkingLevel };
 const servedModel = {
   id: model.id,
-  name: `${model.id} (Arc B60)`,
+  name: displayNameFromId(engineFromOwnedBy(model.owned_by), model.id),
   reasoning: true,
   input: ["text"],
   contextWindow,
@@ -118,7 +124,7 @@ const config: Record<string, unknown> = {
   $schema: existing.$schema ?? "https://pi.dev/schemas/models.schema.json",
   providers: {
     ...providers,
-    "arc-b60": {
+    [providerKey]: {
       ...arcB60,
       baseUrl,
       api: "openai-completions",
@@ -131,5 +137,5 @@ await mkdir(path.dirname(file), { recursive: true });
 if (existsSync(file)) await copyFile(file, `${file}.previous`);
 if (existsSync(settingsFile)) await copyFile(settingsFile, `${settingsFile}.previous`);
 await writeFile(file, `${JSON.stringify(config, null, 2)}\n`);
-await writeFile(settingsFile, `${JSON.stringify({ ...settings, defaultProvider: "arc-b60", defaultModel: model.id, modelThinkingLevels }, null, 2)}\n`);
-console.log(`Pi: ${file}\nDefault model: ${model.id}\nThinking level: ${thinkingLevel}`);
+await writeFile(settingsFile, `${JSON.stringify({ ...settings, defaultProvider: providerKey, defaultModel: model.id, modelThinkingLevels }, null, 2)}\n`);
+console.log(`Pi: ${file}\nDefault model: ${providerKey}/${model.id}\nThinking level: ${thinkingLevel}`);

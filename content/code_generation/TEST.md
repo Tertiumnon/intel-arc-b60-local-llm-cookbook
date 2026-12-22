@@ -55,7 +55,7 @@ limitations. Keep scores from different suite versions and parameters separate.
 ## 4. Client check
 
 1. Pi: `bun run pi`, then `pi --provider arc-b60 -p "Reply with the single word: ok"`.
-2. VS Code: pick the `Arc B60 (strata)` model in Chat and ask for a small function.
+2. VS Code: pick the `arc-b60--strata` model in Chat and ask for a small function.
 
 If VS Code says "Sorry, no response was returned", reduce `maxInputTokens`, then check the server log
 (see Troubleshooting in [clients.md](../clients.md)).

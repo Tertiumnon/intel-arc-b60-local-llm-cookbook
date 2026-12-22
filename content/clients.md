@@ -35,21 +35,25 @@ updates the local endpoint automatically. Use the steps below for manual setup.
    run **Chat: Manage Language Models** from the Command Palette.
 2. Select **Add Models** → **Custom Endpoint**. VS Code opens `chatLanguageModels.json`.
 3. Add the provider below, or let `bun run switch` write it. The switch keeps one
-   provider per service, named `Arc B60 (llama)`, `Arc B60 (strata)`, or
-   `Arc B60 (openvino)`. Copy the model ID from `/v1/models` and set limits for the
-   loaded server context.
+   provider per service, named `arc-b60--llama`, `arc-b60--strata`, or
+   `arc-b60--openvino`. The model shown in the picker carries the shared
+   `{server}--{engine}--{author}--{model}--{quantization}` display name (e.g.
+   `arc-b60--llama--unsloth--Qwen4-35B-A3B--UD-IQ4_XS`; the author segment is
+   dropped when an engine reports no author). The `id` stays the server's own
+   `/models` id, which a request must match exactly. Copy the model ID from
+   `/v1/models` and set limits for the loaded server context.
 
 ```json
 [
   {
-    "name": "Arc B60 (llama)",
+    "name": "arc-b60--llama",
     "vendor": "customendpoint",
     "apiKey": "local",
     "apiType": "chat-completions",
     "models": [
       {
         "id": "/models/MODEL.gguf",
-        "name": "Arc B60 model",
+        "name": "arc-b60--llama--AUTHOR--MODEL--QUANT",
         "url": "http://<server-host>:8080/v1/chat/completions",
         "toolCalling": true,
         "vision": false,

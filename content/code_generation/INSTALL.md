@@ -39,7 +39,7 @@ A request's own values override these defaults. Avoid `high` on long prompts.
 
 ## 4. Connect a client
 
-- **VS Code Chat:** the switch writes the `Arc B60 (strata)` provider; manual steps are in [clients.md](../clients.md).
+- **VS Code Chat:** the switch writes the `arc-b60--strata` provider; manual steps are in [clients.md](../clients.md).
 - **Pi agent:** `bun run pi`, then `pi`. Repeat setup after switching the served model.
 - **Pi on the AI server:** the server user's Pi profile points to Strata Flash-Next Coder IQ1_M. Its model ID and context are a snapshot; update `~/.pi/agent/models.json` and `settings.json` after changing the served model.
 - **Other:** `AI_API_URL` and `AI_API_KEY` from `.env`.

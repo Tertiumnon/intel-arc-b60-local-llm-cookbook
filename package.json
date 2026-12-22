@@ -21,6 +21,7 @@
     "update:model:qwen-image": "bun scripts/image--download/image--download.ts qwen-image-2.1-turbo",
     "update:model:z-image": "bun scripts/image--download/image--download.ts z-image-turbo",
     "pi": "bun scripts/pi--setup/pi--setup.ts",
+    "opencode": "bun scripts/opencode--setup/opencode--setup.ts",
     "delete": "bun scripts/model--delete/model--delete.ts",
     "test:model:quality": "bun scripts/model--quality/model--quality.ts",
     "tasks:import": "bun scripts/tasks--import/tasks--import.ts",
