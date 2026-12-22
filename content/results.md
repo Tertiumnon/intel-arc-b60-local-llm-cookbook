@@ -877,9 +877,7 @@ excluding GPU memory.
 | SYCL · Pearson Qwen3.8-27B IQ3_M + projector | 65,536 | 919 ms | 7.75 tok/s | 3,327 MiB | **13,186 MiB** |
 
 Unsloth and Pearson used all 256 output tokens. Signal stopped after 74–202;
-compare generation speed more readily than total request time. Raw output is
-in the gitignored
-`local-notes.md` (private, not in git).
+compare generation speed more readily than total request time.
 
 ## Local llama.cpp profiles
 

@@ -18,13 +18,12 @@ root helper, `/models/comfyui` folders).
 
 ## 2. Install the service (once)
 
-The 3D image is a different ComfyUI than the one for images, so it has its own unit:
+The 3D image is a different ComfyUI than the one for images, so it has its own unit. As for images, the
+helper comes from the one-time SSH setup in [scripts/README.md](../../scripts/README.md) and the unit
+baseline installs with `install:units` (adapted to this host's user and render GID):
 
 ```bash
-scp server/usr/local/sbin/llama-model-switch ai-b60:/tmp/llama-model-switch
-scp server/etc/systemd/system/comfyui-3d.service ai-b60:/tmp/comfyui-3d.service
-ssh -t ai-b60 'sudo install -m 755 /tmp/llama-model-switch /usr/local/sbin/llama-model-switch'
-ssh -t ai-b60 'sudo install -m 644 /tmp/comfyui-3d.service /etc/systemd/system/comfyui-3d.service && sudo systemctl daemon-reload'
+bun run install:units -- --apply
 ssh ai-b60 'docker pull intel/llm-scaler-omni:0.1.0-b8'
 ```
 

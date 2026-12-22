@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { requireSuccess, runScript } from "../ssh--run/ssh--run";
 
-export type Gpu = { name: string; vramGb: number };
+export type Gpu = { name: string; vramGb: number; vramSource?: "counter" | "bar" };
 export type Hardware = { gpus: Gpu[]; systemRamGb: number };
 
 // The server is the machine that owns the hardware, so detection runs there.
@@ -51,6 +51,7 @@ for gpu in gpus:
     total = vram.get(gpu["slot"])
     if total is not None:
         gpu["vramGb"] = round(total / 1024 ** 3, 1)
+        gpu["vramSource"] = "counter"
         continue
     sizes = []
     for line in sections.get(gpu["slot"], []):
@@ -60,8 +61,9 @@ for gpu in gpus:
             sizes.append(value / 1024 if match.group(2) in ("K", "M") else value)
     if sizes:
         gpu["vramGb"] = round(max(sizes), 1)
+        gpu["vramSource"] = "bar"
 
-print(json.dumps({"gpus": [{"name": g["name"], "vramGb": g["vramGb"]} for g in gpus], "systemRamGb": round(int(re.search(r"(\\d+)", mem).group(1)) / 1024 / 1024, 1)}))
+print(json.dumps({"gpus": [{"name": g["name"], "vramGb": g["vramGb"], "vramSource": g.get("vramSource")} for g in gpus], "systemRamGb": round(int(re.search(r"(\\d+)", mem).group(1)) / 1024 / 1024, 1)}))
 PY
 `;
 

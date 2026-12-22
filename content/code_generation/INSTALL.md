@@ -7,11 +7,13 @@ Coding assistant for VS Code, the Pi agent and other OpenAI-compatible clients. 
 ## 1. Base setup
 
 Do [text_generation/INSTALL.md](../text_generation/INSTALL.md) first: server, `.env`, SSH alias and the
-root helper. Strata needs `strata.service` as well:
+root helper. Strata needs `strata.service` as well; the mirrored baseline is in
+[server/etc/systemd/system/](../../server/etc/systemd/system/). On a server you have not prepared yet,
+`bun run install:check` surveys it and `bun run install:units -- --apply` installs every missing unit
+baseline, adapted to this host's user and render GID (a unit that exists is never touched):
 
 ```bash
-scp server/etc/systemd/system/strata.service ai-b60:/tmp/strata.service
-ssh -t ai-b60 'sudo install -m 644 /tmp/strata.service /etc/systemd/system/strata.service && sudo systemctl daemon-reload'
+bun run install:units -- --apply
 ```
 
 ## 2. Install the model
@@ -39,7 +41,7 @@ A request's own values override these defaults. Avoid `high` on long prompts.
 
 - **VS Code Chat:** the switch writes the `Arc B60 (strata)` provider; manual steps are in [clients.md](../clients.md).
 - **Pi agent:** `bun run pi`, then `pi`. Repeat setup after switching the served model.
-- **Pi on the AI server:** the `ai` user's Pi profile points to Strata Flash-Next Coder IQ1_M. Its model ID and context are a snapshot; update `~/.pi/agent/models.json` and `settings.json` after changing the served model.
+- **Pi on the AI server:** the server user's Pi profile points to Strata Flash-Next Coder IQ1_M. Its model ID and context are a snapshot; update `~/.pi/agent/models.json` and `settings.json` after changing the served model.
 - **Other:** `AI_API_URL` and `AI_API_KEY` from `.env`.
 
 Next: [TEST.md](./TEST.md), [USAGE.md](./USAGE.md).
@@ -80,8 +82,7 @@ a `tensor_sha256_manifest.json`, which plain EXL3 repos do not ship, so it canno
 
 To reinstall on another box: build as above, download both checkpoints, write the runner (it must `export` literal
 `XES_MODEL`, `XES_SERVED_NAME`, `XES_CONTEXT` and `XES_MAX_CONTEXT` — the helper reads those), then
-`sudo install -o root -g root -m 644 /tmp/xe-serve.service /etc/systemd/system/xe-serve.service && sudo systemctl
-daemon-reload`, and `bun run install:server -- --apply` for the helper.
+`bun run install:units -- --apply` for the unit baseline and `bun run install:server -- --apply` for the helper.
 
 Switch to it, and straight back to llama.cpp, with:
 
@@ -329,8 +330,7 @@ Both are in `model--switch.preset.yml` as `params`, marked untested. The `qwen4-
 different memory plan than the measured one even before any sampling change.
 
 Save it as `/models/arcis/run-qwen4-35b-w4a16.sh`, `chmod 755`, then
-`sudo install -o root -g root -m 644 arcis.service /etc/systemd/system/arcis.service && sudo systemctl daemon-reload`
-and `bun run install:server -- --apply` for the helper.
+`bun run install:units -- --apply` for the unit baseline and `bun run install:server -- --apply` for the helper.
 
 Switch to it, and straight back to llama.cpp, with:
 

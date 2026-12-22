@@ -21,6 +21,8 @@ the root `.env` (copy `.env.example`).
 | `pi` | Point the Pi coding agent at the served model |
 | `delete` | List or delete model files on the server (dry run by default) |
 | `versions` | Read-only: what each engine has installed and what is newest upstream |
+| `install:check` | Read-only survey of the server for this cookbook: hardware, prerequisites, installed components, fit notes for different hardware |
+| `install:units` | Install the mirrored systemd unit baselines that are missing, adapted to this host's user and render GID (`-- --apply` to install) |
 | `update:engine:strata`, `rollback:engine:strata` | Move Strata to the newest release, or put back the previous one |
 | `update:engine:llama`, `rollback:engine:llama` | Pull the newest llama.cpp SYCL image, or restore the one before it |
 | `update:engine:xenithium` | Move the Xenithium checkout to a newer release tag |
@@ -133,6 +135,31 @@ tag back. Only one generation of "previous" is kept.
 **Xenithium.** There is no prebuilt binary, so `update:engine:xenithium` only moves the checkout and prints
 the throttled image rebuild from [content/setup.md](../content/setup.md#8-xenithium-experimental).
 Pass `-- --tag=v0.2.0` to pin a specific release instead of the newest.
+
+## First run on a server (`install:check`, `install:units`)
+
+Before the switch setup below, survey the host you are about to prepare:
+
+```bash
+bun run install:check
+```
+
+Read-only: it reports the hardware (reusing the model switch's detector), the render group GID, Docker and
+its store, the storage mount, passwordless sudo, the root helper, the unit baselines, the cookbook images
+and the model directories, then prints fit notes for hardware that is not the reference 24 GB card and the
+next command for everything missing. Exit code is 1 only when something blocks the cookbook entirely (no
+Intel GPU, no `/dev/dri`, no Docker); missing components are expected before the first install and are
+reported as next steps.
+
+```bash
+bun run install:units            # dry run: which mirrored unit baselines are missing
+bun run install:units -- --apply # install the missing ones; nothing is enabled or started
+```
+
+`install:units` installs only the units that are missing - a unit that exists is never touched, because the
+switch helper rewrites the live copy. The mirrored templates carry the reference host's service user (`ai`)
+and render group GID (`109`); the installed copies are adapted to this host's. Units install disabled, and
+their `ExecStart` points at a runner that does not exist yet - the first `switch:*` writes it.
 
 ## Switch setup (once)
 

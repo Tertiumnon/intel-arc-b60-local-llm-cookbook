@@ -35,16 +35,19 @@ the running model service; restart it with a `switch:*` command.
 
 ## 3. Install the service (once)
 
+The root helper and its passwordless sudo rule are part of the one-time SSH setup in
+[scripts/README.md](../../scripts/README.md); `bun run install:check` reports whether either is missing.
+The unit baseline installs with `install:units`, which adapts the service user and the render GID to this
+host (a unit that already exists is never touched):
+
 ```bash
-scp server/usr/local/sbin/llama-model-switch ai-b60:/tmp/llama-model-switch
-scp server/etc/systemd/system/comfyui.service ai-b60:/tmp/comfyui.service
-ssh -t ai-b60 'sudo install -m 755 /tmp/llama-model-switch /usr/local/sbin/llama-model-switch'
-ssh -t ai-b60 'sudo install -m 644 /tmp/comfyui.service /etc/systemd/system/comfyui.service && sudo systemctl daemon-reload'
+bun run install:units -- --apply
 ssh -t ai-b60 'sudo mkdir -p /models/comfyui/models /models/comfyui/input /models/comfyui/output /models/comfyui/user && sudo chown -R "$USER" /models/comfyui'
 ssh ai-b60 'docker pull intel/llm-scaler-omni:0.2.0-b2'
 ```
 
-The unit uses render GID `109` as in [setup.md](../setup.md); change `--group-add` if yours differs.
+The mirrored baseline carries render GID `109` as in [setup.md](../setup.md); `install:units` replaces it
+with the GID it detects on this host, and `install:check` reports what it found.
 The pull is large; on a slow link it takes hours and keeps running on the server after you close the shell.
 
 ## 4. Download models

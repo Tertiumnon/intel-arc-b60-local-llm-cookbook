@@ -66,6 +66,20 @@
   [code_generation/INSTALL.md](./content/code_generation/INSTALL.md#muse-glimmer-15-30b-on-xe-serve) and in the
   `adding-new-engines-or-models` failure catalogue.
 
+- **`bun run install:check` and `bun run install:units` for porting the cookbook to another server.**
+  `install:check` is a read-only survey over the SSH host: hardware (reusing the model switch's detector),
+  render group GID, Docker and its store, the storage mount, passwordless sudo, the root helper, the unit
+  baselines, the cookbook images and the model directories, plus fit notes and the next command for hardware
+  that is not the reference 24 GB card. Exit code is 1 only when something blocks the cookbook entirely. It
+  found two real detection issues on the way: this host's `lspci` names the card "Battlemage G21 [Arc Pro
+  B60]" with no "Intel" in it (the survey now checks PCI vendor 8086 on a display-class device), and the
+  driver exposes no VRAM counter here, so the detector falls back to the 32G ReBAR BAR aperture and
+  over-reports; `Gpu` gained an optional `vramSource` and the survey labels BAR figures as upper bounds.
+  `install:units` installs only the mirrored unit baselines that are missing (`--apply` to install),
+  adapting the reference host's service user (`ai`) and render GID (`109`) to the target; it never touches a
+  unit that exists, because the switch helper owns the live copy. The per-task INSTALL.md files and
+  `content/setup.md` §1 now point at these instead of hand-typed `scp`/`sudo install` sequences.
+
 ### Changed
 
 - **`bun run pi` keeps previously written models.** It used to rewrite `~/.pi/agent/models.json` from scratch with only the currently served model, so switching the server dropped every model an earlier run had written. It now merges into the existing file: the served model's entry is added or replaced in place (its context may have changed), other `arc-b60` models and other providers pass through untouched, and only the default selection in `settings.json` moves. The `.previous` backup is still written.

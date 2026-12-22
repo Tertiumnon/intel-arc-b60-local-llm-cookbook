@@ -18,6 +18,10 @@ VS Code and other clients are in [clients.md](./clients.md).
 
 ## 1. Host checks
 
+On a server you have not prepared yet, run the automated survey first: `bun run install:check` (read-only)
+reports the same facts below plus which cookbook components are already installed, and prints fit notes and
+the next command for hardware that differs from this host. The manual checks are:
+
 ```bash
 cat /etc/os-release | head -2
 ls -l /dev/dri

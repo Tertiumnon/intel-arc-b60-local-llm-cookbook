@@ -10,7 +10,10 @@ port `8080` on the local network, with one service active at a time.
 1. Follow the [server setup](./content/setup.md) and the
    [one-time SSH setup](./scripts/README.md).
 2. Copy `.env.example` to `.env` and set `AI_SSH_HOST` to your SSH alias.
-3. From the repository root, run:
+3. Survey the server: `bun run install:check`. Read-only; it reports whether this host can run the
+   cookbook, what differs from the reference hardware, and the next command for anything missing
+   (`bun run install:units -- --apply` installs the missing unit baselines, adapted to your host).
+4. From the repository root, run:
 
 ```bash
 bun install

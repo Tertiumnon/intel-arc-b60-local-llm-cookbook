@@ -66,6 +66,8 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 | `bun run tune:set` / `tune:unset` / `tune:reset` | Set a value the helper allows, drop one switch, or clear all of them |
 | `bun run update:engine:xe-serve` / `rollback:engine:xe-serve` | Move xe-serve to a release tag (or back): stops the serving services, saves the live binary **and kernel pack**, checks the tag out, rebuilds, verifies `--version`, restarts. `-- --check` is read-only; `-- --tag=vX.Y.Z` pins a release |
 | `bun run install:server` / `-- --apply` | Drift-check or install the `server/` mirror on the host |
+| `bun run install:check` | Read-only survey of the server for this cookbook: hardware, prerequisites, installed components, and fit notes for hardware that differs from the reference host |
+| `bun run install:units` / `-- --apply` | Install the mirrored systemd unit baselines that are missing, adapted to this host's user and render GID; never overwrites a live unit |
 | `bun run typecheck` | `tsc --noEmit` (run `bun install` first) |
 | `bun run typecheck:python` | `mypy --strict` over the two Python files — the root helper and its test harness (`pyproject.toml` lists them; needs `python -m pip install mypy`) |
 
