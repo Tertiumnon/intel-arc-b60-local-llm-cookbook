@@ -26,8 +26,10 @@ Decode tok/s is the column that separates them; the prefill numbers in that run 
 with one quant; a switch that only matters at another size may still be worth a look with `bun run tune:list`.
 
 Not measured by this run, and still open: complex and long tasks for Qwen4 at any context, a hand-checked chat template
-to learn which reasoning levels it accepts, Xenithium (its engine image was never rebuilt), every context other than
-131,072, and the MTP / expert-cache quality question. Image and 3D generation were untouched.
+to learn which reasoning levels it accepts, Xenithium beyond the one rung measured since this run (its engine image
+was rebuilt to v0.3.1 on 2026-12-22 and Qwen4-35B-A3B int4 measured at 131,072 —
+[results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026)), every context other than
+131,072 on the llama.cpp rows, and the MTP / expert-cache quality question. Image and 3D generation were untouched.
 
 ## The models behind the older rows
 

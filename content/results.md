@@ -26,6 +26,13 @@ complex task in a long synthetic project context. See the
 version 3 model sweep was completed when the historical rows below were written.
 The November 27–28 partial sweep is recorded below; the automated section is
 published only after the whole sweep finishes.
+The task suite changed again on December 17 (commit `0fbbe69`): nine tasks —
+three verified tasks each in an easy, medium and complex group — replaced the
+17-task basic/complex/long set. The arcis section below records the first scores
+under the new suite (December 17, 9/9 at 131,072, saved in `test-results/quality/`
+but not published as a table row); the December 22 Xenithium row is the first
+published one, and its `suiteHash` matches the tree. Rows above that name the
+17-task set ran the old suite and are not comparable to it.
 
 <!-- quality-comparison:start -->
 ## Latest automated complex-model comparison
@@ -33,6 +40,66 @@ published only after the whole sweep finishes.
 No completed automated comparison has been published yet. Run
 `bun run test:quality:ctx64k:complex:all-models` to update this section.
 <!-- quality-comparison:end -->
+
+## Xenithium Qwen4-35B-A3B int4 at 131K: December 22, 2026
+
+The first start and the first measurement of Xenithium on this host. The engine moved to `v0.3.1`, its image was
+rebuilt from source, and the installed model is **Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound** (Apache-2.0):
+int4 AutoRound experts, 15.5 GiB on the card at TP1, served under the shipped one-card preset with MTP drafting from
+the checkpoint's own layer, an int8-v4 KV pool and 4 slots. The 131,072 rung loads, serves and answers; the 262,144
+rung is still only a plan. Speed run saved as
+`test-results/qwen4-35b-a3b/2026-12-22T10-45-49-467Z.json`, quality pass as
+`test-results/quality/2026-12-22T10-46-12-606Z-0c8b1415-82ff-4723-95dd-4348b9c41966.json`.
+
+| Configuration | Engine | Weights loaded | Preset (what it adds over the plain unit) | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
+|---|---|---|---|---|---:|---:|---:|---|---|
+| xenithium-qwen4-int4 at 131,072 | Xenithium `v0.3.1`, `xenithium:beta` image, Docker | **Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound**, int4 AutoRound, 15.5 GiB of experts on the card | `qwen4-35b-a3b-w4a16` — runner `run-qwen4-35b-a3b-w4a16.sh 131072`, one-card preset (`XEN_MODEL_ENV=qwen4-35b-a3b`, `XEN_Q38_TP=1`), MTP self-drafting, int8-v4 KV, 4 slots | not applicable; the SYCL switches in `bun run tune:*` belong to llama.cpp | 690.62 | 1,215 | 5,058.5 | 9/9 of the current suite | done |
+
+Three completions after a warm-up, 32 prompt tokens, 256-token output cap, temperature 0.7. The chat template exposes
+no verified reasoning level, so requests carried no `reasoning_effort`. The speed tool reads only `reasoning_content`
+and captured none on these completions — the arcis speed runs above show the reader does capture thinking when an
+engine streams it into that field — while the quality pass below, which also reads the `reasoning` stream field,
+captured the template's default thinking on every task. Whether the 256 tokens here included chain-of-thought is
+therefore unknown from the saved artifact, and the decode figures carry that ambiguity.
+
+**The decode column is the least stable figure in this table, by a wide margin.** The three measured runs decoded at
+263.97, 343.59 and 1,464.31 tok/s; the warm-up reached 298.06. The 690.62 mean is carried by the third run and should
+not be read as a steady rate — the overall throughput column is the stable one here: 136.53–141.40 tok/s across the
+three runs, 117.13 for the warm-up. Even at its spread this is the fastest decode recorded on this host (the arcis
+and xe-serve rows above sit at 114 and 89 tok/s), but one day and one rung is a start, not a ranking. TTFT ran
+878–1,700 ms (mean 1,215 ms), an order of magnitude above the 11–15 ms the llama.cpp rows post on short prompts; the
+figure has not been characterized further. Prefill came from the server's own prompt timing over 1,344 prompt tokens
+(265.7 ms to the first token), 5,058.5 tok/s — the same unstable measure as everywhere else on this host, so it is
+recorded, not compared.
+
+**Engine RAM: 917 MiB peak in the run window, 5,257 MiB high-water for the container.** The probe sums `VmRSS` and
+`VmHWM` over the `xenithium-` container's processes, so this is the engine's host-side memory; the weights live in
+device memory. The idle plan budgets 11.61 GiB of pinned host RAM at this rung; the short test prompts never filled
+the KV pool, so the run did not reach that figure and nothing here measures the pinned-expert path under load.
+
+**Quality: 9 of 9 — the first published score of the restructured suite** (arcis scored 9/9 on the same suite and at
+the same allocation on December 17; see its section below). Version 4, 16,384-token cap, seed 42, temperature 0.5,
+top_p 0.95, top_k 20, no `reasoning_effort` (this chat template has no verified level, so the run collapses to
+`unspecified`), `serverContext` 131,072 as the server reports it. 66.0 s of generation; every task reached a verdict
+with `finish: stop` — none incomplete, none errored, no repeated-lines flag. The template thinks by default: all nine
+completions carried a reasoning split (314–11,144 characters) alongside the answer, in a stream field the speed tool
+does not read.
+
+| Group | Result |
+|---|---|
+| Easy 3 | 3/3 — `sort-unique` 488 tokens, `chunk` 407, `fix-average` 129 |
+| Medium 3 | 3/3 — `debounce` 1,316 tokens, `map-limit` 937, `commit-login` 201 |
+| Complex 3 | 3/3 — `complex-merge-intervals` 603 tokens, `complex-expression` 2,304, `complex-get-path` 3,952 |
+
+The `suiteHash` (`e173544b…`) matches the tree, verified by recomputing it against the current fixtures; it is not
+comparable with any score recorded before the December 17 suite change, including the arcis and xe-serve rows above,
+which ran the 17-task set. The two saved arcis runs of December 17 share this hash — 9/9 each at the same 131,072
+allocation — so this table and those runs are directly comparable: both engines pass all nine tasks, and the current
+suite has no discriminating power between them.
+
+The 32,768, 65,536 and 262,144 rungs are unmeasured — only the 131,072 row above has a number. The top rung keeps
+only 2,533 of 10,240 experts on the card and pins 16.59 GiB in host RAM per the idle plan; whether it loads, and
+what decode does once the pool fills, is open.
 
 ## arcis Qwen4-35B W4A16 at 131K: December 15, 2026
 
@@ -133,6 +200,33 @@ The measure path needed a fix for this. The filler's token density rises with le
 small sample understates it and the first probe can exceed the server's context; the engine answers such a request
 with a 400 rather than a count, so the walk never got to correct itself. The estimate now starts at half the target
 and grows, and a probe the engine refuses is shrunk and retried.
+
+### The loop cut and the restructured suite: December 16–17, 2026
+
+The sampling-penalty experiment of December 16, 2026 left four saved runs that are not published as table rows and
+are recorded here because they are the measurement behind the loop story, and because three of them ran at the 262,144
+allocation. `presence_penalty` and `frequency_penalty` at 0.3 (seed 42, old 17-task suite) turned the December 15
+baseline green runs red on this engine: `debounce` ran away to 12,362 completion tokens with no answer
+(`finish: length`, identical across two runs —
+`test-results/quality/2026-12-16T16-21-20-559Z-09c044ee-3866-4b1c-ab46-c1c9d60f59ce.json` and
+`2026-12-16T16-36-02-135Z-b27d0c2a-6a37-4f77-9b2d-04c06adfed44.json`), `parse-query` produced code that did not
+compile (fail at 2,796 tokens in the first run), and none of the three penalty attempts completed the suite: the
+first stopped in `deep-clone`, the second in `parse-query`, and a third at 131,072 in `debounce`
+(`2026-12-16T16-40-40-382Z-7b28ecb9-f90c-4641-bbcf-9c4453c17030.json`).
+At penalties 0 the same tasks passed
+(`test-results/quality/2026-12-16T16-53-40-645Z-6dc8a52b-759d-4f5d-8e9f-beb2973d79da.json`: 14/17 on the old suite
+at the 262,144 allocation — `debounce` 2,068 tokens, `parse-query` 2,567, both long tasks filling the allocation at
+235,775 and 245,497 prompt tokens; failures `commit-rename`, `complex-ttl-cache`, `complex-topo-sort`). Penalties are
+not the answer to the repetition loops; the per-request `thinking_budget_tokens` cut is, and the journal evidence
+behind it is in
+[code_generation/INSTALL.md](./code_generation/INSTALL.md#intel-arc-inference-server-arcis-experimental-on-this-card).
+The 262,144 allocation also shows the top rung loads and serves on this engine; it has no speed measurement.
+
+On December 17, 2026 the restructured nine-task suite ran at 131,072, twice: **9 of 9**, penalties 0, no
+`reasoning_effort`, identical per-task token counts across the two runs (deterministic at seed 42):
+`test-results/quality/2026-12-17T19-59-16-079Z-6ccdfba3-0717-4e2d-9957-19606215e1e2.json` and
+`2026-12-17T20-07-44-203Z-cfa7a6c2-219c-4a93-aa09-f4f347ac373c.json`. These are the first scores under the new
+suite; they share the `suiteHash` (`e173544b…`) with the Xenithium row above, which also scores 9/9.
 
 ## xe-serve Qwen4-35B EXL3 at 131K: December 15, 2026
 

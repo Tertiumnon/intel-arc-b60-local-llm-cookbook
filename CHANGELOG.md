@@ -11,8 +11,9 @@
   `/models/Xenithium/run-qwen4-35b-a3b-w4a16.sh` (default 131,072, `XEN_MAX_CONTEXT` 262,144), wires it through the
   existing helper; `bun run switch:coding` offers the whole ladder for it and `content/setup.md` §8 carries the
   download and runner. The FP8 checkpoint does not fit one 24 GB card, so the int4 form is the single-card path.
-  Untested on this B60: `SERVE_PLAN=idle` at 131,072 and 262,144 is the fit gate before a real start. The old
-  Qwen3.8 runner stays as a fallback only.
+  Measured on this B60 at 131,072 on 2026-12-22: 690.6 tok/s mean decode with a 264–1,464 per-run spread and 9/9 of
+  the current quality suite (`content/results.md`). 262,144 has never been started; `SERVE_PLAN=idle` is still the
+  fit gate before one. The old Qwen3.8 runner stays as a fallback only.
 
 - **Muse Glimmer on xe-serve now serves with its DFlash-2 drafter.** The official
   `meta-models/Muse-Glimmer-1.5-30B-INT4-assistant` (1.63 GiB, fractional_q4) was downloaded to
@@ -173,6 +174,18 @@
   says the engine's count did not settle rather than blaming the context. A test pins the behaviour: the loop must keep
   correcting while every candidate is over the target.
 
+- **The published arcis numbers match the saved runs.** A doc pass against `test-results/quality/` found four stale
+  claims and fixed them: `content/code_generation/INSTALL.md` said the version 3 pass scored "2/5 complex" (the saved
+  run is 3/5 — 14/17 overall) and that the long tasks "cannot run on this engine at all" (they run through the
+  probe-walk path and filled the 262,144 allocation at 235,775–245,497 prompt tokens on 2026-12-16); its 256,144
+  section said nothing on the rung had been measured (the journal shows `max_len 262144` with `kv cache int8` on
+  2026-12-16, and old-suite runs happened there); `content/results.md` called the December 22 Xenithium row the first
+  score under the restructured suite (arcis scored 9/9 on it twice on December 17 — now recorded in its section, along
+  with the December 16 penalty runs and their penalties-0 control) and the Xenithium speed run "no reasoning split" (the speed tool reads only
+  `reasoning_content`; the quality pass, which also reads the `reasoning` field, shows the template thinks by default —
+  the ambiguity is now stated). The arcis menu note said "no quality pass yet"; it now names the 9/9 pass and the
+  per-request thinking-budget requirement.
+
 ### Changed
 
 - **The `scripts/` configs are YAML now, each named for the directory that owns it.** All nine JSON configs became
@@ -206,7 +219,9 @@
   at 524,288 with `--kv-cache int8`; this card has 22.71 GiB beside 19.5 GB of weights, so the rung needs the KV
   halved and the planner decides at startup. The menu and a `qwen4-arcis:ctx256k` preset now name it; the helper
   refuses the switch until the runner raises `ARCIS_MAX_CONTEXT` and passes `--kv-cache int8`, and the error says so.
-  Untested on this card — the enablement steps are in `content/code_generation/INSTALL.md#256144-context-on-arcis-untested`.
+  Untested for speed on this card — the rung loaded once on 2026-12-16 (old-suite quality runs, recorded in
+  `content/results.md`); the enablement steps are in
+  `content/code_generation/INSTALL.md#256144-context-on-arcis-loaded-once-no-speed-measure`.
   Strata, Xenithium and xe-serve keep their installed rungs: no 256k config variant exists for them, and the menu only
   offers what the server has.
 

@@ -6,9 +6,9 @@ The Ubuntu 26.04 host runs one model service at a time on port `8080`:
 |---|---|---|
 | llama.cpp (Intel SYCL) | `/v1` | Main service |
 | Strata | `/v1` | Experimental |
-| Xenithium | `/v1` | Experimental, not installed yet |
+| Xenithium | `/v1` | Installed 2026-12-22 (v0.3.1), measured 2026-12-22 at 131,072. Qwen4-35B-A3B int4 is installed; 262,144 is a plan only — [results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026) |
 | xe-serve (Level Zero) | `/v1` | Installed 2026-12-14, measured 2026-12-15 at 65,536 and 131,072. Muse Glimmer 1.5 30B is installed (2026-12-20), unmeasured, and needs the engine at 0.17.0+ — [install](./code_generation/INSTALL.md#muse-glimmer-15-30b-on-xe-serve) |
-| Intel Arc inference server (Level Zero) | `/v1` | Installed 2026-12-15, experimental B60 support, unmeasured |
+| Intel Arc inference server (Level Zero) | `/v1` | Installed 2026-12-15, experimental B60 support, measured 2026-12-15 at 131,072; 9/9 of the current suite 2026-12-17 — [results](./results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026) |
 | OpenVINO (OVMS) | `/v3` | Archived, disabled |
 | ComfyUI (Intel XPU) | ComfyUI API | Image generation, see [image_generation](./image_generation/INSTALL.md) |
 
@@ -381,16 +381,16 @@ Switch to it only for comparison: `bun run switch --service=openvino --model=Ope
 ## 8. Xenithium (experimental)
 
 [Xenithium](https://github.com/Niluthon/Xenithium) is a native C++20/SYCL engine for Arc Pro Battlemage with an
-OpenAI-compatible `/v1` API. The switch supports it (`--service=xenithium`), but **no model has been measured on
-this B60**, so it stays out of [results](./results.md) and its presets stay `untested`. Do not switch to it while
-another session is using the GPU: switching stops whichever service holds port 8080.
+OpenAI-compatible `/v1` API. The switch supports it (`--service=xenithium`). Qwen4-35B-A3B int4 loaded, served and
+answered at 131,072 on 2026-12-22 — [results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026) —
+so one rung is measured and the rest of the ladder stays untested. Do not switch to it while another session is
+using the GPU: switching stops whichever service holds port 8080.
 
-`bun run switch:coding` offers Xenithium 32k, 64k and 128k, stopping where the installed runner stops:
-`XEN_MAX_CONTEXT` is 131,072 here and its plan fits with 1.8 GiB spare (table below). The choice reaches the
-runner as an explicit `--context` argument. **131,072 is the recommended pick**, because every real task here is
-large; smaller rungs exist for finding a load limit, not for benchmarking. The runner's own default of 49,152 left
-the ladder, and 49,152 was the only size ever measured to load and serve on this B60, so every selectable size
-now needs a re-measurement.
+`bun run switch:coding` offers Xenithium 32k, 64k, 128k and 256k, stopping where the installed runner stops:
+`XEN_MAX_CONTEXT` is 262,144 here. The choice reaches the runner as an explicit `--context` argument. **131,072 is
+the recommended pick** — the measured rung, because every real task here is large; smaller rungs exist for finding
+a load limit, not for benchmarking, and 262,144 has never been started on this B60 (the plan below is its only
+evidence). The runner's own default is 131,072.
 
 ### Install (once, on an idle server)
 
@@ -432,8 +432,9 @@ at TP2), so the single-card form is the ready-to-run int4 checkpoint with BF16 t
 Apache-2.0, 41.9 GiB on disk (`Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound`); the int4 experts are 15.5 GiB
 on the card at TP1. The upstream one-card preset (`models/presets/qwen4-35b-a3b.tp1.env`) drafts with the
 checkpoint's own MTP layer (`XEN_MTP=self`), not DFlash 2, and keeps a 1,048,576-token int8-v4 KV pool with 4 slots
-of 262,144 — about 2,000 of the 10,240 experts stay in pinned host RAM until the pool fills. Nothing here has been
-measured; `SERVE_PLAN=idle` below is the fit check before a real start.
+of 262,144 — about 2,000 of the 10,240 experts stay in pinned host RAM until the pool fills. The 131,072 rung was
+started and measured on 2026-12-22 ([results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026));
+the 262,144 rung has never been started, and `SERVE_PLAN=idle` below is the fit check before that.
 
 Download with upstream `scripts/download-model.sh` and `MODELS_DIR=/models/xenithium`:
 
@@ -522,8 +523,10 @@ Planned on this B60 (v0.3.1, one-card preset, 4 slots, int8-v4 KV, 3 GiB reserve
 | 131,072 | 524,288 tokens, 4.68 GiB | 5,830 of 10,240 | 4,410 | 11.61 GiB | none |
 | 262,144 | 1,048,576 tokens, 9.37 GiB | 2,533 of 10,240 | 7,707 | 16.59 GiB | none |
 
-Both rungs fit, but the top rung keeps only a quarter of the experts on the card, so decode pays PCIe reads once the
-pool fills. Neither rung has been started yet — a plan is not a load.
+Both rungs fit on paper, but the top rung keeps only a quarter of the experts on the card, so decode pays PCIe
+reads once the pool fills. The 131,072 rung has been started since (2026-12-22,
+[results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026)); 262,144 has not — a plan is not
+a load.
 
 Two things that look like errors in the journal and are not:
 
@@ -543,8 +546,9 @@ ssh your-ssh-alias 'ls /models/Xenithium/run-*.sh'    # installed runner tags
 
 Always pass `--context`: the runner defaults to `XEN_CONTEXT=131072`, and the helper refuses an off-ladder size for
 llama.cpp, Strata ctx tags and Xenithium alike. The switch also refuses a context above the runner's
-`XEN_MAX_CONTEXT` (262,144), so change that in the runner rather than passing a larger `--context`. Nothing has been
-measured on this engine yet; confirm the fit with `SERVE_PLAN=idle` at 131,072 and 262,144 before a real start.
+`XEN_MAX_CONTEXT` (262,144), so change that in the runner rather than passing a larger `--context`. 131,072 is
+measured ([results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026)); before starting 262,144
+for the first time, confirm the fit with `SERVE_PLAN=idle` — a plan is not a load.
 Return to the main service with `bun run switch --preset=terse`.
 
 The menu lists Xenithium before anything is installed on the server, so expect these errors and finish the steps

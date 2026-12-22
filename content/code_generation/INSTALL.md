@@ -44,11 +44,13 @@ A request's own values override these defaults. Avoid `high` on long prompts.
 
 Next: [TEST.md](./TEST.md), [USAGE.md](./USAGE.md).
 
-## Xenithium (experimental, not installed)
+## Xenithium (experimental, installed 2026-12-22)
 
-The switch and the `switch:coding` menu already offer Xenithium Qwen3.8-27B W4A16, but no engine, checkpoint or
-measurement exists on this server yet, so every context it offers is untested. Install steps and caveats are in
-[setup.md](../setup.md#8-xenithium-experimental).
+Xenithium v0.3.1 serves Qwen4-35B-A3B int4 (Wrapzii W4A16 AutoRound, 15.5 GiB of experts on the card) from a Docker
+image built from source. Measured once, at 131,072 on 2026-12-22: 690.6 tok/s mean decode with a 264–1,464 per-run
+spread and 9/9 of the current quality suite —
+[results](../results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026). The 262,144 rung has never been
+started. Install steps and caveats are in [setup.md](../setup.md#8-xenithium-experimental).
 
 ## xe-serve (installed 2026-12-14, measured once)
 
@@ -356,12 +358,13 @@ answer; a request's own `thinking_budget_tokens` (which Pi sends) still wins ove
 
 Nothing about this engine has been measured on this box except the top rung: **131,072 loads on 22.71 GiB beside the
 19.5 GB of weights, decode averaged 114.06 tok/s** (three completions after a warm-up, reasoning on, 256-token cap), and
-**the version 3 quality suite scores 10/10 basic and 2/5 complex there** — see
-[results.md](../results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026). The long tasks cannot run on this engine at
-all (no `/tokenize` endpoint), and the 32,768 and 65,536 rungs have no number. If a switch fails, `journalctl -u arcis.service` names what did
+**the version 3 quality suite scores 14 of 17 there — 10/10 basic, 3/5 complex, 1/2 long** — see
+[results.md](../results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026). The engine exposes no `/tokenize`, so the
+long tasks run through the probe-walk measurement path (the version 4 runs filled the allocation at 109,413–114,425
+prompt tokens); the 32,768 and 65,536 rungs have no number. If a switch fails, `journalctl -u arcis.service` names what did
 not fit.
 
-### 256,144 context on arcis (untested)
+### 256,144 context on arcis (loaded once, no speed measure)
 
 Upstream's own recipe serves Qwen4-35B-A3B at **262,144 on one 32 GB card** and at **524,288 with `--kv-cache int8`**.
 This card has 22.71 GiB and the checkpoint loads 19.5 GB of weights, so the 256k rung only has a chance with the KV
@@ -372,8 +375,11 @@ halved; the engine measures what is left at startup and refuses if it does not f
 2. add `--kv-cache int8` to the `docker run` line (upstream marks it "still being measured").
 
 Then `bun run switch --preset=qwen4-arcis:ctx256k`; the runner already passes the context through `--max-len`, and if
-the planner refuses, `journalctl -u arcis.service` names what did not fit. Nothing on this rung has been measured on
-this card: no tok/s, no quality pass, and the long tasks still cannot run (no `/tokenize`).
+the planner refuses, `journalctl -u arcis.service` names what did not fit. The rung loaded on this card once already:
+the journal read 2026-12-17 shows `max_len 262144` sessions with `kv cache int8`, and old-suite quality runs happened
+at that allocation on 2026-12-16 — the penalty experiment and a 14/17 run at penalties 0, with both long tasks filling
+the allocation ([results.md](../results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026) records them). No speed
+measurement exists for this rung, and the 32,768 and 65,536 rungs still have no number.
 
 ## Removed: the experimental arc-llm-lab setup (2026-12-14)
 

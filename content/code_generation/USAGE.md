@@ -28,9 +28,9 @@ bun run switch:list             # all llama presets and their test status
 
 The context ladder is fixed to four sizes — 32,768, 65,536, 131,072 and 262,144 tokens — and every
 coding service offers them. `bun run switch:list` shows which exact llama settings were tested.
-Default contexts: 131,072 for both Flash-Next Strata models, Signal Terse Coder and Qwen3.8
-UD-Q4_K_M; 65,536 for Qwen3.8 IQ3_M and UD-Q4_K_XL (Unsloth), Qwen3.6 27B, Swift 1.5, Dirk, Pi,
-Arc-tuned, ThinkingCap and Qwen4 on Strata; 32,768 for the Qwen4 35B GGUF and Xenithium. Dirk and
+Default contexts: 131,072 for both Flash-Next Strata models, Signal Terse Coder, Qwen3.8
+UD-Q4_K_M and Xenithium Qwen4-35B-A3B int4; 65,536 for Qwen3.8 IQ3_M and UD-Q4_K_XL (Unsloth), Qwen3.6 27B, Swift 1.5, Dirk, Pi,
+Arc-tuned, ThinkingCap and Qwen4 on Strata; 32,768 for the Qwen4 35B GGUF. Dirk and
 ThinkingCap are untested at their 64K default. IQ2_XS has started at 131K and passed two ~27K-input
 checks. Context includes input and output; the VS Code input limit reserves room for output and
 headroom. Signal was slow on long prompts. Strata context variants use separate config and runner

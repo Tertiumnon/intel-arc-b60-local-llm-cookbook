@@ -47,18 +47,20 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
   }));
   // The arc-lab DFlash2 engine was removed on 2026-12-14 with the Qwen3.8 UD-Q4_K_M weights and its drafter; see
   // content/code_generation/INSTALL.md for what a reinstall would take.
-  // No model has been measured on this B60 yet, so the engine stays last in the menu and its runner has to be
-  // installed by hand first (content/setup.md). The switch refuses a context that runner does not serve.
+  // The engine is experimental, so it stays last in the menu; its runner is installed by hand (content/setup.md).
+  // Its 131,072 rung was measured once on 2026-12-22, so only that rung is marked. The switch refuses a context
+  // that runner does not serve.
   const xenithium: CodingModel[] = [
     {
       label: "Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound (15.5 GiB int4 experts on one card)",
       // The runner defaults to 131,072 and the switch always passes --context explicitly; it refuses sizes above
-      // XEN_MAX_CONTEXT (262,144, the upstream one-card preset's context). Nothing on this engine has been
-      // measured at any size, so the pick follows the large-task default and is untested.
+      // XEN_MAX_CONTEXT (262,144, the upstream one-card preset's context). Measured 2026-12-22 at 131,072: 690.6 tok/s
+      // mean decode with a 264-1,464 per-run spread, 9/9 of the current quality suite. The other rungs stay untested.
       args: ["--service=xenithium", "--model=qwen4-35b-a3b-w4a16", `--context=${preferredContext}`],
       contexts: xenithiumContexts,
       recommended: preferredContext,
       max: maxOf(xenithiumContexts),
+      note: "690.6 tok/s mean decode and 9/9 quality tasks at 131,072 on 2026-12-22 (decode spread 264-1,464); 262,144 unstarted",
     },
   ];
   // First run 2026-12-15 at 65,536: 88.4 tok/s with reasoning on, a different engine, quant and reasoning setting
@@ -95,7 +97,8 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
   // The 256,144 rung needs two server-side changes the helper checks before switching: ARCIS_MAX_CONTEXT raised in
   // the runner, and --kv-cache int8 in its docker line. Upstream serves 262k on one 32 GB card without the int8 KV
   // and 524k with it; this card has 22.71 GiB, so the planner measures what is left at startup and refuses what does
-  // not fit. Untested here — see content/code_generation/INSTALL.md#256144-context-on-arcis-untested.
+  // not fit. Loaded once on 2026-12-16 (old-suite quality runs at 262,144, no speed measure) — see
+  // content/code_generation/INSTALL.md#256144-context-on-arcis-loaded-once-no-speed-measure.
   const arcis: CodingModel[] = [
     {
       label: "urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound (19.5 GB)",
@@ -103,7 +106,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       contexts: [32768, 65536, 131072, 262144],
       recommended: preferredContext,
       max: 262144,
-      note: "experimental B60 support; 114.1 tok/s at 131,072 with reasoning on, no quality pass yet, and nothing measured at 32,768 or 65,536",
+      note: "experimental B60 support; 114.1 tok/s and 9/9 current-suite tasks at 131,072 with reasoning on; thinking loops need a per-request thinking budget, see code_generation/INSTALL.md",
     },
   ];
   // llama.cpp models come from the presets: one entry per model + MTP setting, offering only the
