@@ -101,6 +101,65 @@ The 32,768, 65,536 and 262,144 rungs are unmeasured — only the 131,072 row abo
 only 2,533 of 10,240 experts on the card and pins 16.59 GiB in host RAM per the idle plan; whether it loads, and
 what decode does once the pool fills, is open.
 
+A repeat of the same measurement later that day (speed `2026-12-22T13-48-51-312Z`, quality
+`2026-12-22T13-49-01-819Z-88c5f674-5e2b-4f89-b1d3-c0efdfad13ff`) reproduces it: at seed 42 the quality pass returns
+**byte-identical outputs** to the 10:46 run — same nine tasks, same per-task token counts, same text and reasoning
+(wall-clock differs, 63.8 s against 66.0 s) — so the 9/9 is deterministic, not a lucky sample. The speed repeat
+decoded 314.28, 550.94 and 4,081.92 tok/s across its three runs (overall 142.4–152.3 tok/s), widening rather than
+narrowing the decode spread above: the instability is a property of this engine and rung, not a one-off.
+
+## Xenithium Muse Glimmer 1.5 30B at 131K: December 22, 2026
+
+The first measurement of the Xenithium Muse Glimmer port — the PR #96 branch (`muse-glimmer-1.5-30b`, `e3045f1`)
+the engine moved to the same day. Served with **vision off** (`XEN_VISION=0`): the recipe's 4.45 GiB tower
+reservation leaves room for only 10,432 tokens on this card, below the helper's lowest rung, so the tower is the
+term that made the first switch refuse. What loads is the [muni501 GPTQ int4 g128 bake](https://huggingface.co/muni501/Muse-Glimmer-1.5-30B-GPTQ-Int4-G128)
+(20.8 GiB) with the official DFlash-2 assistant as drafter, one card (`XEN_TP=1`), 8 slots, auto KV pool, prefix
+cache. The 131,072 rung loads, serves and answers; the checkpoint's trained length is 1,048,576 but no rung above
+131,072 has been started. Speed run saved as `test-results/muse-glimmer/2026-12-22T16-58-32-178Z.json`, quality
+pass as `test-results/quality/2026-12-22T16-58-36-300Z-7028197b-bd5c-47f5-b616-f0f0a70a3f7d.json`.
+
+| Configuration | Engine | Weights loaded | Preset (what it adds over the plain unit) | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
+|---|---|---|---|---|---:|---:|---:|---|---|
+| muse-glimmer-30b-gptq-int4 at 131,072 | Xenithium PR #96 (`muse-glimmer-1.5-30b`, `e3045f1`), `xenithium:beta` image, Docker | **muni501/Muse-Glimmer-1.5-30B-GPTQ-Int4-G128**, int4 GPTQ g128, 20.8 GiB, plus the DFlash-2 assistant drafter | `muse-glimmer-30b-gptq-int4` — runner `run-muse-glimmer-30b-gptq-int4.sh 131072`, one card (`XEN_TP=1`), **vision off**, 8 slots, auto KV pool, prefix cache, int4 drafter | not applicable; the SYCL switches in `bun run tune:*` belong to llama.cpp | — | — | 1,949.3 | 9/9 of the current suite | done |
+
+**The speed run is not a usable decode measurement for this model with this tool, and the recorded figures show
+why.** The speed request carries no reasoning effort (the tool only asks for one under `--no-reasoning`), so
+Muse's Jinja template applies its default — `xhigh` — and the model thinks in `to=self` blocks. The 256-token cap
+is consumed entirely by that thinking before any answer arrives, and the tool reads only `content` and
+`reasoning_content`, neither of which Muse's `to=self` blocks populate, so it captured no output: `content` and
+`reasoning` come back empty, `firstTokenAt` never fires, `ttftMs` collapses to the whole-request time, and
+`genMs = max(totalMs − ttftMs, 1)` floors at 1 ms. The recorded decode of **256,000 tok/s is that floor (256
+tokens ÷ 1 ms), not a rate**, and the recorded TTFT of 3,264 ms is the full request time, not time-to-first-token.
+The one solid figure is prefill: **1,949.3 tok/s** over 1,399 prompt tokens from the server's own prompt timing
+(717.7 ms). A decode figure this model can give needs either a larger cap or an explicit low effort — the quality
+run below uses 16,384 tokens and passes, and the switch's own smoke check now sends `reasoning_effort: "low"` for
+this entry (see [setup.md §8](./setup.md#8-xenithium-experimental)).
+
+**Quality: 9 of 9 — another published score of the restructured suite** (the Xenithium Qwen4 row above is the
+first; arcis also scored 9/9 on December 17). Version 4, 16,384-token cap, seed 42, temperature 0.5, top_p 0.95,
+top_k 20, no `reasoning_effort` — the quality harness has no verified level for `muse-glimmer` yet, so every task
+runs once at the template default — `serverContext` 131,072 as the server reports it. 175.7 s of generation across
+the nine tasks; every task reached a verdict with `finish: stop`, none incomplete, none errored, no repeated-lines
+flag. The template thinks by default: all nine completions carried a reasoning split (1,901–13,334 characters)
+alongside the answer, in a stream field the speed tool does not read.
+
+| Group | Result |
+|---|---|
+| Easy 3 | 3/3 — `sort-unique` 737 tokens, `chunk` 937, `fix-average` 504 |
+| Medium 3 | 3/3 — `debounce` 1,273 tokens, `map-limit` 1,751, `commit-login` 588 |
+| Complex 3 | 3/3 — `complex-merge-intervals` 1,099 tokens, `complex-expression` 3,784, `complex-get-path` 3,313 |
+
+The `suiteHash` (`e173544b…`) matches the tree, so this is directly comparable with the Xenithium Qwen4 and arcis
+9/9 rows: all three engines pass all nine tasks at the same allocation, and the current suite has no discriminating
+power between them. Muse answers more verbosely than Qwen4 on most tasks (its completions run longer on seven of
+the nine), consistent with the `xhigh` default thinking the Qwen4 template does not apply.
+
+Only the 131,072 rung has a number; 32,768, 65,536 and the trained 1,048,576 are unmeasured. With vision off the
+131,072 KV (1.79 GiB) fit the 5.47 GiB the load leaves free, but nothing above this rung has been started, and the
+vision tower — the term that made 131,072 refuse with it on — is off here, so the fit at higher rungs with vision
+back remains open.
+
 ## arcis Qwen4-35B W4A16 at 131K: December 15, 2026
 
 The first measurement of [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server) on

@@ -6,7 +6,7 @@ The Ubuntu 26.04 host runs one model service at a time on port `8080`:
 |---|---|---|
 | llama.cpp (Intel SYCL) | `/v1` | Main service |
 | Strata | `/v1` | Experimental |
-| Xenithium | `/v1` | Installed 2026-12-22 (v0.3.1), measured 2026-12-22 at 131,072. Qwen4-35B-A3B int4 is installed; 262,144 is a plan only — [results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026). Muse Glimmer 1.5 30B was installed 2026-12-22 from the PR #96 port branch and is unmeasured — [§8](#8-xenithium-experimental) |
+| Xenithium | `/v1` | Installed 2026-12-22 (v0.3.1, then the PR #96 Muse branch), measured 2026-12-22 at 131,072. Qwen4-35B-A3B int4 and Muse Glimmer 1.5 30B are installed and measured at 131,072 (9/9 quality each); 262,144 is a plan only — [results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026), [§8](#8-xenithium-experimental) |
 | xe-serve (Level Zero) | `/v1` | Installed 2026-12-14, measured 2026-12-15 at 65,536 and 131,072. Muse Glimmer 1.5 30B is installed (2026-12-20), unmeasured, and needs the engine at 0.17.0+ — [install](./code_generation/INSTALL.md#muse-glimmer-15-30b-on-xe-serve) |
 | Intel Arc inference server (Level Zero) | `/v1` | Installed 2026-12-15, experimental B60 support, measured 2026-12-15 at 131,072; 9/9 of the current suite 2026-12-17 — [results](./results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026) |
 | OpenVINO (OVMS) | `/v3` | Archived, disabled |
@@ -543,15 +543,16 @@ Two things that look like errors in the journal and are not:
 - The switch waits on `/v1/models` naming the model, because `/health` answers a bare 200 with an empty body
   (`src/server/server.cpp`, the `/health` branch). A readiness check that parses that body never succeeds.
 
-### Muse Glimmer 1.5 30B (port branch, unmeasured)
+### Muse Glimmer 1.5 30B (port branch, measured 2026-12-22)
 
 On 2026-12-22 the checkout moved from the `v0.3.1` tag to the head of PR #96 (`muse-glimmer-1.5-30b`, `e3045f1`) with
 `bun run update:engine:xenithium -- --ref=96`, and the `xenithium:beta` image was rebuilt from it. The move carried
 the build-jobs patch (the PR does not touch `docker/Dockerfile` or `models/presets/`). The port adds a `muse_glimmer`
 architecture on the qwen35 runtime — 32q/2kv group-16 GQA, sliding-2048 and full-NoPE rings, sandwich RMSNorm,
 untied head — plus a 50-block ViT-G/14 vision tower, and it serves GPTQ int4 (group 128, symmetric, `desc_act=false`)
-baked from `OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored`. Upstream validated it on 2× B70 (TP2) and one B70;
-**nothing has been served or measured on this B60**, so every rung below is a plan, not a measurement.
+baked from `OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored`. Upstream validated it on 2× B70 (TP2) and one B70; on this B60 it has now been served and measured once, at
+131,072 with vision off — 9/9 quality ([results](./results.md#xenithium-muse-glimmer-15-30b-at-131k-december-22-2026)).
+The rungs below are that measurement and plans above it.
 
 Checkpoint and drafter, downloaded 2026-12-22 with upstream `scripts/download-model.sh` and
 `MODELS_DIR=/models/xenithium`:
@@ -576,8 +577,8 @@ drafter is already loaded by then), 1.5 GiB kept for the runtime's first use, 4.
 tower loaded after the model — leaving room for at most **10,432 tokens** of context, below the helper's lowest
 rung, so no rung was servable and the helper restored the Qwen4 unit. The binding term is the tower reservation,
 not the weights: the vision plan zeroes its reservation when `XEN_VISION` is 0, and the 131,072-token KV
-(1.79 GiB, of which ~0.95 GiB is fixed ring buffers) then fits the 5.47 GiB with room to spare — on paper;
-nothing has loaded yet. If you want vision back, the honest options are a bigger card or the smaller official
+(1.79 GiB, of which ~0.95 GiB is fixed ring buffers) then fits the 5.47 GiB with room to spare — on paper, and it
+did load on the 16:43 retry with vision off (below). If you want vision back, the honest options are a bigger card or the smaller official
 INT4 QAT checkpoint (13.38 GiB LLM + 1.57 GiB vision, which xe-serve serves); the Xenithium port has not been
 shown to load that checkpoint. A `SERVE_PLAN=idle` run with the runner's exports is still the cheap way to
 confirm a fit before a switch — but its free-VRAM figure is only meaningful with the service stopped, since a
@@ -592,7 +593,9 @@ strength: 512" line in the system prompt. The model thinks in `to=self` blocks, 
 thinking is off, and the check's 128-token budget runs out before the answer arrives. The check now sends
 `reasoning_effort: "low"` (the template's minimal setting) for the Xenithium Muse entry — `smokeEffort()` in
 `scripts/model--switch/model--switch.coding.ts`, with a test pinning the split — and `none` everywhere else. This
-has not been re-run on the card yet: the first load that passes the check is still the first measurement.
+has now been re-run on the card: with the fix in place the 131,072 rung loads with vision off, passes the check, and
+was measured the same day — 9/9 quality, and a speed run whose decode figure is a tool artifact (see
+[results](./results.md#xenithium-muse-glimmer-15-30b-at-131k-december-22-2026)).
 
 **The PR branch fails its own host gates; this box carries a local patch for them.** The settings gate (test 1) failed
 the first image build on 2026-12-22 for three things the PR left behind: it read `XEN_PF_PROFILE` and
@@ -620,8 +623,9 @@ Always pass `--context`: the runner defaults to `XEN_CONTEXT=131072`, and the he
 llama.cpp, Strata ctx tags and Xenithium alike. The switch also refuses a context above the runner's
 `XEN_MAX_CONTEXT` — 262,144 for the Qwen4 runner, 131,072 for the Muse Glimmer runner — so change that in the runner
 rather than passing a larger `--context`. 131,072 is
-measured ([results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026)); before starting 262,144
-for the first time, confirm the fit with `SERVE_PLAN=idle` — a plan is not a load.
+measured for both runners ([results Qwen4](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026),
+[results Muse](./results.md#xenithium-muse-glimmer-15-30b-at-131k-december-22-2026)); before starting 262,144 on
+the Qwen4 runner for the first time, confirm the fit with `SERVE_PLAN=idle` — a plan is not a load.
 Return to the main service with `bun run switch --preset=terse`.
 
 The menu lists Xenithium before anything is installed on the server, so expect these errors and finish the steps

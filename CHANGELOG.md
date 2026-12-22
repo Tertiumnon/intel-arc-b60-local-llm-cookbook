@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Muse Glimmer 1.5 30B on Xenithium (port branch, unmeasured).** The checkout moved from the `v0.3.1` tag to the
+- **Muse Glimmer 1.5 30B on Xenithium (port branch, measured 2026-12-22).** The checkout moved from the `v0.3.1` tag to the
   head of [PR #96](https://github.com/Niluthon/Xenithium/pull/96) (`muse-glimmer-1.5-30b`, `e3045f1` — a `muse_glimmer`
   arch on the qwen35 runtime with a 50-block ViT-G/14 vision tower) and the `xenithium:beta` image was rebuilt from it.
   The documented serving recipe of the checkout's `docs/muse-glimmer.md` is installed for one card: the
@@ -12,11 +12,12 @@
   the official DFlash-2 assistant under `/models/xenithium/`, and a new runner
   `/models/Xenithium/run-muse-glimmer-30b-gptq-int4.sh` (`XEN_TP=1`, **vision off on this card**, 8 slots, auto KV
   pool, prefix cache, 4096-token prefill chunks, int4 drafter; default and ceiling 131,072). `bun run switch:coding`
-  offers it at 32k/64k/128k. **Nothing has loaded or been measured on this B60 yet** — the first switch on
-  2026-12-22 refused the documented recipe at the load's own KV check (the 4.45 GiB vision reservation leaves room
-  for only 10,432 tokens, below the lowest rung); with vision off the 131,072 KV (1.79 GiB) fits the 5.47 GiB the
-  load leaves free, so every rung fits on paper, and `content/setup.md` §8 carries the numbers. The xe-serve Muse
-  entry stays the measured reference. The PR branch fails its own settings gate (two raw
+  offers it at 32k/64k/128k. It has now been served and measured once on this B60: the 131,072 rung loads with
+  vision off and passes 9/9 of the current quality suite (`content/results.md`), while the speed run's decode figure
+  is a tool artifact, not a rate. The first switch on 2026-12-22 refused the documented recipe at the load's own KV
+  check (the 4.45 GiB vision reservation leaves room for only 10,432 tokens, below the lowest rung); with vision off
+  the 131,072 KV (1.79 GiB) fits the 5.47 GiB the load leaves free, and `content/setup.md` §8 carries the numbers.
+  The xe-serve Muse entry stays the measured reference. The PR branch fails its own settings gate (two raw
   `std::getenv` reads and an unregenerated catalog snapshot); `scripts/xenithium.muse-gate-fixes.patch` fixes all three
   in the working tree and is re-applied after any checkout of the branch.
 
