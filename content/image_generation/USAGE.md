@@ -71,7 +71,7 @@ Image generation stops the language model. Go back with any `switch:*` command:
 bun run switch --service=strata --model=qwen4:UD-Q4_K_XL
 ```
 
-Download more models by adding an entry to [scripts/image--download/image--download.model.yml](../../scripts/image--download/image--download.model.yml)
+Download more models by adding an entry to [profiles/image--download.model.yml](../../profiles/image--download.model.yml)
 (`repo` and `file` as listed in the Hugging Face repo; add `dir` only to change the target path), then a
 `package.json` script. Check the model card and license first.
 

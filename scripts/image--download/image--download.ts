@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { $ } from "bun";
-import rawModelCatalog from "./image--download.model.yml";
+import rawModelCatalog from "../../profiles/image--download.model.yml";
 import { sshHost } from "../ssh--run/ssh--run";
 
 /**

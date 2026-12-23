@@ -42,7 +42,7 @@ const promptFor = async (run: QualityRun, task: Task): Promise<string> => {
   if (task.group !== "long" && !(task.group === "complex" && run.options.padded)) return task.prompt;
   const cached = run.prompts.get(task.id);
   if (cached !== undefined) return cached;
-  const agent = await loadYaml<{ batch: { files: Record<string, string> }; board: { files: Record<string, string> } }>(path.join(import.meta.dir, "model--quality.agent.yml"));
+  const agent = await loadYaml<{ batch: { files: Record<string, string> }; board: { files: Record<string, string> } }>(path.join(import.meta.dir, "..", "..", "profiles", "model--quality.agent.yml"));
   const planted = task.planted?.length ? (await Promise.all(task.planted.map((file) => Bun.file(path.join(import.meta.dir, file)).text()))).join("\n") : Object.entries({ ...agent.batch.files, ...agent.board.files }).map(([name, text]) => `// ${name}\n${text}`).join("\n");
   // An engine with a tokenizer endpoint is counted exactly and cheaply; the others are measured with one-token
   // completions, so the padding costs a handful of prefills instead of a handful of tokenizer calls.
@@ -113,7 +113,7 @@ const runTasks = async (run: QualityRun, tasks: Task[]): Promise<void> => {
   await mkdir(directory, { recursive: true });
   const results: QualityResult[] = [];
   const hasher = new Bun.CryptoHasher("sha256");
-  hasher.update(JSON.stringify({ tasks, fixtures: run.fixtures, agent: await Bun.file(path.join(import.meta.dir, "model--quality.agent.yml")).text() }));
+  hasher.update(JSON.stringify({ tasks, fixtures: run.fixtures, agent: await Bun.file(path.join(import.meta.dir, "..", "..", "profiles", "model--quality.agent.yml")).text() }));
   const suiteHash = hasher.digest("hex");
   const save = async (): Promise<void> => {
     await writeFile(`${outFile}.tmp`, JSON.stringify({ suiteVersion: 4, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, reasoning: run.effortPlan, options, results }, null, 2) + "\n");
@@ -152,7 +152,7 @@ const main = async (): Promise<void> => {
   // Without --context the padded target fills the allocation the server reports, so a run uses the whole rung instead
   // of a fixed figure that leaves most of it untested.
   const options: QualityOptions = { ...input, contextTokens: input.contextTokens ?? defaultContextFor(context, input.maxTokens) };
-  const all = await loadYaml<Task[]>(path.join(import.meta.dir, "model--quality.task.yml"));
+  const all = await loadYaml<Task[]>(path.join(import.meta.dir, "..", "..", "profiles", "model--quality.task.yml"));
   const selected = orderTasks(all.filter((task) => !options.group || (task.group ?? "easy") === options.group));
   const tasks = options.group === "complex" ? selected.slice(0, options.limit) : selected;
   if (!tasks.length) throw new Error("No quality tasks match --group - check model--quality.task.yml");

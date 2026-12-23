@@ -345,7 +345,7 @@ xe-serve then measured about 3.0 GiB RSS with a 3.4 GiB high-water mark, but tha
 claimed here. The same engine at 131,072 measured 9,316 MiB peak on the same evening — see the section above.
 
 What a clean comparison needs, and what `xeserve-qwen4-exl3` in
-[benchmark--suite/benchmark--suite.matrix.yml](../scripts/benchmark--suite/benchmark--suite.matrix.yml) now measures in one step: switch to
+[benchmark--suite/benchmark--suite.matrix.yml](../profiles/benchmark--suite.matrix.yml) now measures in one step: switch to
 `qwen4-xeserve` (131,072), re-run the speed test with `--no-reasoning`, and add a version 3 basic pass for the quality
 cell. That has been done; the row is [above](#xe-serve-qwen4-35b-exl3-at-131k-december-15-2026).
 
@@ -811,7 +811,7 @@ Findings:
 October 16, 2026. Two complex tasks (no context) and two long tasks. Each long task asks
 for code that must follow the current rules in a file, with deprecated rules in other
 files. The file is buried in filler code at about 40% depth. Tasks are in
-[model--quality.task.yml](../scripts/model--quality/model--quality.task.yml), files in
+[model--quality.task.yml](../profiles/model--quality.task.yml), files in
 [context/](../scripts/model--quality/context/). Sampling and context as in the Strata
 config. Runs in `runs.jsonl` have `group`, `contextTokens`, and `promptTokens`.
 
@@ -883,7 +883,7 @@ sizes. Use the scores to compare direction, not exact values.
 October 16, 2026. 10 tasks, one run each, run alone on the server. Server settings:
 Strata, 131,072 context, sampling from its config (temperature 1.0, top_p 0.95,
 top_k 20, repeat penalty 1.05), reasoning effort set per request, 4,096 output cap.
-Tasks and tests are in [scripts/model--quality/model--quality.task.yml](../scripts/model--quality/model--quality.task.yml).
+Tasks and tests are in [profiles/model--quality.task.yml](../profiles/model--quality.task.yml).
 
 | Reasoning | Pass | Loops | Avg tokens | Avg seconds |
 |---|---:|---:|---:|---:|

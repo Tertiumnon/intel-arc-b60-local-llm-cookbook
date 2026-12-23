@@ -1,5 +1,5 @@
-import rawStyles from "./image--generate.style.yml";
-import rawWorkflow from "./image--generate.workflow.yml";
+import rawStyles from "../../profiles/image--generate.style.yml";
+import rawWorkflow from "../../profiles/image--generate.workflow.yml";
 
 type Style = { file: string; checkpoint: string; trigger: string; flux: boolean };
 type WorkflowNode = { class_type: string; inputs: Record<string, unknown> };

@@ -17,7 +17,7 @@ import { loadYaml, dumpYaml } from "../yaml/yaml";
 type Row = { name: string; prompt: string; tests: string; language?: string };
 type Task = { id: string; kind: "code" | "commit"; group?: string; prompt: string; tests?: string; symbol?: string; source?: string };
 
-const TASKS = path.join(import.meta.dir, "..", "model--quality", "model--quality.task.yml");
+const TASKS = path.join(import.meta.dir, "..", "..", "profiles", "model--quality.task.yml");
 const DATASETS = "https://datasets-server.huggingface.co/rows";
 
 const slugify = (name: string): string => name

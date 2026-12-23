@@ -117,7 +117,7 @@ The runner deliberately carries one engine, one quant, int8 KV, one slot and no 
 comparable with the llama.cpp Qwen4 rows. Upstream's own B60 recipe adds `--mtp-weights`, `--mtp-k 3` and
 `--prefill-layer-slice 2`; add those one at a time afterwards. Measuring it takes the GPU away from llama.cpp, so it is
 a manual switch. `xeserve-qwen4-exl3` in
-[benchmark--suite.matrix.yml](../../scripts/benchmark--suite/benchmark--suite.matrix.yml) measures it the way `qwen4-baseline` was measured — 131,072,
+[benchmark--suite.matrix.yml](../../profiles/benchmark--suite.matrix.yml) measures it the way `qwen4-baseline` was measured — 131,072,
 reasoning off, version 3 basic pass — so the re-measurement is one command instead of a hand-typed sequence:
 
 ```bash
@@ -251,7 +251,7 @@ instead of once per token. The acceptance varies by content (83.89 / 92.46 / 85.
 why the serial number was so steady and this one is not.
 
 `xeserve-muse-glimmer` in
-[benchmark--suite.matrix.yml](../../scripts/benchmark--suite/benchmark--suite.matrix.yml) measures it the way
+[benchmark--suite.matrix.yml](../../profiles/benchmark--suite.matrix.yml) measures it the way
 `xeserve-qwen4-exl3` was measured — 131,072, reasoning off — so the comparison is one command.
 ## Intel Arc inference server (arcis, experimental on this card)
 

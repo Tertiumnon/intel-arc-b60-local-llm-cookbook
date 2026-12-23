@@ -1,0 +1,14 @@
+# Per-preset request parameters: the sampling and reasoning knobs a client puts on every completion, written into
+# the Pi config (`samplingParams`) by the switch. `ranges` are the numeric fields and the range each engine set
+# accepts; `efforts` are the `reasoning_effort` levels (b70-serve refuses `medium`, `xhigh` is its ceiling).
+# model--switch.params.ts loads this file and validates before SSH.
+ranges:
+  temperature: [0, 2]
+  top_p: [0, 1]
+  top_k: [1, 1000]
+  min_p: [0, 1]
+  presence_penalty: [-2, 2]
+  frequency_penalty: [-2, 2]
+  repetition_penalty: [0, 2]
+  thinking_budget_tokens: [0, 262144]
+efforts: [none, low, high, xhigh]

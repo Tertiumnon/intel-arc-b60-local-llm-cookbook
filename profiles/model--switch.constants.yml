@@ -1,0 +1,6 @@
+# The context ladder every coding service serves (llama.cpp rewrites --ctx-size for any of them, Strata and
+# Xenithium get a matching runner argument), the rung the menu marks as the default pick, and the services the
+# client may name (the root helper's SERVICES map is the authority). model--switch.constants.ts loads this file.
+context_sizes: [32768, 65536, 131072, 262144]
+preferred_context: 131072
+services: [llama, strata, xenithium, xe-serve, arcis, openvino]

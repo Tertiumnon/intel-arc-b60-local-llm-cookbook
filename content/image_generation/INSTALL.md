@@ -74,6 +74,6 @@ do not apply this FLUX LoRA. See [TEST.md](./TEST.md) for the B60 style samples.
 - ComfyUI is at `http://<server>:8080` after `bun run image:start`. Its template browser has ready workflows.
 - If a node such as `TextEncodeQwenImage21` is unknown, update ComfyUI in the container
   (`/llm/tools/update_comfyui.sh`) or use a newer `llm-scaler-omni` image.
-- The image ships ComfyUI 0.39.0 with all nodes used by `scripts/image--generate/image--generate.workflow.yml`.
+- The image ships ComfyUI 0.39.0 with all nodes used by `profiles/image--generate.workflow.yml`.
 
 Next: [TEST.md](./TEST.md), [USAGE.md](./USAGE.md).

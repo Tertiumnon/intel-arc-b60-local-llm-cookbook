@@ -49,7 +49,7 @@ const checkContext = async (allocation: number): Promise<void> => {
 const main = async (): Promise<void> => {
   // The complex tier's size comes from the task file, so a tier that grows or shrinks moves the default and the
   // bound with it instead of leaving --limit pointing at tasks that do not exist.
-  const all = await loadYaml<Task[]>(path.join(import.meta.dir, "model--quality.task.yml"));
+  const all = await loadYaml<Task[]>(path.join(import.meta.dir, "..", "..", "profiles", "model--quality.task.yml"));
   const complexTasks = all.filter((task) => task.group === "complex");
   if (!complexTasks.length) throw new Error("No complex tasks in model--quality.task.yml - the comparison has nothing to measure");
   const options = new Map<string, string>();

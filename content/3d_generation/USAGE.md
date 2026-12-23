@@ -34,5 +34,5 @@ bun run switch --service=strata --model=qwen4:UD-Q4_K_XL       # a language mode
 - One subject per image, centred, lit evenly, no text; this gives the cleanest geometry.
 - Thin parts (wings, weapons) usually lose detail in image-to-3D meshes; a simple pose such as an A-pose helps (general advice, not measured here).
 - Reduce the face count in `Hy3D21PostprocessMesh` for game use.
-- Add other 3D models by adding an `image--download.model.yml` entry in [scripts/image--download](../../scripts/image--download/image--download.model.yml)
+- Add other 3D models by adding an `image--download.model.yml` entry in [scripts/image--download](../../profiles/image--download.model.yml)
   and a package script, after checking the license.

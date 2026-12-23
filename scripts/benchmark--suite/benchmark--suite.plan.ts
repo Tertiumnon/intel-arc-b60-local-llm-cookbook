@@ -7,7 +7,7 @@ import type { Entry, Matrix, StepResult } from "./benchmark--suite.types";
 /** The plan file's shape and its contents are checked here, before anything on the server is touched. */
 export const parseMatrix = (raw: unknown): readonly Entry[] => {
   if (typeof raw !== "object" || raw === null || !Array.isArray((raw as Matrix).entries)) {
-    throw new Error("The matrix must be an object with an 'entries' array - copy scripts/benchmark--suite/benchmark--suite.matrix.yml");
+    throw new Error("The matrix must be an object with an 'entries' array - copy profiles/benchmark--suite.matrix.yml");
   }
   const entries = (raw as Matrix).entries;
   if (!entries.length) throw new Error("The matrix has no entries; add at least one configuration to measure");

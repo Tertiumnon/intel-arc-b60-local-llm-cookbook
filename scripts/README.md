@@ -62,7 +62,7 @@ Run the helper's cases with the rest of the suite after changing its knob table:
 ## The whole evening in one command (`suite`)
 
 `bun run suite` does the update, the switches and the measurements in order and saves everything. The plan is data:
-`scripts/benchmark--suite/benchmark--suite.matrix.yml`, one entry per configuration.
+`profiles/benchmark--suite.matrix.yml`, one entry per configuration.
 
 ```bash
 bun run suite:dry                                  # print the plan, touch nothing
@@ -281,7 +281,7 @@ and a line in `runs.jsonl`. If every run hits the output cap, the reply was cut 
 
 ## test:model:quality
 
-The [quality tasks](./model--quality/model--quality.task.yml) check TypeScript and commit messages.
+The [quality tasks](../profiles/model--quality.task.yml) check TypeScript and commit messages.
 Code answers run on the AI server in a network-disabled, resource-limited Docker
 container with no host mounts, under Bun, so the answers and the fixtures stay
 TypeScript and are imported as they are. Install the pinned image on the server before running:
@@ -334,7 +334,7 @@ Suite version 3 records explicit sampling settings and strengthens the checks an
 scores are not directly comparable to earlier results. `repeated-lines` counts only lines of at least 40 characters, so
 repetitive generated code no longer trips it. Functional checks cannot
 prove complexity claims. The tracked
-[agent benchmark fixtures](./model--quality/model--quality.agent.yml) contain
+[agent benchmark fixtures](../profiles/model--quality.agent.yml) contain
 the earlier Pi batch and board prompts, starting files, and separate hidden
 checks; keep hidden checks outside the agent workspace and execute generated code
 only in an appropriately isolated environment.

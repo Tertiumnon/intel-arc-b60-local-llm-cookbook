@@ -35,7 +35,7 @@ test("the shipped suite is three easy, three medium and three complex tasks", as
   // the imported benchmark tasks are not part of it. `tasks:import` widens the file on purpose, and this test is what
   // makes that a review step instead of a silent change. It is also what keeps `complexTierSize` - the bound `--limit`
   // and the complex comparison default are checked against - honest.
-  const tasks = await loadYaml<Task[]>("scripts/model--quality/model--quality.task.yml");
+  const tasks = await loadYaml<Task[]>("profiles/model--quality.task.yml");
   const tiers = new Map<string, string[]>();
   for (const task of tasks) tiers.set(task.group ?? "easy", [...tiers.get(task.group ?? "easy") ?? [], task.id]);
   expect([...tiers.keys()].sort()).toEqual(["complex", "easy", "medium"]);
@@ -107,7 +107,7 @@ test("the default output cap clears the largest recorded answer and the default 
 });
 
 test("commit check requires both changes and allows conventional custom types", async () => {
-  const tasks = await loadYaml<Task[]>("scripts/model--quality/model--quality.task.yml");
+  const tasks = await loadYaml<Task[]>("profiles/model--quality.task.yml");
   const task = tasks.find((entry) => entry.id === "commit-login");
   if (!task) throw new Error("Missing commit-login task");
   expect(checkCommit(task, "feat: x")).toBe(false);

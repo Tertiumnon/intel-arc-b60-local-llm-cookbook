@@ -34,7 +34,7 @@ const presetsFile = path.join(root, "profiles", "model--switch.preset.yml");
 type Options = { matrix: string; only: readonly string[]; updates: boolean; keepGoing: boolean; dryRun: boolean; yes: boolean; resume?: string | true };
 
 const parseOptions = (argv: readonly string[]): Options => {
-  const options: Options = { matrix: "scripts/benchmark--suite/benchmark--suite.matrix.yml", only: [], updates: true, keepGoing: false, dryRun: false, yes: false };
+  const options: Options = { matrix: "profiles/benchmark--suite.matrix.yml", only: [], updates: true, keepGoing: false, dryRun: false, yes: false };
   for (const arg of argv) {
     if (arg === "--dry-run") options.dryRun = true;
     else if (arg === "--no-updates" || arg === "--skip-updates") options.updates = false;
@@ -192,7 +192,7 @@ const main = async (): Promise<void> => {
   try {
     raw = await readFile(matrixFile, "utf8");
   } catch {
-    throw new Error(`No plan file at ${matrixFile} - copy scripts/benchmark--suite/benchmark--suite.matrix.yml and edit it`);
+    throw new Error(`No plan file at ${matrixFile} - copy profiles/benchmark--suite.matrix.yml and edit it`);
   }
   const all = parseMatrix(YAML.parse(raw));
   const plan = options.only.length ? all.filter((entry) => options.only.includes(entry.name)) : all;
