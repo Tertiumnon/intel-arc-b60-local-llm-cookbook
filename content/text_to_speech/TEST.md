@@ -36,4 +36,4 @@ curl http://<server>:8080/v1/audio/speech -H "Content-Type: application/json" \
 ## Pass criteria
 
 One English and one other-language sentence play back correctly, and the service returns to the language model
-with `bun run switch --service=strata --model=coder:IQ1_M`.
+with `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL`.

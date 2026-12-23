@@ -41,7 +41,7 @@ After any helper change, mirror it to the host with `bun run install:server` (dr
 
 ## The quick path: a new Strata model
 
-Strata is the only engine that maps a `family:quant` spec (`coder:IQ1_M`) to a server tag, and it is
+Strata is the only engine that maps a `family:quant` spec (`qwen4:UD-Q4_K_XL`) to a server tag, and it is
 table-driven — one registry entry is the single source of truth. The shortest correct sequence:
 
 1. **Install on the server first.** The helper refuses a tag whose files are absent, so the files
@@ -73,7 +73,7 @@ Pick the sub-path that matches the engine.
    newer engine (gate below). The fit/measured history belongs in this entry's comment — the menu
    derives its rows from here and carries no knowledge of its own.
 3. **Widen the helper's `TAG`** only if needed. A new quant of an existing family usually already
-   matches (`coder-iq2_xs` does); a new family needs a new alternative in the regex. The helper is
+   matches (the `qwen4-gsq:IQ3_XXS` entry's tag does); a new family needs a new alternative in the regex. The helper is
    the authority: a tag it does not accept is refused even when the client builds it.
 4. **Add a preset** to `model--switch.preset.yml` only if you want `bun run switch --preset=<name>`; the
    `switch:coding` Strata rows come from the registry automatically.

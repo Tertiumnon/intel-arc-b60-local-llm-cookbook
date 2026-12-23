@@ -17,8 +17,8 @@ One uncached 30,021-token prompt returned `READY` in both configurations: the ex
 ## 1. Switch and check
 
 ```bash
-bun run switch --service=strata --model=coder:IQ1_M
-bun run list                    # expect qwen3.8-flash-next-coder-iq1_m, n_ctx 131072
+bun run switch --service=strata --model=qwen4:UD-Q4_K_XL
+bun run list                    # expect the served model's id and its context
 ```
 
 ## 2. Speed

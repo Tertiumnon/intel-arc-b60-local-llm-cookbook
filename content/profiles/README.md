@@ -15,8 +15,6 @@ the profile.
 | llama.cpp | Signal-3.8-27B Terse Coder | i1-Q4_K_M | [llama--signal-3.8-27b-terse-coder--q4_k_m.md](./llama--signal-3.8-27b-terse-coder--q4_k_m.md) | measured, 35.2–37.4 tok/s |
 | llama.cpp | Qwen3.8-27B | UD-Q4_K_XL | [llama--qwen3.8-27b--q4_k_xl.md](./llama--qwen3.8-27b--q4_k_xl.md) | measured; server stopped at 131K |
 | llama.cpp | Qwen3-TTS-12Hz-1.7B | Q8_0 | [llama--qwen3-tts-12hz-1.7b--q8_0.md](./llama--qwen3-tts-12hz-1.7b--q8_0.md) | wired, untested |
-| Strata | Qwen3.8-Flash-Next-397B | IQ1_M | [strata--qwen3.8-397b--iq1_m.md](./strata--qwen3.8-397b--iq1_m.md) | measured, 28–39 tok/s |
-| Strata | Qwen3.8-Flash-Next-397B | IQ2_XS | [strata--qwen3.8-397b--iq2_xs.md](./strata--qwen3.8-397b--iq2_xs.md) | measured, 50.7 tok/s |
 | Strata | Inkling-2-Mini | SQ-20 | [strata--inkling-2-mini--sq-20.md](./strata--inkling-2-mini--sq-20.md) | wired, untested |
 | Strata | Qwen4-35B-A3B | UD-Q4_K_XL | [strata--qwen4-35b-a3b--ud-q4_k_xl.md](./strata--qwen4-35b-a3b--ud-q4_k_xl.md) | measured, 54.8 tok/s @131K |
 | Strata | Qwen4-35B-A3B | IQ3_XXS (GSQ-RCO) | [strata--qwen4-35b-a3b--iq3_xxs.md](./strata--qwen4-35b-a3b--iq3_xxs.md) | wired, untested |
@@ -25,4 +23,3 @@ the profile.
 | xe-serve | Qwen4-35B-A3B | EXL3 3.65bpw | [xe-serve--qwen4-35b-a3b--exl3-3.65.md](./xe-serve--qwen4-35b-a3b--exl3-3.65.md) | measured, 89.1 tok/s @131K |
 | xe-serve | Muse-Glimmer-1.5-30B | INT4 QAT | [xe-serve--muse-glimmer-1.5-30b--int4.md](./xe-serve--muse-glimmer-1.5-30b--int4.md) | measured, 87.4 tok/s @131K |
 | arcis | Qwen4-35B-A3B | W4A16 g64 | [arcis--qwen4-35b-a3b--w4a16.md](./arcis--qwen4-35b-a3b--w4a16.md) | measured, 114.1 tok/s @131K |
-| OpenVINO Model Server | Qwen3-Coder-30B-A3B | int4-ov | [openvino--qwen3-coder-30b-a3b--int4.md](./openvino--qwen3-coder-30b-a3b--int4.md) | archived, untested |

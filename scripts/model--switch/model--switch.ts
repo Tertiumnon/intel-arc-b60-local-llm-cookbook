@@ -431,7 +431,8 @@ fi
     display = splitQuant(modelArg);
   } else {
     if (service !== "openvino") throw new Error(`unknown service ${service}; use --service=${services.join("|")}`);
-    const selected = modelArg ?? "OpenVINO/Qwen3-Coder-30B-A3B-Instruct-int4-ov";
+    if (!modelArg) throw new Error("openvino requires --model=OpenVINO/REPO; the archived service has no default pack any more");
+    const selected = modelArg;
     if (!selected.startsWith("OpenVINO/") || !safeRepo.test(selected)) throw new Error("openvino --model must be an OpenVINO/REPO Hugging Face model");
     const result = await helper(["sudo", "-n", HELPER, "--service", "openvino", selected]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? selected;

@@ -68,7 +68,7 @@ upload dates do not establish when the LoRAs were originally trained.
 Image generation stops the language model. Go back with any `switch:*` command:
 
 ```bash
-bun run switch --service=strata --model=coder:IQ1_M
+bun run switch --service=strata --model=qwen4:UD-Q4_K_XL
 ```
 
 Download more models by adding an entry to [scripts/image--download/image--download.model.yml](../../scripts/image--download/image--download.model.yml)

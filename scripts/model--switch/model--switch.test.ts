@@ -175,14 +175,6 @@ test("coding engines group models by engine with recommended and max contexts", 
   }
   expect(presetData["terse"]?.profile).toBeUndefined();
   const strata = engines[1].models;
-  const coder = strata[0];
-  expect(coder.recommended).toBe(131072);
-  expect(coder.max).toBe(131072);
-  expect(coder.contexts).toEqual([32768, 65536, 131072]);
-  expect(codingArgs(coder, 65536)).toEqual(["--service=strata", "--model=coder:IQ1_M", "--context=65536"]);
-  expect(codingArgs(coder, 131072)).toEqual(["--service=strata", "--model=coder:IQ1_M", "--context=131072"]);
-  // No installed config exists for these, so the menu must not offer them.
-  expect(() => codingArgs(coder, 262144)).toThrow();
   const xenithium = engines[2].models;
   expect(xenithium).toHaveLength(2);
   expect(xenithium[0]?.contexts).toEqual([32768, 65536, 131072, 262144]);

@@ -18,7 +18,7 @@ the repo files before adding it.
 ```bash
 bun run switch:list                          # presets: context, MTP, tested or not
 bun run switch --preset=qwen4-strata                   # run a preset
-bun run switch --service=strata --model=coder:IQ1_M                        # code model, see ../code_generation
+bun run switch --service=strata --model=qwen4:UD-Q4_K_XL                        # code model, see ../code_generation
 ```
 
 Each switch stops the other services, downloads a missing file to `/models/gguf`, checks health,

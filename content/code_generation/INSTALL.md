@@ -1,7 +1,7 @@
 # Code generation: install
 
 Coding assistant for VS Code, the Pi agent and other OpenAI-compatible clients. Default model:
-**Strata Flash-Next Coder IQ1_M** at 131K context. Evidence and limitations:
+**Strata Qwen4-35B-A3B UD-Q4_K_XL** at 131K context. Evidence and limitations:
 [recommendations.md](../recommendations.md).
 
 ## 1. Base setup
@@ -19,7 +19,7 @@ bun run install:units -- --apply
 ## 2. Install the model
 
 ```bash
-bun run switch --service=strata --model=coder:IQ1_M
+bun run switch --service=strata --model=qwen4:UD-Q4_K_XL
 bun run pi
 ```
 
@@ -27,7 +27,7 @@ The first Strata switch clones and builds [Strata](https://github.com/Niko1221/S
 
 ## 3. Options after install
 
-Strata config is `/models/Strata/strata-coder-iq1_m.json` (backups `*.before-*`). The switch sets:
+Strata config is `/models/Strata/strata-qwen4-ud-q4_k_xl.json` (backups `*.before-*`). The switch sets:
 
 | Setting | Value |
 |---|---|
@@ -41,7 +41,7 @@ A request's own values override these defaults. Avoid `high` on long prompts.
 
 - **VS Code Chat:** the switch writes the `arc-b60--strata` provider; manual steps are in [clients.md](../clients.md).
 - **Pi agent:** `bun run pi`, then `pi`. Repeat setup after switching the served model.
-- **Pi on the AI server:** the server user's Pi profile points to Strata Flash-Next Coder IQ1_M. Its model ID and context are a snapshot; update `~/.pi/agent/models.json` and `settings.json` after changing the served model.
+- **Pi on the AI server:** the server user's Pi profile points to the served model. Its model ID and context are a snapshot; update `~/.pi/agent/models.json` and `settings.json` after changing the served model.
 - **Other:** `AI_API_URL` and `AI_API_KEY` from `.env`.
 
 Next: [TEST.md](./TEST.md), [USAGE.md](./USAGE.md).

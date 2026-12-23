@@ -40,12 +40,12 @@ test("the registry is internally consistent", () => {
 });
 
 test("strataModelFor resolves known specs and refuses everything else with the list", () => {
-  expect(strataModelFor("coder:IQ1_M").tag).toBe("coder-iq1_m");
+  expect(strataModelFor("qwen4:UD-Q4_K_XL").tag).toBe("qwen4-ud-q4_k_xl");
   expect(strataModelFor(defaultStrataSpec).spec).toBe(defaultStrataSpec);
   // A family paired with the wrong quant is not a registry entry, so it is refused here rather than reaching the
   // helper as a confusing FileNotFoundError (the old regex+cross-check pair did this by hand).
   expect(() => strataModelFor("qwen:IQ3_XXS")).toThrow("unknown Strata model");
-  expect(() => strataModelFor("qwen:IQ3_XXS")).toThrow("coder:IQ1_M");
+  expect(() => strataModelFor("qwen:IQ3_XXS")).toThrow("qwen4:UD-Q4_K_XL");
   expect(() => strataModelFor("qwen4:IQ3_XXS")).toThrow("unknown Strata model");
   // Path traversal and empty input are refused too - the registry lookup is a stricter gate than the old regex.
   expect(() => strataModelFor("../../etc/passwd")).toThrow("unknown Strata model");

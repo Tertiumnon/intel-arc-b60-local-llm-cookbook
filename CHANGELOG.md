@@ -150,6 +150,15 @@
   and no command can grow a private variant of it again. The wording is the one user-visible part; each command still
   passes its own name to the reader and throws before it acts.
 
+### Removed
+
+- **Deprecated models `qwen3.8-397b` (Strata `coder:IQ1_M` / `qwen:IQ2_XS`) and `qwen3-coder-30b-a3b` (OpenVINO).**
+  Both left the switch registry, the coding menu and the OpenVINO default (`--service=openvino` now requires an
+  explicit `--model=`; the helper's tag table is unchanged, and `defaultStrataSpec` is `qwen4:UD-Q4_K_XL`). Their
+  three `content/profiles/` files went with them, and every doc example that switched to them now names a model
+  that is still wired. Dated measurements in `content/results.md`, the recommendations history and the changelog
+  history stay.
+
 ### Fixed
 
 - **The post-switch smoke request now speaks Muse's template language.** The first Muse switch that loaded

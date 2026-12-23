@@ -7,7 +7,7 @@ the root `.env` (copy `.env.example`).
 |---|---|
 | `switch:list` | List llama presets with their measured note and whether the exact setting ran on the B60 |
 | `switch:coding` | Choose an engine, a model (MTP / expert-cache variants carry their measured remark) and a context; prints what it is about to switch to and warns when that rung was never measured |
-| `switch --service=strata --model=coder:IQ1_M` | Switch to Strata; add `--context=131072` unless the installed base config already has that `--max-context` |
+| `switch --service=strata --model=qwen4:UD-Q4_K_XL` | Switch to Strata; add `--context=131072` unless the installed base config already has that `--max-context` |
 | `switch --service=strata --model=inkling-2-mini:SQ-20` | Switch to installed Inkling SQ-20 on Strata (65K is the only installed context) |
 | `switch --service=xenithium --model=RUNNER_TAG` | Switch to an installed Xenithium runner (experimental, unmeasured) |
 | `test:model:speed` | Speed test on the served model |
@@ -200,9 +200,9 @@ context, MTP on or off, whether the exact setting was tested, and optionally `pa
 
 ```bash
 bun run switch --preset=NAME             # run a llama preset by name
-bun run switch --service=strata --model=coder:IQ1_M
+bun run switch --service=strata --model=qwen4:UD-Q4_K_XL
 bun run switch --service=xenithium --model=qwen4-35b-a3b-w4a16
-bun run switch --service=openvino --model=OpenVINO/Qwen3-Coder-30B-A3B-Instruct-int4-ov
+bun run switch --service=openvino --model=OpenVINO/<repo>   # no default pack any more
 ```
 
 A switch stops the service that currently holds port 8080. Never run it while another session is using the

@@ -17,18 +17,6 @@ import type { EngineRequirement, StrataModel } from "./model--switch.types";
 
 export const strataModels: readonly StrataModel[] = [
   {
-    spec: "coder:IQ1_M",
-    tag: "coder-iq1_m",
-    label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF (IQ1_M)",
-    contexts: [32768, 65536, 131072],
-  },
-  {
-    spec: "qwen:IQ2_XS",
-    tag: "iq2_xs",
-    label: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (IQ2_XS)",
-    contexts: [65536, 131072],
-  },
-  {
     // 131,072 and 262,144 do not fit: the engine loads 14.62 GiB of experts and the 131K KV cache pushes the
     // allocation past the 22.7 GiB B60, so the engine exits before it is ready (Dec 6, 11:03). The installed
     // variants are 57,344 (the base config, no longer a ladder size) and 65,536.
@@ -83,7 +71,7 @@ export const compareEngineVersions = (installed: string, minimum: string): numbe
 };
 
 /** The spec the switch falls back to when `--service=strata` is given with no `--model=`. */
-export const defaultStrataSpec = "coder:IQ1_M";
+export const defaultStrataSpec = "qwen4:UD-Q4_K_XL";
 
 /** Resolve a `family:quant` spec to its registry entry; an unknown spec fails here with the known ones listed. */
 export const strataModelFor = (spec: string): StrataModel => {

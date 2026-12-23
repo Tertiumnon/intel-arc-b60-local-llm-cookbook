@@ -142,7 +142,7 @@ in [scripts/README.md](../scripts/README.md#switch-setup-once).
 ```bash
 bun run switch:list               # all llama presets, tested or not
 bun run switch --preset=terse              # run a preset
-bun run switch --service=strata --model=coder:IQ1_M             # switch to Strata
+bun run switch --service=strata --model=qwen4:UD-Q4_K_XL       # switch to Strata
 ```
 
 The switch stops the other services, starts the chosen one, waits for the model,
@@ -209,18 +209,17 @@ Large models can return HTTP 503 while loading. Wait for `/health` to return 200
 
 ## 6. Strata (experimental)
 
-[Strata](https://github.com/Niko1221/Strata) runs Qwen3.8-Flash-Next Coder
-IQ1_M, Qwen3.8-Flash-Next IQ2_XS, Inkling-2-Mini SQ-20, Qwen4-35B-A3B
-(UD-Q4_K_XL) and the alesha-pro GSQ-RCO IQ3_XXS pack (uncensored, see below)
-with an OpenAI-compatible API. Source is in `/models/Strata`, model
-data in `/models/Strata-data`. The Coder uses 128K context; the others default
+[Strata](https://github.com/Niko1221/Strata) runs Inkling-2-Mini SQ-20,
+Qwen4-35B-A3B (UD-Q4_K_XL) and the alesha-pro GSQ-RCO IQ3_XXS pack (uncensored, see
+below) with an OpenAI-compatible API. Source is in `/models/Strata`, model
+data in `/models/Strata-data`. The Qwen4 pack uses 128K context; the others default
 to 64K (Inkling 57K). No images.
 
-- Config: `/models/Strata/strata-coder-iq1_m.json`. Backups are named `*.before-*`.
+- Config: `/models/Strata/strata-<tag>.json`, one per served model. Backups are named `*.before-*`.
 - Defaults: sampling `temperature` 1.0, `top_p` 0.95, `top_k` 20, `repeat_penalty` 1.05;
   `reasoning_effort` **low**; thinking budget 4,096 tokens; loop recovery on.
 - A request's own values override the defaults.
-- `bun run switch --service=strata --model=coder:IQ1_M` enables `strata.service` and disables llama.cpp.
+- `bun run switch --service=strata --model=qwen4:UD-Q4_K_XL` enables `strata.service` and disables llama.cpp.
 
 Strata's [Intel Arc notes](https://github.com/Niko1221/Strata/blob/main/docs/INTEL_ARC.md)
 cover build details.
@@ -380,7 +379,8 @@ systemctl is-enabled openvino-model-server.service   # disabled
 systemctl is-active openvino-model-server.service    # inactive
 ```
 
-Switch to it only for comparison: `bun run switch --service=openvino --model=OpenVINO/Qwen3-Coder-30B-A3B-Instruct-int4-ov`.
+Switch to it only for comparison: `bun run switch --service=openvino --model=OpenVINO/<repo>`; the service carries
+no default pack any more (Qwen3-Coder-30B-A3B was removed as deprecated).
 
 ## 8. Xenithium (experimental)
 

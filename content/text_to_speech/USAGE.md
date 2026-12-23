@@ -36,6 +36,6 @@ Output is `audio/*.wav` (git-ignored). The API is OpenAI-compatible, so other cl
 Speech and language models share the same llama service, so only one is loaded at a time:
 
 ```bash
-bun run switch --service=strata --model=coder:IQ1_M
+bun run switch --service=strata --model=qwen4:UD-Q4_K_XL
 bun run switch --preset=qwen4-strata
 ```
