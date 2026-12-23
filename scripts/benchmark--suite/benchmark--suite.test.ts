@@ -7,7 +7,7 @@ import { commandLine, sameMeasurement, knobCommands, parseMatrix, presetService,
 import type { Entry, StepResult } from "./benchmark--suite.types";
 
 const presetsFile = path.join(import.meta.dir, "..", "..", "profiles", "model--switch.preset.yml");
-const shipped = await loadYaml<unknown>(path.join(import.meta.dir, "benchmark--suite.matrix.yml"));
+const shipped = await loadYaml<unknown>(path.join(import.meta.dir, "..", "..", "profiles", "benchmark--suite.matrix.yml"));
 
 test("the shipped matrix parses against the real presets", () => {
   const entries = parseMatrix(shipped);
