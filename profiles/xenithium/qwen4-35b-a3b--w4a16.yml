@@ -1,0 +1,10 @@
+# Machine-readable serving/sampling config for this profile; narrative and B60 measurements in the .md beside this file.
+engine: xenithium
+model: qwen4-35b-a3b
+quantization: W4A16         # Wrapzii AutoRound, 15.5 GiB of experts on one card
+serving:
+  runner: qwen4-35b-a3b-w4a16
+  contexts: [32768, 65536, 131072, 262144]
+  context_env: XEN_CONTEXT
+sampling:
+  reasoning_effort: low     # low/medium/high; loops are inside the reasoning

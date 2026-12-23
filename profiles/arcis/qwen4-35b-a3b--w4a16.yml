@@ -1,0 +1,14 @@
+# Machine-readable serving/sampling config for this profile; narrative and B60 measurements in the .md beside this file.
+engine: arcis
+model: qwen4-35b-a3b
+quantization: W4A16-g64     # urakozz AutoRound; ALLOW_B60_EXPERIMENT=1, n-gram location ssd|auto (ram pins 20.8 GB)
+serving:
+  runner: qwen4-35b-w4a16
+  presets: [qwen4-arcis]    # :ctx32k/:ctx64k/base(131072)/:temp06/:effort-low/:ctx256k(untested)
+  contexts: [32768, 65536, 131072, 262144]
+  runner_flags: "--parallel 1 --spec off --max-len 131072"
+sampling:
+  thinking_budget_tokens: 8192   # the loop fix: cap per request, not penalties
+  temperature: 1.0               # checkpoint generation_config.json
+  top_p: 0.95
+  top_k: 20

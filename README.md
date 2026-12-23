@@ -62,7 +62,7 @@ Other scripts:
 - [Scripts](./scripts/README.md)
 - [Recommendations](./content/recommendations.md)
 - [Results](./content/results.md)
-- [Profiles: recommended params per engine/model/quant](./content/profiles/)
+- [Profiles: recommended params per engine/model/quant](./profiles/)
 
 ## Support
 

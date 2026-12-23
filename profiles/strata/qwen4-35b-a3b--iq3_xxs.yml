@@ -1,0 +1,16 @@
+# Machine-readable serving/sampling config for this profile; narrative and B60 measurements in the .md beside this file.
+engine: strata
+model: qwen4-35b-a3b
+quantization: IQ3_XXS       # GSQ-RCO (alesha-pro uncensored pack); engine floor 0.1.83, strata-q4-lite component
+serving:
+  spec: qwen4-gsq:IQ3_XXS
+  presets: [qwen4-gsq-strata]
+  contexts: [131072]
+sampling:                   # Strata config baked by scripts/model--switch/model--switch.ts
+  temperature: 1.0
+  top_p: 0.95
+  top_k: 20
+  repeat_penalty: 1.05
+  repeat_last_n: 256
+  reasoning_budget_tokens: 4096
+  reasoning_loop_recovery: recover

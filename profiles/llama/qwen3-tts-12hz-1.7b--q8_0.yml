@@ -1,0 +1,8 @@
+# Machine-readable serving/sampling config for this profile; narrative and B60 measurements in the .md beside this file.
+engine: llama-cpp
+model: qwen3-tts-12hz-1.7b
+quantization: Q8_0
+serving:
+  presets: [tts-qwen3]      # llama tts service on port 8080; bun run switch:tts
+  context: 4096
+sampling: {}                # no llama.cpp sampling published for TTS; checkpoint generate_config.json defaults

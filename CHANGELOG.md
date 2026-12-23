@@ -4,7 +4,7 @@
 
 ### Added
 
-- **`content/profiles/`: recommended params per engine--model--quant.** Researched 2026-12-22 from the model cards and
+- **`profiles/`: recommended params per engine--model--quant.** Researched 2026-12-22 from the model cards and
   engine docs (llama.cpp, Strata, Xenithium, xe-serve, arcis, OpenVINO). One profile per wired combination records
   the upstream-recommended vs actually-used settings and the measurements taken on this B60 (22.71 GiB, 30 GiB RAM),
   with links into `content/results.md`. Linked from `content/models.md` and the README
@@ -155,7 +155,7 @@
 - **Deprecated models `qwen3.8-397b` (Strata `coder:IQ1_M` / `qwen:IQ2_XS`) and `qwen3-coder-30b-a3b` (OpenVINO).**
   Both left the switch registry, the coding menu and the OpenVINO default (`--service=openvino` now requires an
   explicit `--model=`; the helper's tag table is unchanged, and `defaultStrataSpec` is `qwen4:UD-Q4_K_XL`). Their
-  three `content/profiles/` files went with them, and every doc example that switched to them now names a model
+  three `profiles/` files went with them, and every doc example that switched to them now names a model
   that is still wired. Dated measurements in `content/results.md`, the recommendations history and the changelog
   history stay.
 

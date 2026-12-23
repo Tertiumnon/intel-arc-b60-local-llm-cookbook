@@ -7,7 +7,7 @@ This guide compares models for Intel Arc Pro B60 GPUs, with recommendations for 
 
 For current serving steps, see the [Intel SYCL Usage guide](./setup.md). Recommended params per
 engine/model (upstream vs used here, with VRAM/RAM fit for this B60) are collected in
-[profiles/](./profiles/).
+[profiles/](../profiles/).
 For connecting clients, see the [Clients Guide](./clients.md).
 Local speed measurements and published scores are in
 [Speed Test Results](./results.md).

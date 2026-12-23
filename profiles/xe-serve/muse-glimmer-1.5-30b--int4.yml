@@ -1,0 +1,11 @@
+# Machine-readable serving/sampling config for this profile; narrative and B60 measurements in the .md beside this file.
+engine: xe-serve
+model: muse-glimmer-1.5-30b
+quantization: INT4          # Meta W4A8 QAT + official DFlash-2 drafter, int4 KV
+serving:
+  runner: muse-glimmer-30b-int4
+  contexts: [32768, 65536, 131072]
+  context_env: XES_CONTEXT
+sampling:
+  top_k: 64
+  reasoning_effort: low

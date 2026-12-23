@@ -1,0 +1,11 @@
+# Machine-readable serving/sampling config for this profile; narrative and B60 measurements in the .md beside this file.
+engine: xenithium
+model: muse-glimmer-1.5-30b
+quantization: GPTQ-Int4-g128  # muni501 bake + DFlash-2 assistant; vision off on this card
+serving:
+  runner: muse-glimmer-30b-gptq-int4
+  contexts: [32768, 65536, 131072]
+  context_env: XEN_CONTEXT
+sampling:
+  top_k: 64                 # Muse recipe; reasoning_effort low/medium/high/xhigh only
+  reasoning_effort: low

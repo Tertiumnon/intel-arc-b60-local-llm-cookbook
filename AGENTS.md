@@ -7,9 +7,10 @@ drive the server over SSH and call its API on port `8080`.
 ## Layout
 
 - `content/` — the published docs. `setup.md` is the entry point, then `models`, `clients`,
-  `recommendations`, `results`, and `profiles/` (one file per engine--model--quant: recommended params, what
-  is used here, and the B60 measurements). Per task: `text_generation/`, `code_generation/`, `image_generation/`,
+  `recommendations`, `results`. Per task: `text_generation/`, `code_generation/`, `image_generation/`,
   `3d_generation/`, `text_to_speech/`, each with `INSTALL.md`, `TEST.md`, `USAGE.md`. Change docs together with the code they describe.
+- `profiles/` — one directory per engine, holding one pair per engine--model--quant: a `.md` narrative
+  (recommended params, what is used here, B60 measurements) and a `.yml` with the serving/sampling config.
 - `scripts/` — Bun + TypeScript commands, one directory each, named `area--action/area--action.ts`
   (`model--switch`, `model--test`, `image--start`, ...). Run them through `package.json` scripts. Two of them are shared
   rather than commands: `ssh--run/` is the only way a script reaches the server (alias validation, one runner,
