@@ -11,6 +11,7 @@ import { smokeEffort } from "./model--switch.coding";
 import { compareEngineVersions, defaultStrataSpec, strataModelFor } from "./model--switch.registry";
 import { paramsText, validateParams, type RequestParams } from "./model--switch.params";
 import { displayName, splitQuant, type DisplayParts } from "./model--switch.display";
+import { profileFileFor, recordSwitch } from "./model--switch.profile";
 
 const root = path.resolve(import.meta.dir, "../..");
 const envFile = path.join(root, ".env");
@@ -446,6 +447,10 @@ fi
     return;
   }
   await checkModel(url, id, service);
+  // Record what actually ran in the matching profile yml (preset name, Strata spec or runner tag locate it).
+  const identifier = presetName ?? modelArg ?? "";
+  const profileFile = await profileFileFor(service, identifier);
+  if (profileFile) await recordSwitch(profileFile, identifier, context);
   if (benchmark) {
     console.log(`Selected ${service}: ${description}${details}; client settings left unchanged`);
     return;

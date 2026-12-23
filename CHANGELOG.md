@@ -19,6 +19,11 @@
   providers are now `arc-b60--{engine}` (old `Arc B60 ({engine})` / `Strata (Arc B60)` names still migrate). Not
   run on the real server yet.
 
+- **The switch records what it ran into `profiles/`.** After a successful switch, `model--switch.ts` writes a
+  `current:` block (identifier, context, date) into the matching `profiles/<engine>/<model>--<quant>.yml`, located by
+  llama preset name, Strata spec or runner tag; a line-based rewrite keeps the comments above the block and replaces
+  any earlier `current:`. `scripts/model--switch/model--switch.profile.ts` holds the lookup and the rewrite.
+
 - **Muse Glimmer 1.5 30B on Xenithium (port branch, measured 2026-12-22).** The checkout moved from the `v0.3.1` tag to the
   head of [PR #96](https://github.com/Niluthon/Xenithium/pull/96) (`muse-glimmer-1.5-30b`, `e3045f1` — a `muse_glimmer`
   arch on the qwen35 runtime with a 50-block ViT-G/14 vision tower) and the `xenithium:beta` image was rebuilt from it.
