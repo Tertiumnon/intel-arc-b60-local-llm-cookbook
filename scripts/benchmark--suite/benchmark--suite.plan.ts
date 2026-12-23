@@ -11,7 +11,7 @@ export const parseMatrix = (raw: unknown): readonly Entry[] => {
   }
   const entries = (raw as Matrix).entries;
   if (!entries.length) throw new Error("The matrix has no entries; add at least one configuration to measure");
-  const presets = new Map(Object.entries(loadPresets(path.join(import.meta.dir, "..", "model--switch", "model--switch.preset.yml"))));
+  const presets = new Map(Object.entries(loadPresets(path.join(import.meta.dir, "..", "..", "profiles", "model--switch.preset.yml"))));
   const seen = new Set<string>();
   for (const entry of entries) {
     if (!entry.name || !/^[a-z0-9][a-z0-9._-]*$/.test(entry.name)) {
@@ -52,7 +52,7 @@ export const presetService = (file: string, name: string): string => {
   const preset = presets[name];
   if (!preset) throw new Error(`Unknown preset ${name} - run: bun run switch:list`);
   const service = preset.service;
-  if (typeof service !== "string" || !service) throw new Error(`Preset ${name} has no service in scripts/model--switch/model--switch.preset.yml`);
+  if (typeof service !== "string" || !service) throw new Error(`Preset ${name} has no service in profiles/model--switch.preset.yml`);
   return service;
 };
 

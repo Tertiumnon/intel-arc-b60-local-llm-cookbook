@@ -72,7 +72,7 @@ const main = async (): Promise<void> => {
   const seed = options.has("seed") ? Number(options.get("seed")) : sampling.seed;
   if (!Number.isSafeInteger(seed) || seed < 1) throw new Error("Invalid --seed - choose a positive integer");
   if (!["low", "medium", "high", "xhigh"].includes(effort) || !Number.isInteger(limit) || limit < 1 || limit > complexTasks.length || !Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error("Invalid effort, limit or temperature - see benchmark usage");
-  const presets = await loadYaml<Parameters<typeof codingModels>[0]>(path.join(import.meta.dir, "../model--switch/model--switch.preset.yml"));
+  const presets = await loadYaml<Parameters<typeof codingModels>[0]>(path.join(import.meta.dir, "..", "..", "profiles", "model--switch.preset.yml"));
   const choices: Choice[] = codingModels(presets).filter((choice) => !options.has("models") || choice.label.toLowerCase().includes(options.get("models")!.toLowerCase()));
   if (!choices.length) throw new Error("No model choices match --models - check switch:coding");
   const directory = path.resolve("test-results/quality");

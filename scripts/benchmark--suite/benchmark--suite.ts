@@ -29,7 +29,7 @@ import type { Entry, StepResult, SuiteRun, UpdatePhase } from "./benchmark--suit
 
 const root = path.resolve(import.meta.dir, "../..");
 const runsLog = path.join(root, "test-results", "runs.jsonl");
-const presetsFile = path.join(root, "scripts", "model--switch", "model--switch.preset.yml");
+const presetsFile = path.join(root, "profiles", "model--switch.preset.yml");
 
 type Options = { matrix: string; only: readonly string[]; updates: boolean; keepGoing: boolean; dryRun: boolean; yes: boolean; resume?: string | true };
 

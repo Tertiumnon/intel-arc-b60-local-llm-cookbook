@@ -26,7 +26,7 @@ test("preset params are request fields the engines accept, and nothing else", ()
 test("every arcis preset carries the loop cut it was measured with", async () => {
   // The thinking budget is the only repetition-loop setting this engine has been shown to honour, so it is no longer
   // hidden in the client: it is a field on each arcis preset, and the two loop-test presets vary one knob at a time.
-  const presets = await loadYaml<Record<string, { service?: string; params?: Record<string, number | string>; tested?: boolean }>>("scripts/model--switch/model--switch.preset.yml");
+  const presets = await loadYaml<Record<string, { service?: string; params?: Record<string, number | string>; tested?: boolean }>>("profiles/model--switch.preset.yml");
   const arcis = Object.entries(presets).filter(([, preset]) => preset.service === "arcis");
   expect(arcis.length).toBeGreaterThanOrEqual(4);
   for (const [name, preset] of arcis) {
@@ -53,7 +53,7 @@ test("every service the client names exists in the root helper and in the preset
   for (const service of services) {
     expect(map).toContain(`"${service}":`);
   }
-  const presets = await loadYaml<Record<string, unknown>>("scripts/model--switch/model--switch.preset.yml");
+  const presets = await loadYaml<Record<string, unknown>>("profiles/model--switch.preset.yml");
   for (const [name, setting] of Object.entries(presets)) {
     if (typeof setting !== "object" || setting === null) continue;
     const service = (setting as { service?: string }).service;
@@ -85,7 +85,7 @@ test("the client dispatches every service instead of falling through to openvino
 test("every Strata model carries its context explicitly at every rung", async () => {
   // 2026-12-14: the menu's recommended rung was served at the base config's --max-context (Qwen4 at 65,536) because
   // Strata takes its size from --context and nothing said what to pass. No engine may rely on that default here.
-  const presets = await loadYaml<Parameters<typeof codingEngines>[0]>("scripts/model--switch/model--switch.preset.yml");
+  const presets = await loadYaml<Parameters<typeof codingEngines>[0]>("profiles/model--switch.preset.yml");
   for (const model of codingEngines(presets)[1]?.models ?? []) {
     for (const context of model.contexts) {
       const args = codingArgs(model, context);
@@ -95,7 +95,7 @@ test("every Strata model carries its context explicitly at every rung", async ()
 });
 
 test("coding engines group models by engine with recommended and max contexts", async () => {
-  const presets = await loadYaml<Parameters<typeof codingEngines>[0]>("scripts/model--switch/model--switch.preset.yml");
+  const presets = await loadYaml<Parameters<typeof codingEngines>[0]>("profiles/model--switch.preset.yml");
   const engines = codingEngines(presets);
   expect(engines.map((engine) => engine.label)).toEqual([
     "llama.cpp",

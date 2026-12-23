@@ -204,7 +204,7 @@ const main = async (): Promise<void> => {
   const host = sshHost();
   const detected = await detectHardware(host);
   const hardware = describeHardware(detected);
-  const presets = await loadYaml<Record<string, Preset | string>>(new URL("./model--switch.preset.yml", import.meta.url));
+  const presets = await loadYaml<Record<string, Preset | string>>(new URL("../../profiles/model--switch.preset.yml", import.meta.url));
   const engines = codingEngines(presets);
   const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
   const lines = input[Symbol.asyncIterator]();

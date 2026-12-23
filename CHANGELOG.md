@@ -124,6 +124,11 @@
 
 ### Changed
 
+- **The switch's configs moved into `profiles/`.** `model--switch.preset.yml` and `model--switch.sampling.yml` now
+  live at the `profiles/` root next to the per-engine ymls; every reader (switch, coding menu, quality compare,
+  benchmark suite, tests) and every docs link was repointed. A successful switch also records its context in a
+  `current:` block of the matching per-model yml.
+
 - **`bun run pi` keeps previously written models.** It used to rewrite `~/.pi/agent/models.json` from scratch with only the currently served model, so switching the server dropped every model an earlier run had written. It now merges into the existing file: the served model's entry is added or replaced in place (its context may have changed), other `arc-b60` models and other providers pass through untouched, and only the default selection in `settings.json` moves. The `.previous` backup is still written.
 
 - **One way to reach the server, one way to end a command.** Nine scripts validated `AI_SSH_HOST` with their own copy of

@@ -170,8 +170,8 @@ const checkModel = async (url: string, modelId: string, service: string): Promis
 };
 
 type Preset = { service: Service; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; profile?: string; tts?: boolean; note?: string; params?: RequestParams };
-const presetsFile = path.join(import.meta.dir, "model--switch.preset.yml");
-const samplingFile = path.join(import.meta.dir, "model--switch.sampling.yml");
+const presetsFile = path.join(import.meta.dir, "..", "..", "profiles", "model--switch.preset.yml");
+const samplingFile = path.join(import.meta.dir, "..", "..", "profiles", "model--switch.sampling.yml");
 const samplingKeys = { temperature: [0, 2], top_p: [0, 1], top_k: [1, 1000], min_p: [0, 1], presence_penalty: [-100, 100], repeat_penalty: [0, 100] } as const;
 type SamplingKey = keyof typeof samplingKeys;
 

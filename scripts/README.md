@@ -195,7 +195,7 @@ Set `AI_SSH_HOST=ai-b60` in `.env`.
 
 ## switch
 
-Presets are in [model--switch/model--switch.preset.yml](./model--switch/model--switch.preset.yml): model file,
+Presets are in [model--switch/model--switch.preset.yml](../profiles/model--switch.preset.yml): model file,
 context, MTP on or off, whether the exact setting was tested, and optionally `params`.
 
 ```bash
@@ -222,10 +222,10 @@ Each switch also writes `dist/vscode.json` (the VS Code provider) and `dist/pi.j
 (for the Pi coding agent). Both have a placeholder key.
 
 `params` are the **request fields** the switch puts on every completion for that preset, and they end up in
-`dist/pi.json` as `samplingParams`. They exist because [model--switch.sampling.yml](./model--switch/model--switch.sampling.yml) only covers
+`dist/pi.json` as `samplingParams`. They exist because [model--switch.sampling.yml](../profiles/model--switch.sampling.yml) only covers
 llama.cpp: those are server flags keyed by GGUF basename, while arcis/b70-serve takes its sampling from the
 checkpoint's `generation_config.json` and prints `temperature 1.00, top-p 0.95, top-k 20` at startup. Allowed names and
-ranges are in [model--switch.params.ts](./model--switch/model--switch.params.ts) - `temperature`, `top_p`, `top_k`,
+ranges are in [model--switch.params.ts](../profiles/model--switch.params.ts) - `temperature`, `top_p`, `top_k`,
 `min_p`, `presence_penalty`, `frequency_penalty`, `repeat_penalty`, `thinking_budget_tokens`, `reasoning_effort` -
 and anything else is refused before SSH, because a field an engine silently ignores would look like a measurement.
 An arcis switch with no preset still sends `thinking_budget_tokens: 8192`; no other engine sends anything by default.

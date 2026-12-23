@@ -6,7 +6,7 @@ import { knobs } from "../engine--tune/engine--tune.knobs";
 import { commandLine, sameMeasurement, knobCommands, parseMatrix, presetService, qualityCommand, renderPlan, renderTable, speedCommand, summariseRuns } from "./benchmark--suite.plan";
 import type { Entry, StepResult } from "./benchmark--suite.types";
 
-const presetsFile = path.join(import.meta.dir, "..", "model--switch", "model--switch.preset.yml");
+const presetsFile = path.join(import.meta.dir, "..", "..", "profiles", "model--switch.preset.yml");
 const shipped = await loadYaml<unknown>(path.join(import.meta.dir, "benchmark--suite.matrix.yml"));
 
 test("the shipped matrix parses against the real presets", () => {
