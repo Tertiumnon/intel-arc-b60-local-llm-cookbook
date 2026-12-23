@@ -39,7 +39,7 @@ The helper (`/usr/local/sbin/llama-model-switch`) must be re-copied whenever the
 
 - Keep `--parallel 1` and the `q8_0` KV cache (set by the unit; the switch keeps them).
 - Context is chosen by the preset. If a model does not load, use a smaller `ctx` preset first.
-- Per-model sampling defaults live in [model--switch.sampling.yml](../../scripts/model--switch/model--switch.sampling.yml), keyed by GGUF basename. On switch, the helper writes them as `--temp`, `--top-p`, `--top-k`, `--min-p`, `--presence-penalty` and `--repeat-penalty` flags; remove the entry (or set no keys) to fall back to llama-server defaults. Clients can still override per request.
+- Per-model sampling defaults live in the llama profile ymls (`gguf` + `sampling`), matched by GGUF basename. On switch, the helper writes them as `--temp`, `--top-p`, `--top-k`, `--min-p`, `--presence-penalty` and `--repeat-penalty` flags; remove the entry (or set no keys) to fall back to llama-server defaults. Clients can still override per request.
 - Docker images live on `/models` (bind mount `/var/lib/containerd` to `/models/containerd`),
   so a small root disk does not fill up.
 - Pull a newer llama.cpp image only on purpose (`docker pull ghcr.io/ggml-org/llama.cpp:server-intel`),

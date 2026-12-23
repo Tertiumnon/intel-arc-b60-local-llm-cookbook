@@ -8,7 +8,7 @@ SYCL Docker, one slot, 131,072 rung.
 Presets (`model--switch.preset.yml`): `qwen4-35b` (MTP off, profile `qwen4`:
 `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`), `qwen4-35b-mtp`
 (MTP on), `qwen4-35b-moe` (profile `qwen4-moe-cache`, `--moe-cache-mib 4096`).
-Sampling from `model--switch.sampling.yml` (baseline `qwen4`). Ladder: 32,768 / 65,536 /
+Sampling flags live in this profile's `.yml` (baseline `qwen4`). Ladder: 32,768 / 65,536 /
 131,072 / 262,144.
 
 ## Recommended params (upstream)

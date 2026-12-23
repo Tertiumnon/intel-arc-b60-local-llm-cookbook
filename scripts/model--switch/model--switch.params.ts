@@ -3,8 +3,8 @@
 // profiles/model--switch.params.yml; this module loads them and validates before SSH, because a field a server
 // silently ignores would look like a measurement.
 //
-// Why these live in model--switch.params.yml and not in model--switch.sampling.yml: the sampling yml holds llama.cpp
-// *server flags* keyed by GGUF basename, and only llama.cpp has them. The engines that need per-request knobs are
+// Why these live in model--switch.params.yml and not in the profile yml sampling: that block holds llama.cpp
+// *server flags* keyed by gguf, and only llama.cpp has them. The engines that need per-request knobs are
 // the ones whose defaults come from the checkpoint's own `generation_config.json` - arcis (b70-serve) prints
 // `temperature 1.00, top-p 0.95, top-k 20` at startup and takes whatever the request does not name - so the setting
 // has to travel with the model, not with the file. A preset may therefore name the sampling and the reasoning level

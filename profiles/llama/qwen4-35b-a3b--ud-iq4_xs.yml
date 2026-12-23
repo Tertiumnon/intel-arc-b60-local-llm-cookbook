@@ -1,16 +1,14 @@
-# Machine-readable serving/sampling config for this profile; narrative and B60 measurements in the .md beside this file.
+# Machine-readable serving config for this profile; narrative and B60 measurements in the .md beside this file.
+# `gguf` is what the switch matches to resolve sampling; presets/contexts are not repeated here (model--switch.preset.yml is their source).
 engine: llama-cpp
 model: qwen4-35b-a3b
 quantization: UD-IQ4_XS
-serving:
-  presets: [qwen4-35b, qwen4-35b-mtp, qwen4-35b-moe]
-  profile: qwen4            # llama preset profile: --load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU
-  contexts: [32768, 65536, 131072, 262144]
-sampling:                   # from model--switch.sampling.yml, baseline qwen4 (thinking mode)
-  temperature: 1.0
+gguf: Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+sampling: # llama.cpp server flags the switch sends on switch (thinking mode); llama-server defaults apply to fields absent here
+  temperature: 1
   top_p: 0.95
   top_k: 20
-  min_p: 0.0
-  presence_penalty: 0.0
-  repeat_penalty: 1.0
-  reasoning_effort: high    # xhigh/high/low/off; preserve_thinking on
+  min_p: 0
+  presence_penalty: 0
+  repeat_penalty: 1
+preset: qwen4-35b

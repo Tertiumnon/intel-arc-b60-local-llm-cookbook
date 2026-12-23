@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { cli } from "../cli--run/cli--run";
@@ -171,21 +171,30 @@ const checkModel = async (url: string, modelId: string, service: string): Promis
 
 type Preset = { service: Service; model: string; context: number; mtp: boolean; tested: boolean; mmproj?: string; profile?: string; tts?: boolean; note?: string; params?: RequestParams };
 const presetsFile = path.join(import.meta.dir, "..", "..", "profiles", "model--switch.preset.yml");
-const samplingFile = path.join(import.meta.dir, "..", "..", "profiles", "model--switch.sampling.yml");
+const llamaProfilesDir = path.join(import.meta.dir, "..", "..", "profiles", "llama");
 const samplingKeys = { temperature: [0, 2], top_p: [0, 1], top_k: [1, 1000], min_p: [0, 1], presence_penalty: [-100, 100], repeat_penalty: [0, 100] } as const;
 type SamplingKey = keyof typeof samplingKeys;
+type LlamaProfile = { gguf?: string; sampling?: Partial<Record<SamplingKey, number>> };
 
+/**
+ * The server-flag list for a GGUF: the `sampling` block of the llama profile yml whose `gguf` matches it, or "-"
+ * (llama-server defaults) when no profile carries flags for it. The profile ymls are the single source for sampling.
+ */
 const samplingFor = async (file: string): Promise<string> => {
-  const data = await loadYaml<Record<string, Partial<Record<SamplingKey, number>> | string>>(samplingFile);
-  const entry = data[file];
-  if (typeof entry === "string" || entry === undefined) return "-";
-  const parts = Object.entries(samplingKeys).map(([key, range]): string | null => {
-    const value = entry[key as SamplingKey];
-    if (value === undefined) return null;
-    if (!Number.isFinite(value) || value < range[0] || value > range[1]) throw new Error(`model--switch.sampling.yml ${file}.${key} must be a number in ${range[0]}..${range[1]}`);
-    return `${key}=${value}`;
-  });
-  return parts.filter((part): part is string => part !== null).join(" ") || "-";
+  const names = await readdir(llamaProfilesDir).catch(() => [] as string[]);
+  for (const name of names.filter((entry) => entry.endsWith(".yml")).sort()) {
+    const profile = await loadYaml<LlamaProfile>(path.join(llamaProfilesDir, name));
+    if (profile.gguf !== file || !profile.sampling) continue;
+    const sampling = profile.sampling;
+    const parts = Object.entries(samplingKeys).map(([key, range]): string | null => {
+      const value = sampling[key as SamplingKey];
+      if (value === undefined) return null;
+      if (!Number.isFinite(value) || value < range[0] || value > range[1]) throw new Error(`profiles/llama/${name} sampling.${key} must be a number in ${range[0]}..${range[1]}`);
+      return `${key}=${value}`;
+    });
+    return parts.filter((part): part is string => part !== null).join(" ") || "-";
+  }
+  return "-";
 };
 
 const loadPresets = async (): Promise<Record<string, Preset>> => {

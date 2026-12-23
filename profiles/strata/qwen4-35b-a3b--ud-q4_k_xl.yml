@@ -1,15 +1,6 @@
-# Machine-readable serving/sampling config for this profile; narrative and B60 measurements in the .md beside this file.
+# Machine-readable serving config for this profile; narrative and B60 measurements in the .md beside this file.
+# The Strata spec, tag, contexts and engine floor live once in model--switch.strata.yml; nothing is repeated here.
 engine: strata
 model: qwen4-35b-a3b
 quantization: UD-Q4_K_XL
-serving:
-  spec: qwen4:UD-Q4_K_XL
-  contexts: [65536, 131072]
-sampling:                   # Strata config baked by scripts/model--switch/model--switch.ts
-  temperature: 1.0
-  top_p: 0.95
-  top_k: 20
-  repeat_penalty: 1.05
-  repeat_last_n: 256
-  reasoning_budget_tokens: 4096
-  reasoning_loop_recovery: recover
+spec: qwen4:UD-Q4_K_XL

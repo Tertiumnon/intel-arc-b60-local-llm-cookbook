@@ -1,11 +1,6 @@
-# Machine-readable serving/sampling config for this profile; narrative and B60 measurements in the .md beside this file.
+# Machine-readable serving config for this profile; narrative and B60 measurements in the .md beside this file.
+# xe-serve serves the free-form runner tag `muse-glimmer-1.5-30b-int4`; measured 2026-12-21, not re-measured after the 2026-12-22 rebuild.
 engine: xe-serve
 model: muse-glimmer-1.5-30b
-quantization: INT4          # Meta W4A8 QAT + official DFlash-2 drafter, int4 KV
-serving:
-  runner: muse-glimmer-30b-int4
-  contexts: [32768, 65536, 131072]
-  context_env: XES_CONTEXT
-sampling:
-  top_k: 64
-  reasoning_effort: low
+quantization: INT4
+runner: muse-glimmer-1.5-30b-int4

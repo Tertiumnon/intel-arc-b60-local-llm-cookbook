@@ -124,10 +124,11 @@
 
 ### Changed
 
-- **The switch's configs moved into `profiles/`.** `model--switch.preset.yml` and `model--switch.sampling.yml` now
-  live at the `profiles/` root next to the per-engine ymls; every reader (switch, coding menu, quality compare,
-  benchmark suite, tests) and every docs link was repointed. A successful switch also records its context in a
-  `current:` block of the matching per-model yml.
+- **The switch's configs moved into `profiles/` and were deduplicated.** `model--switch.preset.yml`,
+  `model--switch.strata.yml`, `model--switch.params.yml` and `model--switch.constants.yml` sit at the `profiles/` root;
+  llama sampling lives once in each llama profile yml (`gguf` + `sampling`, the old `model--switch.sampling.yml` is
+  gone); the per-engine--model ymls keep identity + sampling + a `current:` block the switch records, and stop
+  repeating preset/strata facts. Every reader and docs link was repointed.
 
 - **`bun run pi` keeps previously written models.** It used to rewrite `~/.pi/agent/models.json` from scratch with only the currently served model, so switching the server dropped every model an earlier run had written. It now merges into the existing file: the served model's entry is added or replaced in place (its context may have changed), other `arc-b60` models and other providers pass through untouched, and only the default selection in `settings.json` moves. The `.previous` backup is still written.
 

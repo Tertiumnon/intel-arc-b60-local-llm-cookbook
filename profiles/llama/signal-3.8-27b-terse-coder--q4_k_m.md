@@ -5,7 +5,7 @@ Measured on this host. GGUF `agentionai/Signal-3.8-27B-GGUF:i1-Q4_K_M` (16.9 GiB
 
 ## What is wired here
 
-Preset `terse` (MTP on, 131,072). Sampling from `model--switch.sampling.yml`: the
+Preset `terse` (MTP on, 131,072). Sampling flags in this profile's `.yml`: the
 Terse-Coder author's set `temp 0.6, top_p 0.95, top_k 20, repeat_penalty 1.05` — the
 upstream Signal card also carries `min_p 0.05, presence_penalty 1.0` and asks for
 `--no-spec-draft-backend-sampling` on recent mainline MTP; that flag is **not** passed

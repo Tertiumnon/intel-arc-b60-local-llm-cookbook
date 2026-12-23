@@ -1,10 +1,6 @@
-# Machine-readable serving/sampling config for this profile; narrative and B60 measurements in the .md beside this file.
+# Machine-readable serving config for this profile; narrative and B60 measurements in the .md beside this file.
+# Xenithium serves the free-form runner tag `qwen4-35b-w4a16`; context comes from XEN_CONTEXT, never a runner argument.
 engine: xenithium
 model: qwen4-35b-a3b
-quantization: W4A16         # Wrapzii AutoRound, 15.5 GiB of experts on one card
-serving:
-  runner: qwen4-35b-a3b-w4a16
-  contexts: [32768, 65536, 131072, 262144]
-  context_env: XEN_CONTEXT
-sampling:
-  reasoning_effort: low     # low/medium/high; loops are inside the reasoning
+quantization: W4A16
+runner: qwen4-35b-w4a16

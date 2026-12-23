@@ -222,7 +222,7 @@ Each switch also writes `dist/vscode.json` (the VS Code provider) and `dist/pi.j
 (for the Pi coding agent). Both have a placeholder key.
 
 `params` are the **request fields** the switch puts on every completion for that preset, and they end up in
-`dist/pi.json` as `samplingParams`. They exist because [model--switch.sampling.yml](../profiles/model--switch.sampling.yml) only covers
+`dist/pi.json` as `samplingParams`. They exist because per-profile sampling only covers
 llama.cpp: those are server flags keyed by GGUF basename, while arcis/b70-serve takes its sampling from the
 checkpoint's `generation_config.json` and prints `temperature 1.00, top-p 0.95, top-k 20` at startup. Allowed names and
 ranges are in [model--switch.params.ts](../profiles/model--switch.params.ts) - `temperature`, `top_p`, `top_k`,

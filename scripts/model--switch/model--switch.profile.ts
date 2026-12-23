@@ -14,8 +14,9 @@ const ENGINE_OF: Record<string, string> = {
   arcis: "arcis",
 };
 
-type ProfileServing = { presets?: string[]; spec?: string; runner?: string };
-type Profile = { serving?: ProfileServing };
+// The one-field locator each profile yml carries (a llama preset name, a Strata spec or a runner tag) so a switch can
+// find its own profile; the config facts themselves live once in the preset/strata/params ymls or the .md narrative.
+type Profile = { preset?: string; spec?: string; runner?: string };
 
 /** The profile yml whose serving block claims this switch identifier (a llama preset name, a Strata spec or a runner tag). */
 export const profileFileFor = async (service: string, identifier: string): Promise<string | undefined> => {
@@ -24,8 +25,8 @@ export const profileFileFor = async (service: string, identifier: string): Promi
   const dir = path.join(PROFILES, engine);
   const names = await readdir(dir).catch(() => [] as string[]);
   for (const name of names.filter((file) => file.endsWith(".yml")).sort()) {
-    const serving = (await loadYaml<Profile>(path.join(dir, name))).serving;
-    if (serving?.presets?.includes(identifier) || serving?.spec === identifier || serving?.runner === identifier) {
+    const profile = await loadYaml<Profile>(path.join(dir, name));
+    if (profile.preset === identifier || profile.spec === identifier || profile.runner === identifier) {
       return path.join(dir, name);
     }
   }

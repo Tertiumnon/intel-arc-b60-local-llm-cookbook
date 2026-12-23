@@ -1,12 +1,12 @@
-# Machine-readable serving/sampling config for this profile; narrative and B60 measurements in the .md beside this file.
+# Machine-readable serving config for this profile; narrative and B60 measurements in the .md beside this file.
+# `gguf` is what the switch matches to resolve sampling; presets/contexts are not repeated here (model--switch.preset.yml is their source).
 engine: llama-cpp
 model: signal-3.8-27b-terse-coder
-quantization: i1-Q4_K_M
-serving:
-  presets: [terse]
-  contexts: [32768, 65536, 131072, 262144]
-sampling:                   # Terse-Coder author's set; no min_p (vLLM rejects it under MTP spec decode)
+quantization: Q4_K_M
+gguf: Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf
+sampling: # the model card's flags; no min_p under MTP
   temperature: 0.6
   top_p: 0.95
   top_k: 20
   repeat_penalty: 1.05
+preset: terse

@@ -1,10 +1,6 @@
-# Machine-readable serving/sampling config for this profile; narrative and B60 measurements in the .md beside this file.
+# Machine-readable serving config for this profile; narrative and B60 measurements in the .md beside this file.
+# xe-serve serves the free-form runner tag `qwen4-35b-exl3-3.65`; the rung ladder is in the runner args.
 engine: xe-serve
 model: qwen4-35b-a3b
 quantization: EXL3-3.65
-serving:
-  runner: qwen4-35b-exl3-3.65
-  contexts: [32768, 65536, 131072]
-  context_env: XES_CONTEXT   # runner refuses above XES_MAX_CONTEXT
-sampling:
-  reasoning_effort: low     # measured with reasoning off at 131,072 (6/10 basic)
+runner: qwen4-35b-exl3-3.65

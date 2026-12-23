@@ -249,7 +249,7 @@ those are not verified B60 server settings.
 
 How the values are provided:
 
-- **llama.cpp via the switch:** [scripts/model--switch/model--switch.sampling.yml](../scripts/model--switch/model--switch.sampling.yml)
+- **llama.cpp via the switch:** the profile ymls under [profiles/llama/](../profiles/llama/) (`gguf` + `sampling`)
   maps each GGUF basename to flags the switch helper writes into `llama-cpp.service`
   (`--temp`, `--top-p`, `--top-k`, `--min-p`, `--presence-penalty`, `--repeat-penalty`).
   Clients can still override them per request.
