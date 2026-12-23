@@ -45,8 +45,10 @@ const providers = (config.provider as Record<string, Record<string, unknown>> | 
 const engine = engineFromOwnedBy(model.owned_by);
 const providerKey = engine ? `arc-b60--${engine}` : "arc-b60";
 const provider = providers[providerKey] ?? {};
-const models = { ...((provider.models as Record<string, unknown> | undefined) ?? {}), [model.id]: { name: displayNameFromId(engine, model.id), limit: { context: contextWindow, output: Math.min(32768, Math.floor(contextWindow / 4)) } } };
-// Make the served model the default, as pi does; other providers pass through untouched.
+// Only the served model is stored per provider: switching re-saves this GPU's map and drops what it no longer
+// serves; other providers (e.g. the other GPU's) pass through untouched.
+const models = { [model.id]: { name: displayNameFromId(engine, model.id), limit: { context: contextWindow, output: Math.min(32768, Math.floor(contextWindow / 4)) } } };
+// Make the served model the default, as pi does.
 const next: Record<string, unknown> = {
   ...config,
   provider: { ...providers, [providerKey]: { ...provider, npm: "@ai-sdk/openai-compatible", name: providerKey, options: { baseURL: baseUrl, apiKey }, models } },

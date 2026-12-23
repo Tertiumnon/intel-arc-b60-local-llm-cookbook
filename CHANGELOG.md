@@ -124,6 +124,12 @@
 
 ### Changed
 
+- **Client configs keep one active model per GPU.** `bun run pi` and `bun run opencode`
+  re-save the served provider's model list/map on every run and drop the models an
+  earlier switch wrote for that provider (and its stale thinking levels); other
+  providers, e.g. the other GPU host's, pass through untouched. `.previous` backups
+  unchanged.
+
 - **The switch's configs moved into `profiles/` and were deduplicated.** `model--switch.preset.yml`,
   `model--switch.strata.yml`, `model--switch.params.yml` and `model--switch.constants.yml` sit at the `profiles/` root;
   llama sampling lives once in each llama profile yml (`gguf` + `sampling`, the old `model--switch.sampling.yml` is

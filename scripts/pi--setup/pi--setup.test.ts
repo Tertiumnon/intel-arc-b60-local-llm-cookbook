@@ -27,7 +27,7 @@ test("setup selects the served model and preserves existing Pi settings", async 
   }
 });
 
-test("setup keeps previously written models and other providers when the served model changes", async (): Promise<void> => {
+test("setup re-saves only the served model for its provider and keeps other providers", async (): Promise<void> => {
   const home = await mkdtemp(path.join(tmpdir(), "pi-setup-"));
   try {
     const agent = path.join(home, ".pi", "agent");
@@ -55,11 +55,10 @@ test("setup keeps previously written models and other providers when the served 
     const config = JSON.parse(await readFile(path.join(agent, "models.json"), "utf8"));
     expect(config.providers.other).toEqual({ baseUrl: "http://other.invalid/v1", apiKey: "other-key", models: [{ id: "other-model" }] });
     expect(config.providers["arc-b60"].baseUrl).toBe("http://test.invalid/v1");
-    expect(config.providers["arc-b60"].models.map((m: { id: string }) => m.id)).toEqual(["first-model", "second-model"]);
+    expect(config.providers["arc-b60"].models.map((m: { id: string }) => m.id)).toEqual(["first-model"]);
     expect(config.providers["arc-b60"].models[0]).toMatchObject({ id: "first-model", contextWindow: 262144, maxTokens: 32768 });
-    expect(config.providers["arc-b60"].models[1]).toMatchObject({ id: "second-model", contextWindow: 131072 });
     const settings = JSON.parse(await readFile(path.join(agent, "settings.json"), "utf8"));
-    expect(settings).toMatchObject({ defaultModel: "first-model", modelThinkingLevels: { "arc-b60/first-model": "medium", "arc-b60/second-model": "medium" } });
+    expect(settings).toEqual({ defaultProvider: "arc-b60", defaultModel: "first-model", modelThinkingLevels: { "arc-b60/first-model": "medium" } });
   } finally {
     await rm(home, { recursive: true, force: true });
   }

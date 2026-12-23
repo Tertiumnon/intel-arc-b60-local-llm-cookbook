@@ -8,7 +8,7 @@ test("setup selects the served model with the shared display name and keeps othe
   try {
     const dir = path.join(home, ".config", "opencode");
     await mkdir(dir, { recursive: true });
-    await writeFile(path.join(dir, "opencode.json"), JSON.stringify({ provider: { other: { npm: "@ai-sdk/anthropic", models: { "other-model": {} } } } }));
+    await writeFile(path.join(dir, "opencode.json"), JSON.stringify({ provider: { other: { npm: "@ai-sdk/anthropic", models: { "other-model": {} } }, "arc-b60--llama": { npm: "@ai-sdk/openai-compatible", models: { "old-model": {} } } } }));
     const mock = path.join(home, "fetch.js");
     await writeFile(mock, 'globalThis.fetch = async () => new Response(JSON.stringify({data:[{id:"/models/unsloth__Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",meta:{n_ctx:131072},owned_by:"llama.cpp"}]}));');
     const command = Bun.spawn([process.execPath, "--preload", mock, path.join(import.meta.dir, "opencode--setup.ts")], {
@@ -24,6 +24,8 @@ test("setup selects the served model with the shared display name and keeps othe
       limit: { context: 131072, output: 32768 },
     });
     expect(config.provider.other).toEqual({ npm: "@ai-sdk/anthropic", models: { "other-model": {} } });
+    // One active model per GPU: the provider's map is re-saved with only the served model.
+    expect(Object.keys(config.provider["arc-b60--llama"].models)).toEqual(["/models/unsloth__Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"]);
   } finally {
     await rm(home, { recursive: true, force: true });
   }

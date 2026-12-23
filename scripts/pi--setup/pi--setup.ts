@@ -10,9 +10,10 @@ import { displayNameFromId, engineFromOwnedBy } from "../model--switch/model--sw
  * pi--setup.ts
  * Point the Pi coding agent at the model the Arc B60 server is serving now.
  * Reads AI_API_URL and AI_API_KEY from .env, asks the server for its model and
- * context, and adds or updates it in Pi's model list (old files are kept as .previous).
- * Previously written models are kept, so switching the served model does not
- * drop the ones Pi already knows about - only the default selection moves.
+ * context, and re-saves this GPU's provider block with only the served model:
+ * models an earlier run on this provider wrote are dropped, because one model is
+ * active per GPU host. Other providers (e.g. the other GPU's) pass through
+ * untouched; old files are kept as .previous.
  *
  * Usage: bun run pi
  * Then:  pi
@@ -87,20 +88,25 @@ const readModelsFile = async (): Promise<Record<string, unknown>> => {
 };
 const existing = await readModelsFile();
 const providers = (existing.providers as Record<string, PiProvider> | undefined) ?? {};
-// The provider carries the engine when /models names one (`arc-b60--xenithium`); without one it stays `arc-b60`,
-// and models written under either name merge into the new key so switching engines keeps the history.
+// Only the served model is stored per provider: switching re-saves this GPU's entry and drops what it no longer
+// serves; other providers (e.g. the other GPU's) pass through. The provider carries the engine when /models names
+// one (`arc-b60--xenithium`); without one it stays `arc-b60`, and models written under either name merge into the
+// new key so switching engines keeps the provider's history out of the way.
 const engine = engineFromOwnedBy(model.owned_by);
 const providerKey = engine ? `arc-b60--${engine}` : "arc-b60";
 const arcB60 = providers[providerKey] ?? providers["arc-b60"] ?? {};
 if (arcB60.models !== undefined && !Array.isArray(arcB60.models)) {
   throw new Error(`Invalid ${providerKey} models in ${file} - models must be an array before running setup`);
 }
-const existingModels: unknown[] = arcB60.models ?? [];
 const settings: unknown = existsSync(settingsFile) ? JSON.parse(await readFile(settingsFile, "utf8")) : {};
 if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
   throw new Error(`Invalid Pi settings in ${settingsFile} - fix the JSON object before running setup`);
 }
-const modelThinkingLevels = { ...(settings as { modelThinkingLevels?: Record<string, ThinkingLevel> }).modelThinkingLevels, [`${providerKey}/${model.id}`]: thinkingLevel };
+// Thinking levels follow the served model: drop this provider's stale levels, keep other providers' (the other GPU).
+const priorLevels = (settings as { modelThinkingLevels?: Record<string, ThinkingLevel> }).modelThinkingLevels ?? {};
+const levelPrefix = `${providerKey}/`;
+const modelThinkingLevels: Record<string, ThinkingLevel> = Object.fromEntries(Object.entries(priorLevels).filter(([key]) => !key.startsWith(levelPrefix)));
+modelThinkingLevels[`${levelPrefix}${model.id}`] = thinkingLevel;
 const servedModel = {
   id: model.id,
   name: displayNameFromId(engineFromOwnedBy(model.owned_by), model.id),
@@ -117,8 +123,8 @@ const servedModel = {
   // Untested until the next session on arcis.
   samplingParams: model.id.startsWith("urakozz/") ? { thinking_budget_tokens: 8192 } : undefined,
 };
-const existingIndex = existingModels.findIndex((entry) => (entry as { id?: unknown })?.id === model.id);
-const models = existingIndex === -1 ? [...existingModels, servedModel] : existingModels.map((entry, index) => (index === existingIndex ? servedModel : entry));
+// One active model per GPU: re-save this provider with only the served model.
+const models = [servedModel];
 const config: Record<string, unknown> = {
   ...existing,
   $schema: existing.$schema ?? "https://pi.dev/schemas/models.schema.json",
