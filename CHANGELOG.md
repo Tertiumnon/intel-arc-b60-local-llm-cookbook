@@ -7,7 +7,7 @@
 - **`content/profiles/`: recommended params per engine--model--quant.** Researched 2026-12-22 from the model cards and
   engine docs (llama.cpp, Strata, Xenithium, xe-serve, arcis, OpenVINO). One profile per wired combination records
   the upstream-recommended vs actually-used settings and the measurements taken on this B60 (22.71 GiB, 30 GiB RAM),
-  with links into `content/results.md`; index in `profiles/README.md`. Linked from `content/models.md` and the README
+  with links into `content/results.md`. Linked from `content/models.md` and the README
   index. Notes-only; no preset or runner changed.
 
 - **One display-name scheme for Pi, opencode and VS Code:** `{server}--{engine}--{author}--{model}--{quantization}`
