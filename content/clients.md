@@ -124,6 +124,26 @@ In Open WebUI settings, add a connection to the running SYCL API:
 - **API Key**: `AI_API_KEY` from `.env`
 - **Model**: the exact ID from `/v1/models`
 
+## Pi and opencode coding agents
+
+Two coding agents are wired through the repo instead of by hand:
+
+- **Pi** - `bun run pi` (`scripts/pi--setup/`) writes `~/.pi/agent/models.json` and
+  `settings.json`. The served model's entry is added or replaced under the
+  `arc-b60--<engine>` provider (the bare `arc-b60` key when the server names no
+  engine); models written by earlier runs stay selectable and only the default
+  selection moves, with a `.previous` backup each run. The entry carries the shared
+  display name, `contextWindow` from the served model, a compat
+  `thinkingTokenBudgetField` so llama.cpp caps reasoning, and - on arcis only - the
+  `thinking_budget_tokens: 8192` loop cut. The thinking level is probed against the
+  live server (`medium`, then `high`, then `low`).
+- **opencode** - `bun run opencode` (`scripts/opencode--setup/`) writes
+  `~/.config/opencode/opencode.json`: the same provider key and display name, an
+  `@ai-sdk/openai-compatible` provider block, and the model's context/output limits.
+
+In both clients the `id` stays the server's `/models` id; a request must match it
+exactly. Run a `bun run switch:*` command first so something is served.
+
 ## Testing the Configuration
 1. Open a new file in VS Code
 2. Pick your configured B60 model in the Chat model picker and send a prompt

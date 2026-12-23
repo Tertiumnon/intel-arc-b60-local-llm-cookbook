@@ -46,6 +46,7 @@ Image generation is not yet tested end to end on the server.
 Other scripts:
 - `bun run test:model:quality` runs JS/TS and commit-message tasks with automatic checks.
 - `bun run pi` points the Pi coding agent at the served model.
+- `bun run opencode` points opencode at the served model (`~/.config/opencode/opencode.json`).
 - `bun run delete` lists or removes model files on the server (dry run by default).
 
 ## Guides
