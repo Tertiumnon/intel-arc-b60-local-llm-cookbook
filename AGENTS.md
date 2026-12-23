@@ -31,6 +31,13 @@ drive the server over SSH and call its API on port `8080`.
   add `-- --apply` to install; nothing is restarted). See `server/README.md` for what is deliberately absent.
 - `dist/`, `images/`, `test-results/`, `.env` — generated or private, git-ignored. Never commit them.
 
+## Related host
+
+The same operator runs a second local LLM box - an NVIDIA RTX 4060 Ti 8 GB on CachyOS - with its own cookbook at
+`/home/vb/Repos/ai/nvidia-rtx-4060-8gb-local-llm-cookbook` (same Bun + TypeScript conventions; its AGENTS.md is the
+authority there). Measurements, VRAM fits and engine versions do not carry across the two hosts: every figure in this
+repo is measured on the B60 server, and the 4060 repo's are measured on that card.
+
 ## Server model
 
 One service owns port `8080` at a time: `llama-cpp` (`/v1`), `strata` (`/v1`), `xenithium` (`/v1`, experimental,

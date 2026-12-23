@@ -5,6 +5,9 @@ Running local LLMs and image generation on a 24 GB Intel Arc B60 with Llama.cpp,
 Run local models on a 24 GB Intel Arc B60. Llama.cpp, Strata, and OpenVINO use
 port `8080` on the local network, with one service active at a time.
 
+A sibling cookbook covers the operator's other local GPU host, an NVIDIA RTX 4060 Ti 8 GB
+(`/home/vb/Repos/ai/nvidia-rtx-4060-8gb-local-llm-cookbook`); keep the two hosts' measurements and VRAM fits separate.
+
 ## Use a model
 
 1. Follow the [server setup](./content/setup.md) and the
