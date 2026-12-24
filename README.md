@@ -67,6 +67,7 @@ Other scripts:
 - [Recommendations](./content/recommendations.md)
 - [Results](./content/results.md)
 - [Profiles: recommended params per engine/model/quant](./profiles/)
+- [Engine survey](./content/engines.md)
 
 ## Support
 

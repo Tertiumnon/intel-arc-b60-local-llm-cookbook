@@ -4,6 +4,12 @@
 
 ### Added
 
+- **`content/engines.md`: a community survey of Intel Arc inference engines (2026-12-24).** Records the
+  engines installed here with their repos and activity, ranks the candidates not wired in (llm-scaler is the
+  top add candidate; SGLang and vLLM XPU are to track; ipex-llm is superseded), and notes the evidence
+  sources and the Reddit-access limitation (reddit.com blocks this host; the survey used Wayback CDX, HN and
+  GitHub). Survey metadata only; nothing measured on this host. Linked from the README index.
+
 - **`bun run test:model:speed` now measures the served model and its thinking.** Two bugs: it trusted
   `SPEED_TEST_MODEL` from `.env` without checking `/models`, so a hand-switched model failed every run with
   HTTP 404 (it now falls back to the first served model); and it only recognised `reasoning_content`, so on
