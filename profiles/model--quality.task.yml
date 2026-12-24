@@ -129,3 +129,38 @@
     new Error('falsy'); if(getPath({a:[10,20]},'a[1]')!==20) throw new
     Error('index'); if(getPath({'foo-bar':{x:3}},'foo-bar.x')!==3) throw new
     Error('hyphen key');
+- id: complex-sudoku
+  kind: code
+  group: complex
+  prompt: Write a TypeScript function `solveSudoku(grid)` that solves a Sudoku
+    puzzle given as an array of 9 strings of length 9, where '.' marks an empty
+    cell and '1' to '9' are the given digits. Return an array of 9 strings of
+    length 9 with every '.' replaced by a digit, so each row, column and 3x3
+    box contains the digits 1-9 exactly once and every given is preserved.
+    Return null if the input is malformed (not 9 rows, a row not of length 9,
+    or a character other than '.' or '1'-'9'), if two givens clash in a row,
+    column or 3x3 box, or if the puzzle has no solution. Do not mutate the
+    input. Reply with only one TypeScript code block containing the requested
+    code and its helpers. The puzzles are Peter Norvig's grid1 and grid2
+    examples (norvig.com/sudoku.html).
+  tests: >-
+    const puzzle=["..3.2.6..","9..3.5..1","..18.64..","..81.29..","7.......8","..67.82..","..26.95..","8..2.3..9","..5.1.3.."];
+    const expected=["483921657","967345821","251876493","548132976","729564138","136798245","372689514","814253769","695417382"];
+    const snapshot=[...puzzle];
+    const isComplete=(g)=>{if(!g||g.length!==9) return false; const full=(cells)=>cells.length===9&&new Set(cells).size===9&&cells.every((ch)=>ch>='1'&&ch<='9'); for(let r=0;r<9;r++) if(!full([...g[r]])) return false; for(let c=0;c<9;c++) if(!full(g.map((row)=>row[c]))) return false; for(let br=0;br<3;br++) for(let bc=0;bc<3;bc++){const cells=[]; for(let dr=0;dr<3;dr++) for(let dc=0;dc<3;dc++) cells.push(g[br*3+dr][bc*3+dc]); if(!full(cells)) return false;} return true;};
+    const preserves=(g,src)=>g!==null&&src.every((row,r)=>[...row].every((ch,c)=>ch==='.'||g[r][c]===ch));
+    if(JSON.stringify(solveSudoku(puzzle))!==JSON.stringify(expected)) throw new Error('known puzzle');
+    if(JSON.stringify(puzzle)!==JSON.stringify(snapshot)) throw new Error('mutated');
+    const hard=["4.....8.5",".3.......","...7.....",".2.....6.","....8.4..","....1....","...6.3.7.","5..2.....","1.4......"];
+    const hardResult=solveSudoku(hard);
+    if(!isComplete(hardResult)||!preserves(hardResult,hard)) throw new Error('hard puzzle');
+    const empty=Array(9).fill('.........');
+    if(!isComplete(solveSudoku(empty))) throw new Error('empty grid');
+    if(solveSudoku(['12345678.','........9',...Array(7).fill('.........')])!==null) throw new Error('unsolvable');
+    if(solveSudoku(['11.......',...Array(8).fill('.........')])!==null) throw new Error('duplicate row');
+    if(solveSudoku(['1........','1........',...Array(7).fill('.........')])!==null) throw new Error('duplicate column');
+    if(solveSudoku(['1........','.1.......',...Array(7).fill('.........')])!==null) throw new Error('duplicate box');
+    if(solveSudoku(['0........',...Array(8).fill('.........')])!==null) throw new Error('zero char');
+    if(solveSudoku(['x........',...Array(8).fill('.........')])!==null) throw new Error('bad char');
+    if(solveSudoku(Array(8).fill('.........'))!==null) throw new Error('wrong row count');
+    if(solveSudoku(['........',...Array(8).fill('.........')])!==null) throw new Error('short row');

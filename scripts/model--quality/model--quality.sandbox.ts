@@ -8,7 +8,7 @@ import type { Task } from "./model--quality.types";
 /** The symbol each hand-written code task's checks reference. Sourced tasks derive theirs from the prompt's signature. */
 export const handWrittenSymbols: Record<string, string> = {
   "sort-unique": "sortUnique", chunk: "chunk", "fix-average": "average", debounce: "debounce", "map-limit": "mapLimit",
-  "complex-merge-intervals": "mergeIntervals", "complex-expression": "evaluate", "complex-get-path": "getPath",
+  "complex-merge-intervals": "mergeIntervals", "complex-expression": "evaluate", "complex-get-path": "getPath", "complex-sudoku": "solveSudoku",
 };
 
 // The answer runs in the Bun process itself, so the container is the isolation boundary: --network=none, read-only

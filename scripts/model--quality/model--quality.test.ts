@@ -12,7 +12,7 @@ import { sandboxRemoteCommand, verifier, handWrittenSymbols } from "./model--qua
 import { updateComparisonPage } from "./model--quality.report";
 import type { Comparison, ComparisonRow } from "./model--quality.types";
 import type { Task } from "./model--quality.types";
-import { checkCommit, extractCode, hasForbiddenEvaluation, longPrompt, looping, orderTasks, parseOptions } from "./model--quality.utils";
+import { checkCommit, effortSummary, extractCode, hasForbiddenEvaluation, longPrompt, looping, orderTasks, parseOptions } from "./model--quality.utils";
 
 const originalFetch = globalThis.fetch;
 const fetchReply = (response: Response): typeof fetch => Object.assign(async (): Promise<Response> => response, { preconnect: originalFetch.preconnect });
@@ -30,16 +30,17 @@ test("invalid or repeated options fail before a run", () => {
   expect(parseOptions([]).maxTokens).toBe(defaultMaxTokens);
 });
 
-test("the shipped suite is three easy, three medium and three complex tasks", async () => {
+test("the shipped suite is three easy, three medium and four complex tasks", async () => {
   // The suite is the verified set only: every task in it has passed on the real server (see content/results.md), and
   // the imported benchmark tasks are not part of it. `tasks:import` widens the file on purpose, and this test is what
   // makes that a review step instead of a silent change. It is also what keeps `complexTierSize` - the bound `--limit`
-  // and the complex comparison default are checked against - honest.
+  // and the complex comparison default are checked against - honest. `complex-sudoku` is the one addition not yet
+  // run on the server: its checks pass against a reference solver locally, and a real run is still owed.
   const tasks = await loadYaml<Task[]>("profiles/model--quality.task.yml");
   const tiers = new Map<string, string[]>();
   for (const task of tasks) tiers.set(task.group ?? "easy", [...tiers.get(task.group ?? "easy") ?? [], task.id]);
   expect([...tiers.keys()].sort()).toEqual(["complex", "easy", "medium"]);
-  expect(tasks.length).toBe(9);
+  expect(tasks.length).toBe(10);
   expect(tiers.get("easy")!.length).toBe(3);
   expect(tiers.get("medium")!.length).toBe(3);
   expect(tiers.get("complex")!.length).toBe(complexTierSize);
@@ -51,6 +52,17 @@ test("the shipped suite is three easy, three medium and three complex tasks", as
   }
   // The commit task is the one non-code task; it is checked by its pattern and terms instead.
   expect(tasks.filter((task) => task.kind === "commit").map((task) => task.id)).toEqual(["commit-login"]);
+});
+
+test("the effort summary counts statuses and totals the generation time", () => {
+  expect(effortSummary("low", [
+    { status: "pass", seconds: 12.3 },
+    { status: "pass", seconds: 4.6 },
+    { status: "fail", seconds: 1 },
+    { status: "incomplete", seconds: 0 },
+    { status: "error", seconds: 2.25 },
+  ])).toBe("low: 2 pass, 1 fail, 1 incomplete, 1 error, total=20.2 secs");
+  expect(effortSummary("medium", [])).toBe("medium: 0 pass, 0 fail, 0 incomplete, 0 error, total=0 secs");
 });
 
 test("easy tasks run before medium and complex ones", () => {

@@ -9,7 +9,7 @@ import { contextHeadroom, defaultContextFor, defaultMaxTokens, sampling } from "
 import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
 import { checkSandbox } from "./model--quality.sandbox";
 import type { QualityOptions, QualityResult, QualityRun, Task } from "./model--quality.types";
-import { checkCommit, extractCode, hasForbiddenEvaluation, longPrompt, looping, orderTasks, parseOptions } from "./model--quality.utils";
+import { checkCommit, effortSummary, extractCode, hasForbiddenEvaluation, longPrompt, looping, orderTasks, parseOptions } from "./model--quality.utils";
 import { required } from "../env--read/env--read";
 import { cli } from "../cli--run/cli--run";
 import { runRemote, sshHost } from "../ssh--run/ssh--run";
@@ -133,8 +133,10 @@ const runTasks = async (run: QualityRun, tasks: Task[]): Promise<void> => {
   }
   for (const effort of run.effortPlan.efforts) {
     const rows = results.filter((result) => result.effort === effort);
-    process.stdout.write(`${effort}: ${rows.filter((result) => result.status === "pass").length} pass, ${rows.filter((result) => result.status === "fail").length} fail, ${rows.filter((result) => result.status === "incomplete").length} incomplete, ${rows.filter((result) => result.status === "error").length} error\n`);
+    process.stdout.write(`${effortSummary(effort, rows)}\n`);
   }
+  const total = Math.round(results.reduce((sum, result) => sum + result.seconds, 0) * 10) / 10;
+  process.stdout.write(`Total: ${total} secs for ${results.length} task runs\n`);
   process.stdout.write(`Saved: ${outFile}\n`);
   if (results.some((result) => result.status === "error" || result.status === "incomplete")) process.exitCode = 1;
 };

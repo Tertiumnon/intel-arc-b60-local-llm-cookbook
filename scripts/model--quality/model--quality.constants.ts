@@ -8,7 +8,7 @@ export const defaultRepeat = "1";
 export const contextHeadroom = 256;
 // The complex tier is the one `--limit` selects a prefix of, and the complex-model comparison defaults to all of it.
 // The bound is the tier's size, so the tier test in model--quality.test.ts fails when the two drift apart.
-export const complexTierSize = 3;
+export const complexTierSize = 4;
 // The default prompt target fills the server's allocation: the context the server reports, minus the output cap and
 // the template headroom. On the 131,072-token rung that is 114,432, so a padded run uses the whole allocation rather
 // than a fixed 30,000 that leaves most of it untested. Deriving it here keeps the guard in model--quality.ts happy by

@@ -224,9 +224,12 @@ async function runCompletion(cfg: Config): Promise<RunResult> {
             if (firstTokenAt === null) firstTokenAt = performance.now();
             content += delta.content;
           }
-          if (delta?.reasoning_content) {
+          // Thinking streams as `reasoning_content` on llama.cpp/Strata and as plain `reasoning` on Xenithium;
+          // the first token is whichever arrives first, not the first answer token.
+          const thinking = delta?.reasoning_content ?? delta?.reasoning;
+          if (thinking) {
             if (firstTokenAt === null) firstTokenAt = performance.now();
-            reasoning += delta.reasoning_content;
+            reasoning += thinking;
           }
           if (json.usage) {
             promptTokens = json.usage.prompt_tokens ?? promptTokens;
@@ -325,16 +328,20 @@ function printSummary(results: RunResult[]): void {
 async function main(): Promise<void> {
   const cfg = resolveConfig(Bun.argv.slice(2));
 
-  // Resolve the model name (auto-pick the first available if not supplied).
+  // Always check what the server actually serves: a hand-switched model leaves SPEED_TEST_MODEL stale, and every
+  // request then fails with 404 instead of measuring anything.
+  const models = await listModels(cfg);
+  if (models.length === 0) {
+    throw new Error("No models reported by the server. Is OVMS running?");
+  }
   if (!cfg.model) {
     process.stdout.write("Listing available models…\n");
-    const models = await listModels(cfg);
-    if (models.length === 0) {
-      throw new Error("No models reported by the server. Is OVMS running?");
-    }
     console.log(`  Found ${models.length} model(s): ${models.join(", ")}`);
     cfg.model = models[0];
     console.log(`  Using: ${cfg.model}\n`);
+  } else if (!models.includes(cfg.model)) {
+    console.log(`  Configured model ${cfg.model} is not served (server reports: ${models.join(", ")}); using ${models[0]}\n`);
+    cfg.model = models[0];
   }
 
   if (cfg.listOnly) {

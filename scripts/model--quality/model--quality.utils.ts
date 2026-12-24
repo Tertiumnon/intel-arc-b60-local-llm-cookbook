@@ -1,7 +1,7 @@
 import ts from "typescript";
 
 import { complexTierSize, defaultDepth, defaultEfforts, defaultMaxTokens, defaultRepeat, sampling } from "./model--quality.constants";
-import type { QualityInput, Task } from "./model--quality.types";
+import type { QualityInput, QualityResult, Task } from "./model--quality.types";
 
 export const parseOptions = (args: string[]): QualityInput => {
   const names = ["efforts", "max-tokens", "context", "depth", "rep", "group", "temperature", "limit", "seed"];
@@ -72,6 +72,14 @@ export const looping = (text: string): boolean => {
     if (counts.get(line) === 8) return true;
   }
   return false;
+};
+
+// The per-effort summary line at the end of a run: counts plus the total generation time, so a run can be read
+// without adding the per-task `secs=` lines by hand. `seconds` is already rounded to one decimal per task.
+export const effortSummary = (effort: string, rows: Array<Pick<QualityResult, "status" | "seconds">>): string => {
+  const count = (status: QualityResult["status"]): number => rows.filter((row) => row.status === status).length;
+  const total = Math.round(rows.reduce((sum, row) => sum + row.seconds, 0) * 10) / 10;
+  return `${effort}: ${count("pass")} pass, ${count("fail")} fail, ${count("incomplete")} incomplete, ${count("error")} error, total=${total} secs`;
 };
 
 export const orderTasks = (tasks: Task[]): Task[] => {

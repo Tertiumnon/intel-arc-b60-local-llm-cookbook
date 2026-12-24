@@ -4,6 +4,24 @@
 
 ### Added
 
+- **`bun run test:model:speed` now measures the served model and its thinking.** Two bugs: it trusted
+  `SPEED_TEST_MODEL` from `.env` without checking `/models`, so a hand-switched model failed every run with
+  HTTP 404 (it now falls back to the first served model); and it only recognised `reasoning_content`, so on
+  Xenithium — which streams thinking as `delta.reasoning` — the first token was the first *answer* token and
+  decode read 256,000 tok/s. On `muse-glimmer` at 131,072 it now reports TTFT ~164 ms and decode ~79 tok/s.
+
+- **Quality runs now summarize time.** Each effort's end-of-run line prints a `total=` sum of its per-task
+  generation seconds, and a `Total:` line covers all task runs before `Saved:` — no more adding the per-task
+  `secs=` lines by hand. The summary is the pure `effortSummary` helper in `model--quality.utils.ts`.
+
+- **A fourth complex quality task: `complex-sudoku`.** The suite is now ten tasks (three easy, three medium, four
+  complex). The new task asks for `solveSudoku(grid)`: nine strings of length 9 with `'.'` for empty cells, returning
+  a completed grid, or `null` for malformed input, clashing givens or an unsolvable puzzle. Its checks run Peter
+  Norvig's grid1 (exact expected solution) and the harder grid2 (validity plus givens preserved), an empty grid, and
+  unsolvable/invalid cases. Untested on the B60 yet: its checks pass against a reference solver run through the
+  quality sandbox locally, and a real `bun run test:model:quality --group=complex` run is still owed, so past 9/9
+  scores stay scores of the old nine.
+
 - **`profiles/`: recommended params per engine--model--quant.** Researched 2026-12-22 from the model cards and
   engine docs (llama.cpp, Strata, Xenithium, xe-serve, arcis, OpenVINO). One profile per wired combination records
   the upstream-recommended vs actually-used settings and the measurements taken on this B60 (22.71 GiB, 30 GiB RAM),
