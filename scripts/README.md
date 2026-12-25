@@ -26,6 +26,7 @@ the root `.env` (copy `.env.example`).
 | `update:engine:strata`, `rollback:engine:strata` | Move Strata to the newest release, or put back the previous one |
 | `update:engine:llama`, `rollback:engine:llama` | Pull the newest llama.cpp SYCL image, or restore the one before it |
 | `update:engine:xenithium` | Move the Xenithium checkout to a newer release tag |
+| `update:engine:inferzero`, `rollback:engine:inferzero` | Move inferzero to a release tarball (or put back the previous `current` target) |
 
 Every run logs to `test-results/runs.jsonl`, one line per test, with the endpoint,
 model, context, output cap, and reasoning level.

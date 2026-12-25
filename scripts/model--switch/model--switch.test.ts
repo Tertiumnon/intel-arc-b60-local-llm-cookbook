@@ -103,6 +103,8 @@ test("coding engines group models by engine with recommended and max contexts", 
     "Xenithium (SYCL, experimental)",
     "xe-serve (Level Zero, experimental)",
     "Intel Arc inference server (Level Zero, experimental B60)",
+    "inferzero (Level Zero, experimental)",
+    "B-Line (Xenithium fork, v1.4.0-rc1)",
   ]);
   for (const engine of engines) {
     expect(engine.models.length).toBeGreaterThan(0);
@@ -235,6 +237,16 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(codingArgs(arcis[0]!, 262144)).toEqual(["--service=arcis", "--model=qwen4-35b-w4a16", "--context=262144"]);
   expect(codingArgs(arcis[0]!, 131072)).toEqual(["--service=arcis", "--model=qwen4-35b-w4a16", "--context=131072"]);
   expect(() => codingArgs(arcis[0]!, 49152)).toThrow();
+  // inferzero's runner caps at 131,072 (INFERZERO_MAX_CONTEXT) and nothing is measured on this card yet, so the
+  // menu offers the three lowest rungs and invents no number above them.
+  const inferzero = engines[5].models;
+  expect(inferzero).toHaveLength(1);
+  expect(inferzero[0]?.contexts).toEqual([32768, 65536, 131072]);
+  expect(inferzero[0]?.max).toBe(131072);
+  expect(codingArgs(inferzero[0]!, 131072)).toEqual(["--service=inferzero", "--model=qwen3.5-4b", "--context=131072"]);
+  expect(codingArgs(inferzero[0]!, 32768)).toEqual(["--service=inferzero", "--model=qwen3.5-4b", "--context=32768"]);
+  expect(() => codingArgs(inferzero[0]!, 49152)).toThrow();
+  expect(() => codingArgs(inferzero[0]!, 262144)).toThrow();
 });
 
 test("the strata switch enforces the registry's engine floor before it touches a unit", () => {

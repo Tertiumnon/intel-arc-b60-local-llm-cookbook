@@ -43,7 +43,8 @@ repo is measured on the B60 server, and the 4060 repo's are measured on that car
 One service owns port `8080` at a time: `llama-cpp` (`/v1`), `strata` (`/v1`), `xenithium` (`/v1`, experimental,
 not measured here), `xe-serve` (Level Zero, installed 2026-12-14, measured 2026-12-15 at 65,536 and 131,072), `arcis`
 (Level Zero, installed 2026-12-15, upstream lists the B60 as unsupported, so it runs under `ALLOW_B60_EXPERIMENT=1`;
-measured 2026-12-15 at 131,072 only), `openvino-model-server` (`/v3`, archived),
+measured 2026-12-15 at 131,072 only), `inferzero` (Level Zero, GGUF checkpoints, built-in MTP, installed 2026-12-25,
+unmeasured, runner caps 131,072), `openvino-model-server` (`/v3`, archived),
 `comfyui` (images), `comfyui3d` (Hunyuan3D).
 Speech (Qwen3-TTS) is a llama preset. Starting one
 disables the others, so image generation and the language models are mutually exclusive.
@@ -79,6 +80,7 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 | `bun run tune:sparsefa` / `tune:mmid` / `tune:gather` / `tune:esimd` / `tune:graph` | Turn one SYCL switch on in `llama-cpp.service` |
 | `bun run tune:set` / `tune:unset` / `tune:reset` | Set a value the helper allows, drop one switch, or clear all of them |
 | `bun run update:engine:xe-serve` / `rollback:engine:xe-serve` | Move xe-serve to a release tag (or back): stops the serving services, saves the live binary **and kernel pack**, checks the tag out, rebuilds, verifies `--version`, restarts. `-- --check` is read-only; `-- --tag=vX.Y.Z` pins a release |
+| `bun run update:engine:inferzero` / `rollback:engine:inferzero` | Move inferzero to a release tarball (or back): stops the serving services, records the live `current` target, downloads and extracts the release, swaps the `current` symlink atomically, restarts. `-- --check` is read-only; `-- --tag=X` pins a release |
 | `bun run install:server` / `-- --apply` | Drift-check or install the `server/` mirror on the host |
 | `bun run install:check` | Read-only survey of the server for this cookbook: hardware, prerequisites, installed components, and fit notes for hardware that differs from the reference host |
 | `bun run install:units` / `-- --apply` | Install the mirrored systemd unit baselines that are missing, adapted to this host's user and render GID; never overwrites a live unit |

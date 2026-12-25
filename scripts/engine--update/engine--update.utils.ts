@@ -11,6 +11,15 @@ export const latestRelease = async (repo: string): Promise<GitHubRelease> => {
   return release as GitHubRelease;
 };
 
+// inferzero release dirs and tarballs are named inferzero-<tag>-<sha>-linux-x64, and serverz has no --version
+// flag, so the dir name behind the `current` symlink is the only version source an update can read.
+const INFERZERO_RELEASE = /^inferzero-(\d{4}\.\d{2}\.\d{2}\.\d{2})-([0-9a-f]{7,40})-linux-x64$/;
+
+export const parseInferzeroRelease = (dirname: string): { tag: string; sha: string } | null => {
+  const match = INFERZERO_RELEASE.exec(dirname);
+  return match ? { tag: match[1], sha: match[2] } : null;
+};
+
 const DOTTED_VERSION = /^\d+(?:\.\d+)+$/;
 
 export const isNewerVersion = (candidate: string, installed: string): boolean => {

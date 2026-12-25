@@ -64,7 +64,8 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     {
       label: "Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound (15.5 GiB int4 experts on one card)",
       // The runner defaults to 131,072 and the switch always passes --context explicitly; it refuses sizes above
-      // XEN_MAX_CONTEXT (262,144, the upstream one-card preset's context). Measured 2026-12-22 at 131,072: 690.6 tok/s
+      // XEN_MAX_CONTEXT (262,144, the upstream one-card preset's context). Vision is off in the runner
+      // (XEN_VISION=0), overriding the shipped .tp1 preset's default of 1. Measured 2026-12-22 at 131,072: 690.6 tok/s
       // mean decode with a 264-1,464 per-run spread, 9/9 of the current quality suite. The other rungs stay untested.
       args: ["--service=xenithium", "--model=qwen4-35b-a3b-w4a16", `--context=${preferredContext}`],
       contexts: xenithiumContexts,
@@ -139,6 +140,19 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       note: "experimental B60 support; 114.1 tok/s and 9/9 current-suite tasks at 131,072 with reasoning on; thinking loops need a per-request thinking budget, see code_generation/INSTALL.md",
     },
   ];
+  // inferzero: a Level Zero runtime that serves GGUF checkpoints (Qwen3.5 4B MTP here) with built-in MTP
+  // speculative decoding; the runner turns its web UI off and the engine serves the OpenAI-compatible API on 8080.
+  // Nothing is measured on this B60 yet - the 2026-12-25 validation was a smoke chat at the engine's own auto
+  // context - and the runner caps at 131,072 (INFERZERO_MAX_CONTEXT), so no rung above that is offered.
+  const inferzero: CodingModel[] = [
+    {
+      label: "unsloth/Qwen3.5-4B-MTP-GGUF Q4_K_XL (MTP on, unmeasured on this card)",
+      args: ["--service=inferzero", "--model=qwen3.5-4b", `--context=${preferredContext}`],
+      contexts: [32768, 65536, 131072],
+      recommended: preferredContext,
+      max: 131072,
+    },
+  ];
   // llama.cpp models come from the presets: one entry per model + MTP setting, offering only the
   // contexts that exist as presets. A preset may name a helper `profile` (the Qwen4 flags); it is passed through
   // so the switch can rebuild the unit with them.
@@ -171,6 +185,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     { label: "Xenithium (SYCL, experimental)", models: xenithium },
     { label: "xe-serve (Level Zero, experimental)", models: xeServe },
     { label: "Intel Arc inference server (Level Zero, experimental B60)", models: arcis },
+    { label: "inferzero (Level Zero, experimental)", models: inferzero },
     { label: "B-Line (Xenithium fork, v1.4.0-rc1)", models: bLine },
   ];
 };

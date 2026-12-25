@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import {
+  INFERZERO_DIR,
   LLAMA_IMAGE,
   REPO_OF_ENGINE,
   STRATA_CLI,
@@ -10,8 +11,10 @@ import {
   XESERVE_DIR,
 } from "../engine--update/engine--update.constants";
 import {
+  isNewerVersion,
   isXeServeNewer,
   latestRelease,
+  parseInferzeroRelease,
   parseStrataVersion,
   parseXeserveVersion,
   strataRows,
@@ -72,13 +75,24 @@ const xeserveReport = async (): Promise<void> => {
   console.log(`xe-serve    checkout    ${checkout}; installed ${installed.version} (kernel pack ${installed.kernelPack}); newest upstream ${release.tag_name} (${release.published_at.slice(0, 10)})${stale}`);
 };
 
+const inferzeroReport = async (): Promise<void> => {
+  const release = await latestRelease(REPO_OF_ENGINE.inferzero);
+  const link = await runScript(host, `readlink ${INFERZERO_DIR}/current 2>/dev/null || true`);
+  const installed = parseInferzeroRelease(link.output.trim().split("/").pop() ?? "");
+  const stale = installed && isNewerVersion(release.tag_name, installed.tag) ? "   UPDATE" : "";
+  console.log(
+    `inferzero    engine      ${installed ? `${installed.tag} (commit ${installed.sha})` : "not installed"}; newest upstream ${release.tag_name} (${release.published_at.slice(0, 10)})${stale}`,
+  );
+};
+
 await cli(async () => {
   await strataReport();
   await llamaReport();
   await xenithiumReport();
   await xeserveReport();
+  await inferzeroReport();
   console.log(
-    "\nUpdate with: bun run update:engine:strata | update:engine:llama | update:engine:xenithium | update:engine:xe-serve. " +
-      "Undo with: bun run rollback:engine:strata | rollback:engine:llama | rollback:engine:xe-serve.",
+    "\nUpdate with: bun run update:engine:strata | update:engine:llama | update:engine:xenithium | update:engine:xe-serve | update:engine:inferzero. " +
+      "Undo with: bun run rollback:engine:strata | rollback:engine:llama | rollback:engine:xe-serve | rollback:engine:inferzero.",
   );
 });

@@ -12,6 +12,7 @@ measurements; what runs here is [setup.md](./setup.md), numbers in [results.md](
 | Xenithium | [Niluthon/Xenithium](https://github.com/Niluthon/Xenithium) | Text engine, measured 131,072 |
 | xe-serve | [SergiioB/xe-serve](https://github.com/SergiioB/xe-serve) | Level Zero text engine, v0.19.0 |
 | Arcis | [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server) | Level Zero text engine, experimental B60 |
+| inferzero | [rizagp/inferzero](https://github.com/rizagp/inferzero) | Level Zero text engine, GGUF checkpoints, MTP built in; installed 2026-12-25, unmeasured |
 | OpenVINO (OVMS) | [openvinotoolkit/openvino](https://github.com/openvinotoolkit/openvino) | Archived, disabled (`/v3`) |
 | ComfyUI (images) | [Comfy-Org/ComfyUI](https://github.com/Comfy-Org/ComfyUI) | Via intel/llm-scaler-omni 0.2.0-b2 |
 | Hunyuan3D (3D) | [Tencent-Hunyuan/Hunyuan3D-2.1](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1) | Via intel/llm-scaler-omni 0.1.0-b8 |

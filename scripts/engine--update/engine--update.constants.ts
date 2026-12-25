@@ -17,6 +17,11 @@ export const XESERVE_SERVICE = "xe-serve.service";
 // Rollback data lives next to the checkout, as with Strata, so a clean checkout cannot take it with it.
 export const XESERVE_ROLLBACK_DIR = "/models/xe-serve/.cookbook-rollback";
 
+// inferzero is installed from release tarballs: every runner execs `current/bin/serverz`, so the `current` symlink
+// is the whole engine swap. Rollback state is the symlink target plus the release dir it named.
+export const INFERZERO_DIR = "/models/inferzero";
+export const INFERZERO_ROLLBACK_DIR = `${INFERZERO_DIR}/.cookbook-rollback`;
+
 export const LLAMA_IMAGE = "ghcr.io/ggml-org/llama.cpp:server-intel";
 export const LLAMA_PREVIOUS_IMAGE = "ghcr.io/ggml-org/llama.cpp:previous-server-intel";
 
@@ -29,6 +34,7 @@ export const REPO_OF_ENGINE: Record<EngineId, string> = {
   "llama.cpp": "ggml-org/llama.cpp",
   xenithium: "Niluthon/Xenithium",
   "xe-serve": "SergiioB/xe-serve",
+  inferzero: "rizagp/inferzero",
 };
 
 export const RELEASE_API = (repo: string): string => `https://api.github.com/repos/${repo}/releases/latest`;

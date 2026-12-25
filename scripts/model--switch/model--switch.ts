@@ -329,6 +329,17 @@ const main = async (): Promise<void> => {
     if (!id || !context) throw new Error("xe-serve helper did not report model ID and context; install the runner as described in content/code_generation/INSTALL.md");
     description = modelArg;
     display = splitQuant(modelArg);
+  } else if (service === "inferzero") {
+    // inferzero serves GGUF checkpoints through a runner tag; the helper reads the model id and context from the
+    // runner's INFERZERO_* settings, same shape as xenithium and xe-serve.
+    if (!modelArg) throw new Error("inferzero requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/inferzero/run-*.sh");
+    if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`inferzero --model must be an installed runner tag such as qwen3.5-4b, got ${modelArg}`);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "inferzero", modelArg, ...(contextArg ? [contextArg] : [])]);
+    id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
+    context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
+    if (!id || !context) throw new Error("inferzero helper did not report model ID and context; install the runner as described in content/code_generation/INSTALL.md");
+    description = modelArg;
+    display = splitQuant(modelArg);
   } else if (service === "strata") {
     // The registry is the single source of truth for the family:quant set, the server tag and each model's hardware
     // ceiling. An unknown spec - or a family paired with the wrong quant - is refused here instead of reaching the

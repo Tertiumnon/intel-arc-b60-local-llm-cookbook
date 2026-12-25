@@ -28,9 +28,11 @@ export const memoryUnits: readonly string[] = [
   "xenithium.service",
   "xe-serve.service",
   "arcis.service",
+  "inferzero.service",
   "openvino-model-server.service",
   "comfyui.service",
   "comfyui-3d.service",
+  "b-line.service",
 ];
 
 // Units whose server is a Docker container. Xenithium is the exception: its runner names the container after the

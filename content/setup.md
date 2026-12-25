@@ -9,6 +9,7 @@ The Ubuntu 26.04 host runs one model service at a time on port `8080`:
 | Xenithium | `/v1` | Installed 2026-12-22 (v0.3.1, then the PR #96 Muse branch), measured 2026-12-22 at 131,072. Qwen4-35B-A3B int4 and Muse Glimmer 1.5 30B are installed and measured at 131,072 (9/9 quality each); 262,144 is a plan only — [results](./results.md#xenithium-qwen4-35b-a3b-int4-at-131k-december-22-2026), [§8](#8-xenithium-experimental) |
 | xe-serve (Level Zero) | `/v1` | Installed 2026-12-14, measured 2026-12-15 at 65,536 and 131,072. Muse Glimmer 1.5 30B is installed (2026-12-20), unmeasured, and needs the engine at 0.17.0+ — [install](./code_generation/INSTALL.md#muse-glimmer-15-30b-on-xe-serve) |
 | Intel Arc inference server (Level Zero) | `/v1` | Installed 2026-12-15, experimental B60 support, measured 2026-12-15 at 131,072; 9/9 of the current suite 2026-12-17 — [results](./results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026) |
+| inferzero (Level Zero) | `/v1` | Installed 2026-12-25, unmeasured; serves the Qwen3.5-4B MTP GGUF, runner caps at 131,072 — [install](./code_generation/INSTALL.md#inferzero-experimental-installed-2026-12-25) |
 | OpenVINO (OVMS) | `/v3` | Archived, disabled |
 | ComfyUI (Intel XPU) | ComfyUI API | Image generation, see [image_generation](./image_generation/INSTALL.md) |
 
@@ -472,6 +473,7 @@ export XEN_MODEL=/models/xenithium/qwen4-35b-a3b-w4a16
 export XEN_SERVED_NAME=qwen4-35b-a3b
 export XEN_MODEL_ENV=qwen4-35b-a3b
 export XEN_Q38_TP=1
+export XEN_VISION=0
 export XEN_HOST=0.0.0.0
 export XEN_PORT=8080
 export XEN_CONTEXT=131072
@@ -483,11 +485,13 @@ fi
 exec docker run --rm --name "xenithium-${XEN_SERVED_NAME}" --network host --device /dev/dri \
   -v /models:/models:ro \
   -v /models/Xenithium/source/models:/opt/xenithium/models:ro \
-  -e XEN_MODEL -e XEN_SERVED_NAME -e XEN_MODEL_ENV -e XEN_Q38_TP -e XEN_HOST -e XEN_PORT -e XEN_CONTEXT \
+  -e XEN_MODEL -e XEN_SERVED_NAME -e XEN_MODEL_ENV -e XEN_Q38_TP -e XEN_VISION -e XEN_HOST -e XEN_PORT -e XEN_CONTEXT \
   xenithium:beta scripts/start-server.sh
 ```
 
-Save it as `/models/Xenithium/run-qwen4-35b-a3b-w4a16.sh`, owned by `ai`, then `chmod 755`. The second mount puts the
+Save it as `/models/Xenithium/run-qwen4-35b-a3b-w4a16.sh`, owned by `ai`, then `chmod 755`. `XEN_VISION=0` is explicit:
+the shipped `.tp1` preset defaults it to `1`, and a coding switch should not pay the vision tower's memory and load
+cost unless a model is chosen for images — the muse runner sets it the same way. The second mount puts the
 host checkout's `models/` (shipped presets plus the per-model file) over the image's copy. The setting names are from
 upstream `docs/server-env.md` and the preset files; check them again after an update. The helper's ceiling check
 reads `XEN_MAX_CONTEXT` from the first mention, so never write `NAME=value` in a comment above its export.

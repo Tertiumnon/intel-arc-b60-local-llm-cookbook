@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import path from "node:path";
-import { isNewerVersion, parseStrataVersion, parseXeserveVersion, isXeServeNewer, servingUnits, staleStrataEngines, strataRows, STRATA_APP_PATTERN, STRATA_CONTROL_PATTERN } from "./engine--update.utils";
+import { isNewerVersion, parseInferzeroRelease, parseStrataVersion, parseXeserveVersion, isXeServeNewer, servingUnits, staleStrataEngines, strataRows, STRATA_APP_PATTERN, STRATA_CONTROL_PATTERN } from "./engine--update.utils";
 
 const banner = "strata 0.2.28 (build 0.1.75.0; python 3.14.4 at /usr/bin/python3)";
 const installedVersions = { app: parseStrataVersion(STRATA_APP_PATTERN, banner), control: parseStrataVersion(STRATA_CONTROL_PATTERN, banner) };
@@ -110,12 +110,14 @@ describe("servingUnits", () => {
         "xenithium.service",
         "xe-serve.service",
         "arcis.service",
+        "inferzero.service",
+        "b-line.service",
         "openvino-model-server.service",
         "comfyui.service",
         "comfyui-3d.service",
       ]),
     );
-    expect(units).toHaveLength(8);
+    expect(units).toHaveLength(10);
     expect(units).toHaveLength(new Set(units).size);
   });
 });
@@ -209,6 +211,46 @@ describe("the xe-serve update command", () => {
 
   test("takes the rollback copy before it stops anything", async () => {
     const source = await Bun.file(path.resolve(import.meta.dir, "../xeserve--update/xeserve--update.ts")).text();
+    expect(source.indexOf("await backupState(installed)")).toBeLessThan(source.indexOf("await activeServingUnits()"));
+  });
+});
+
+describe("parseInferzeroRelease", () => {
+  test("reads the tag and commit out of a release dir name", () => {
+    expect(parseInferzeroRelease("inferzero-2026.12.25.01-c4276a48-linux-x64")).toEqual({ tag: "2026.12.25.01", sha: "c4276a48" });
+  });
+
+  test("returns null for anything that is not a release dir", () => {
+    // A dangling symlink or a hand-renamed folder must read as "not a release", never as version 0.
+    expect(parseInferzeroRelease("current")).toBeNull();
+    expect(parseInferzeroRelease("inferzero-2026.12.25.01-c4276a48-linux-arm64")).toBeNull();
+  });
+});
+
+describe("the inferzero update command", () => {
+  test("updates the service the root helper owns, not one it does not", async () => {
+    const source = await Bun.file(path.resolve(import.meta.dir, "../inferzero--update/inferzero--update.ts")).text();
+    expect(source).toContain("servingUnits()");
+    expect(source).not.toMatch(/systemctl\s+(stop|start)\s+"?(llama-cpp|strata|xenithium|arcis)\.service/);
+    expect(await servingUnits()).toContain("inferzero.service");
+  });
+
+  test("stops the services before the swap and starts them again whatever happens", async () => {
+    // The swap moves `current`, which every runner execs through; the finally block is what makes it impossible to
+    // leave a window where a unit starts against a missing directory.
+    const source = await Bun.file(path.resolve(import.meta.dir, "../inferzero--update/inferzero--update.ts")).text();
+    const main = source.slice(source.indexOf("await cli(async () => {"));
+    const stop = main.indexOf('changeUnits("stop"');
+    const swap = main.indexOf("await swapLink(dirName)");
+    const start = main.indexOf('changeUnits("start"');
+    expect(stop).toBeGreaterThan(-1);
+    expect(swap).toBeGreaterThan(stop);
+    expect(main).toContain("} finally {");
+    expect(start).toBeGreaterThan(main.indexOf("} finally {"));
+  });
+
+  test("takes the rollback copy before it stops anything", async () => {
+    const source = await Bun.file(path.resolve(import.meta.dir, "../inferzero--update/inferzero--update.ts")).text();
     expect(source.indexOf("await backupState(installed)")).toBeLessThan(source.indexOf("await activeServingUnits()"));
   });
 });
