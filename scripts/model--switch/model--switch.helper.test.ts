@@ -41,8 +41,8 @@ exec docker run --rm -p 8080:8000 urakozz/intel-arc-inference-server:1.9.1 "$ARC
 // inferzero is the one runner engine whose checkpoint is a GGUF file, not a directory, so its fixture writes a file.
 const INFERZERO_RUNNER = `#!/usr/bin/env bash
 set -euo pipefail
-export INFERZERO_MODEL=/models/inferzero/models/Qwen3.5-4B-UD-Q4_K_XL.gguf
-export INFERZERO_SERVED_NAME=Qwen3.5-4B-UD-Q4_K_XL
+export INFERZERO_MODEL=/models/inferzero/models/Qwen4-35B-A3B-UD-IQ4_XS.gguf
+export INFERZERO_SERVED_NAME=Qwen4-35B-A3B-UD-IQ4_XS
 export INFERZERO_CONTEXT=131072
 export INFERZERO_MAX_CONTEXT=131072
 if [[ $# -ge 1 ]]; then INFERZERO_CONTEXT="$1"; fi
@@ -106,8 +106,8 @@ const inferzero = (options: { runner?: string; checkpoint?: boolean; execStart?:
   const patches = tree("inferzero");
   writeUnit("inferzero", options.execStart ?? "ExecStart=/models/inferzero/run-inferzero.sh\n");
   mkdirSync(path.join(root, "models", "inferzero", "models"), { recursive: true });
-  writeFileSync(path.join(root, "models", "inferzero", "run-qwen3.5-4b.sh"), options.runner ?? INFERZERO_RUNNER, { mode: 0o755 });
-  if (options.checkpoint !== false) writeFileSync(path.join(root, "models", "inferzero", "models", "Qwen3.5-4B-UD-Q4_K_XL.gguf"), "", { mode: 0o644 });
+  writeFileSync(path.join(root, "models", "inferzero", "run-qwen4-35b.sh"), options.runner ?? INFERZERO_RUNNER, { mode: 0o755 });
+  if (options.checkpoint !== false) writeFileSync(path.join(root, "models", "inferzero", "models", "Qwen4-35B-A3B-UD-IQ4_XS.gguf"), "", { mode: 0o644 });
   return patches;
 };
 
@@ -352,11 +352,11 @@ test("inferzero is ready once its model list names it", async () => {
   const result = await helper({
     patches: [
       { name: "unit_state", kind: "return", value: true },
-      { name: "urlopen", kind: "sequence", value: [{ data: [{ id: "Qwen3.5-4B-UD-Q4_K_XL" }] }] },
+      { name: "urlopen", kind: "sequence", value: [{ data: [{ id: "Qwen4-35B-A3B-UD-IQ4_XS" }] }] },
     ],
-    call: { name: "wait_service", args: ["inferzero", "Qwen3.5-4B-UD-Q4_K_XL", 5] },
+    call: { name: "wait_service", args: ["inferzero", "Qwen4-35B-A3B-UD-IQ4_XS", 5] },
   });
-  expect(result.value).toBe("Qwen3.5-4B-UD-Q4_K_XL");
+  expect(result.value).toBe("Qwen4-35B-A3B-UD-IQ4_XS");
   expect(result.calls).toEqual(["http://127.0.0.1:8080/v1/models"]);
 });
 
@@ -366,9 +366,9 @@ test("inferzero: the id printed after a switch is the one the server serves", as
     ...inferzero(),
     { name: "wait_service", kind: "return", value: "Qwen3.5-4B-UD-Q4_K_XL" },
   ];
-  const printed = await switchTo("inferzero", ["qwen3.5-4b"], patches);
+  const printed = await switchTo("inferzero", ["qwen4-35b"], patches);
   expect(printed).toContain("MODEL_ID=Qwen3.5-4B-UD-Q4_K_XL");
-  expect(printed).not.toContain("MODEL_ID=qwen3.5-4b");
+  expect(printed).not.toContain("MODEL_ID=qwen4-35b");
 });
 
 test("a unit that dies during startup reports the engine's reason, not only the exit", async () => {
@@ -403,20 +403,20 @@ test("arcis keeps waiting when health names a model the listing does not carry",
 });
 
 test("inferzero: the switch points the unit at the installed runner", async () => {
-  await switchTo("inferzero", ["qwen3.5-4b"], inferzero());
-  expect(unitText("inferzero")).toContain(`ExecStart=${path.join(root, "models", "inferzero", "run-qwen3.5-4b.sh")} 131072`);
+  await switchTo("inferzero", ["qwen4-35b"], inferzero());
+  expect(unitText("inferzero")).toContain(`ExecStart=${path.join(root, "models", "inferzero", "run-qwen4-35b.sh")} 131072`);
 });
 
 test("inferzero: a unit that already carries a context is rewritten", async () => {
-  await switchTo("inferzero", ["qwen3.5-4b", "65536"], inferzero({ execStart: "ExecStart=/models/inferzero/run-qwen3.5-4b.sh 131072\n" }));
-  expect(unitText("inferzero")).toContain(`ExecStart=${path.join(root, "models", "inferzero", "run-qwen3.5-4b.sh")} 65536`);
+  await switchTo("inferzero", ["qwen4-35b", "65536"], inferzero({ execStart: "ExecStart=/models/inferzero/run-qwen4-35b.sh 131072\n" }));
+  expect(unitText("inferzero")).toContain(`ExecStart=${path.join(root, "models", "inferzero", "run-qwen4-35b.sh")} 65536`);
   expect(unitText("inferzero")).not.toContain(" 131072");
 });
 
 test("inferzero: a context above the runner ceiling is refused", async () => {
   const message = await refusal({
     patches: inferzero(),
-    call: { name: "select", args: ["inferzero", ["qwen3.5-4b", "262144"]] },
+    call: { name: "select", args: ["inferzero", ["qwen4-35b", "262144"]] },
   });
   expect(message).toContain("INFERZERO_MAX_CONTEXT");
 });
@@ -426,7 +426,7 @@ test("inferzero: a missing GGUF checkpoint is refused", async () => {
   // would only burn a load cycle.
   const result = await helper({
     patches: inferzero({ checkpoint: false }),
-    call: { name: "select", args: ["inferzero", ["qwen3.5-4b"]] },
+    call: { name: "select", args: ["inferzero", ["qwen4-35b"]] },
   });
   expect(result.ok).toBe(false);
   expect(result.errorType).toBe("FileNotFoundError");

@@ -406,13 +406,17 @@ measurement exists for this rung, and the 32,768 and 65,536 rungs still have no 
 ## inferzero (experimental, installed 2026-12-25)
 
 A fourth Level Zero engine, [rizagp/inferzero](https://github.com/rizagp/inferzero), serving GGUF checkpoints from a
-self-contained release tarball (no Docker, no build step). It has MTP speculative decoding built in (the Qwen3.5 4B
-checkpoint ships an MTP block; `/props` reports `drafter:"mtp"` with 3 drafts), a web UI the runner turns off
-(`--no-webui`), and an OpenAI-compatible `/v1` on port 8080 like every other language engine here.
+self-contained release tarball (no Docker, no build step). It has MTP speculative decoding built in (the Qwen4
+checkpoint ships an MTP block; `/props` reports `drafter:"mtp"`), a web UI the runner turns off (`--no-webui`), and
+an OpenAI-compatible `/v1` on port 8080 like every other language engine here. The engine serves one model per
+process, and the runner points it at the same split Qwen4-35B-A3B UD-IQ4_XS GGUFs llama.cpp serves, so inferzero
+carries only Qwen4 here (the catalog's Qwen3.5-4B download was removed on 2026-12-25).
 
-**Installed but unmeasured**: the 2026-12-25 validation was a smoke chat on a throwaway port (8091) — `/health` ok
-after ~100 s of cold load, ~23.4 tok/s decode with MTP draft activity — not a benchmark run. The runner caps at
-**131,072** (`INFERZERO_MAX_CONTEXT`), so the menu offers 32,768, 65,536 and 131,072 and no rung above that.
+**Installed but unmeasured**: the 2026-12-25 validation smoke-chatted the catalog's Qwen3.5-4B on a throwaway port
+(8091, ~23.4 tok/s); the Qwen4 runner has not been switched to or measured. The runner caps at **131,072**
+(`INFERZERO_MAX_CONTEXT`), so the menu offers 32,768, 65,536 and 131,072 and no rung above that. Whether 32 GB of
+weights plan onto this 22.71 GiB card is the engine's own question: if a switch fails, `journalctl -u inferzero.service`
+names what did not fit, and a smaller `--context` rung is the first lever.
 
 What is on the server:
 
@@ -420,45 +424,39 @@ What is on the server:
 |---|---|
 | `/models/inferzero/inferzero-2026.12.25.01-c4276a48-linux-x64/` | the release tarball extracted; `bin/serverz` is the engine |
 | `/models/inferzero/current` | symlink the runners exec through; `update:engine:inferzero` swaps it atomically |
-| `/home/ai/.cache/huggingface/hub/models--unsloth--Qwen3.5-4B-MTP-GGUF/` | the UD-Q4_K_XL checkpoint plus `mmproj-F16.gguf`, 3.5 GB (catalog id `4b`; `zero-launcher.sh --download 4b`) |
-| `/models/inferzero/run-qwen3.5-4b.sh` | runner the helper points `inferzero.service` at |
+| `/models/gguf/unsloth__Qwen4-35B-A3B-UD-IQ4_XS-0000{1,2}-of-00002.gguf` | the Qwen4 GGUF the runner points at (split; shared with llama.cpp) |
+| `/models/inferzero/run-qwen4-35b.sh` | runner the helper points `inferzero.service` at |
 | `/etc/systemd/system/inferzero.service` | unit baseline, installed **disabled**; the helper rewrites its `ExecStart` |
 
-To reinstall on another box: extract a release tarball, then fetch the checkpoint with the launcher already in it
-(`~/.cache/huggingface` is where this box's HF cache lives):
+To reinstall on another box: extract a release tarball (`zero-launcher.sh --check` verifies the runtime), then put a
+Qwen4 GGUF on disk — the engine takes a path to a `.gguf` directly (`--model FILE`), no catalog download needed.
 
-```bash
-cd /models/inferzero/inferzero-2026.12.25.01-c4276a48-linux-x64
-./zero-launcher.sh --check                 # runtime check: all green on this box
-./zero-launcher.sh --download 4b --yes     # the Qwen3.5 4B MTP GGUF, ~3.5 GB
-```
-
-Then write the runner and install the unit. The runner must carry literal `INFERZERO_MODEL`,
-`INFERZERO_SERVED_NAME`, `INFERZERO_CONTEXT` and `INFERZERO_MAX_CONTEXT` — the helper reads those, and
-`INFERZERO_MODEL` has to be a GGUF **file** that exists (unlike arcis's cache directory), so a missing download fails
-before anything touches the GPU:
+Then write the runner and install the unit. The runner must carry literal `INFERZERO_MODEL`, `INFERZERO_SERVED_NAME`,
+`INFERZERO_CONTEXT` and `INFERZERO_MAX_CONTEXT` — the helper reads those, and `INFERZERO_MODEL` has to be a GGUF
+**file** that exists, so a missing checkpoint fails before anything touches the GPU. For a split GGUF, point at the
+first part; the loader reads the sibling parts:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-INFERZERO_MODEL=/home/ai/.cache/huggingface/hub/models--unsloth--Qwen3.5-4B-MTP-GGUF/snapshots/86835bf9949e4d14d6860f7910b1340ad4f271a9/Qwen3.5-4B-UD-Q4_K_XL.gguf
-INFERZERO_SERVED_NAME=Qwen3.5-4B-UD-Q4_K_XL
+INFERZERO_MODEL=/models/gguf/unsloth__Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+INFERZERO_SERVED_NAME=Qwen4-35B-A3B-UD-IQ4_XS
 INFERZERO_CONTEXT=131072
 INFERZERO_MAX_CONTEXT=131072
 if [[ $# -ge 1 ]]; then INFERZERO_CONTEXT="$1"; fi
 exec /models/inferzero/current/bin/serverz --model "$INFERZERO_MODEL" --ctx "$INFERZERO_CONTEXT" --port 8080 --host 0.0.0.0 --no-webui --mtp --think-budget 8192
 ```
 
-Save it as `/models/inferzero/run-qwen3.5-4b.sh`, `chmod 755`, then `bun run install:units -- --apply` for the unit
+Save it as `/models/inferzero/run-qwen4-35b.sh`, `chmod 755`, then `bun run install:units -- --apply` for the unit
 baseline and `bun run install:server -- --apply` for the helper.
 
 Its `/health` answers `{"status":"ok",…}` but carries **no `loaded` field**, so the readiness check waits on the
-`/v1/models` listing like xenithium and xe-serve do, and prints the served id (`INFERZERO_SERVED_NAME`, which equals
-the GGUF stem) as `MODEL_ID`. It serves one model per process on port 8080, so image generation and the other language
-models are off while it runs. Switch to it, and straight back to llama.cpp, with:
+`/v1/models` listing like xenithium and xe-serve do, and prints the served id (`INFERZERO_SERVED_NAME`) as `MODEL_ID`.
+It serves one model per process on port 8080, so image generation and the other language models are off while it runs.
+Switch to it, and straight back to llama.cpp, with:
 
 ```bash
-bun run switch --service=inferzero --model=qwen3.5-4b --context=131072
+bun run switch --service=inferzero --model=qwen4-35b --context=131072
 bun run switch --preset=qwen4-35b                 # back to llama.cpp UD-IQ4_XS
 ```
 

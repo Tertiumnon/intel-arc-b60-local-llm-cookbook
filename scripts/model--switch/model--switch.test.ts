@@ -243,8 +243,8 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(inferzero).toHaveLength(1);
   expect(inferzero[0]?.contexts).toEqual([32768, 65536, 131072]);
   expect(inferzero[0]?.max).toBe(131072);
-  expect(codingArgs(inferzero[0]!, 131072)).toEqual(["--service=inferzero", "--model=qwen3.5-4b", "--context=131072"]);
-  expect(codingArgs(inferzero[0]!, 32768)).toEqual(["--service=inferzero", "--model=qwen3.5-4b", "--context=32768"]);
+  expect(codingArgs(inferzero[0]!, 131072)).toEqual(["--service=inferzero", "--model=qwen4-35b", "--context=131072"]);
+  expect(codingArgs(inferzero[0]!, 32768)).toEqual(["--service=inferzero", "--model=qwen4-35b", "--context=32768"]);
   expect(() => codingArgs(inferzero[0]!, 49152)).toThrow();
   expect(() => codingArgs(inferzero[0]!, 262144)).toThrow();
 });

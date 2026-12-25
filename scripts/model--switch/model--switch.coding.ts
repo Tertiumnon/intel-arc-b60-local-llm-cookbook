@@ -140,14 +140,14 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       note: "experimental B60 support; 114.1 tok/s and 9/9 current-suite tasks at 131,072 with reasoning on; thinking loops need a per-request thinking budget, see code_generation/INSTALL.md",
     },
   ];
-  // inferzero: a Level Zero runtime that serves GGUF checkpoints (Qwen3.5 4B MTP here) with built-in MTP
-  // speculative decoding; the runner turns its web UI off and the engine serves the OpenAI-compatible API on 8080.
-  // Nothing is measured on this B60 yet - the 2026-12-25 validation was a smoke chat at the engine's own auto
-  // context - and the runner caps at 131,072 (INFERZERO_MAX_CONTEXT), so no rung above that is offered.
+  // inferzero: a Level Zero runtime that serves GGUF checkpoints (Qwen4-35B-A3B UD-IQ4_XS here, the same split
+  // GGUFs llama.cpp serves) with built-in MTP speculative decoding; the runner turns its web UI off and the engine
+  // serves the OpenAI-compatible API on 8080. Nothing is measured on this B60 yet and the runner caps at 131,072
+  // (INFERZERO_MAX_CONTEXT), so no rung above that is offered.
   const inferzero: CodingModel[] = [
     {
-      label: "unsloth/Qwen3.5-4B-MTP-GGUF Q4_K_XL (MTP on, unmeasured on this card)",
-      args: ["--service=inferzero", "--model=qwen3.5-4b", `--context=${preferredContext}`],
+      label: "unsloth/Qwen4-35B-A3B Q4_XS (unmeasured on this card)",
+      args: ["--service=inferzero", "--model=qwen4-35b", `--context=${preferredContext}`],
       contexts: [32768, 65536, 131072],
       recommended: preferredContext,
       max: 131072,

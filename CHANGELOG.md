@@ -16,7 +16,7 @@
 - **inferzero added as a managed engine** ([rizagp/inferzero](https://github.com/rizagp/inferzero), Level Zero,
   GGUF checkpoints, built-in MTP): helper wiring (`SERVICES`, a file-checkpoint runner engine, listing-based
   readiness because its `/health` carries no `loaded` field), the `inferzero.service` unit baseline, the first
-  runner `/models/inferzero/run-qwen3.5-4b.sh` (Qwen3.5-4B-MTP-GGUF UD-Q4_K_XL, cap 131,072),
+  runner `/models/inferzero/run-qwen4-35b.sh` (Qwen4-35B-A3B UD-IQ4_XS, cap 131,072),
   `update:engine:inferzero` / `rollback:engine:inferzero` (tarball download, atomic `current` symlink swap), and a
   coding-menu group. Installed 2026-12-25, **unmeasured** — the validation was a smoke chat, not a benchmark.
 
