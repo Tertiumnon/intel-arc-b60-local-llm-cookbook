@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import path from "node:path";
-import { isNewerVersion, parseInferzeroRelease, parseStrataVersion, parseXeserveVersion, isXeServeNewer, servingUnits, staleStrataEngines, strataRows, STRATA_APP_PATTERN, STRATA_CONTROL_PATTERN } from "./engine--update.utils";
+import { arcisBareVersion, arcisImageTagFor, isNewerVersion, parseInferzeroRelease, parseStrataVersion, parseXeserveVersion, isXeServeNewer, servingUnits, staleStrataEngines, strataRows, STRATA_APP_PATTERN, STRATA_CONTROL_PATTERN } from "./engine--update.utils";
 
 const banner = "strata 0.2.28 (build 0.1.75.0; python 3.14.4 at /usr/bin/python3)";
 const installedVersions = { app: parseStrataVersion(STRATA_APP_PATTERN, banner), control: parseStrataVersion(STRATA_CONTROL_PATTERN, banner) };
@@ -252,5 +252,52 @@ describe("the inferzero update command", () => {
   test("takes the rollback copy before it stops anything", async () => {
     const source = await Bun.file(path.resolve(import.meta.dir, "../inferzero--update/inferzero--update.ts")).text();
     expect(source.indexOf("await backupState(installed)")).toBeLessThan(source.indexOf("await activeServingUnits()"));
+  });
+});
+
+describe("arcis image tags", () => {
+  test("a bare release version takes the B60 build suffix, a v-prefix stripped", () => {
+    expect(arcisImageTagFor("1.14.0")).toBe("1.14.0-bmg-g21");
+    expect(arcisImageTagFor("v1.14.0")).toBe("1.14.0-bmg-g21");
+  });
+
+  test("a tag that already carries a suffix or another shape is used as given", () => {
+    expect(arcisImageTagFor("1.14.0-bmg-g21")).toBe("1.14.0-bmg-g21");
+    expect(arcisImageTagFor("1.14.0-cri")).toBe("1.14.0-cri");
+  });
+
+  test("the version core of a tag drops the build suffix", () => {
+    expect(arcisBareVersion("1.14.0-bmg-g21")).toBe("1.14.0");
+    expect(arcisBareVersion("1.9.1")).toBe("1.9.1");
+  });
+});
+
+describe("the arcis update command", () => {
+  test("moves the engine without stopping any serving unit", async () => {
+    // The update is a docker pull plus a rewrite of the runners' image references: both images exist for the whole
+    // window, a pull never touches a running container, and the runner text is read at the next start - so the
+    // 2026-12-21 xe-serve stop/start dance does not apply, and the command must not grow one.
+    const source = await Bun.file(path.resolve(import.meta.dir, "../arcis--update/arcis--update.ts")).text();
+    expect(source).not.toMatch(/systemctl\s+(stop|start|restart)/);
+    expect(source).toContain("docker pull --quiet");
+  });
+
+  test("pulls the image, saves the rollback state, then rewrites the runners and verifies the rewrite", async () => {
+    const source = await Bun.file(path.resolve(import.meta.dir, "../arcis--update/arcis--update.ts")).text();
+    const main = source.slice(source.indexOf("await cli(async () => {"));
+    const pull = main.indexOf("docker pull --quiet");
+    const backup = main.indexOf("await backupState(installed)");
+    const rewrite = main.indexOf("await rewriteRunners(installed, target)");
+    expect(pull).toBeGreaterThan(-1);
+    expect(backup).toBeGreaterThan(pull);
+    expect(rewrite).toBeGreaterThan(backup);
+    // The rewrite re-reads the runners' tags and refuses to pass unless they all name the target.
+    expect(source).toContain("after the rewrite");
+  });
+
+  test("refuses an image whose version label disagrees with its tag", async () => {
+    const source = await Bun.file(path.resolve(import.meta.dir, "../arcis--update/arcis--update.ts")).text();
+    expect(source).toContain("org.opencontainers.image.version");
+    expect(source).toContain("it is not the release's image");
   });
 });

@@ -11,7 +11,7 @@ measurements; what runs here is [setup.md](./setup.md), numbers in [results.md](
 | Strata | [Niko1221/Strata](https://github.com/Niko1221/Strata) (68.7k★) | Experimental text engine; 55 r/LocalLLaMA threads ([e.g.](https://www.reddit.com/r/LocalLLaMA/comments/1nnvhqb/)) |
 | Xenithium | [Niluthon/Xenithium](https://github.com/Niluthon/Xenithium) | Text engine, measured 131,072 |
 | xe-serve | [SergiioB/xe-serve](https://github.com/SergiioB/xe-serve) | Level Zero text engine, v0.19.0 |
-| Arcis | [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server) | Level Zero text engine, experimental B60 |
+| Arcis | [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server) | Level Zero text engine; B60 `CardSupport::Full` since v1.14.0 (`-bmg-g21` image, installed 2026-12-25) |
 | inferzero | [rizagp/inferzero](https://github.com/rizagp/inferzero) | Level Zero text engine, GGUF checkpoints, MTP built in; installed 2026-12-25, unmeasured |
 | OpenVINO (OVMS) | [openvinotoolkit/openvino](https://github.com/openvinotoolkit/openvino) | Archived, disabled (`/v3`) |
 | ComfyUI (images) | [Comfy-Org/ComfyUI](https://github.com/Comfy-Org/ComfyUI) | Via intel/llm-scaler-omni 0.2.0-b2 |

@@ -22,6 +22,17 @@ export const XESERVE_ROLLBACK_DIR = "/models/xe-serve/.cookbook-rollback";
 export const INFERZERO_DIR = "/models/inferzero";
 export const INFERZERO_ROLLBACK_DIR = `${INFERZERO_DIR}/.cookbook-rollback`;
 
+// arcis (urakozz/intel-arc-inference-server) is installed as a Docker image: the runner scripts under /models/arcis
+// name the image tag, and that tag is the only place the installed engine version is recorded. An update pulls the
+// new image and rewrites the image references in the runners; the old image stays on the server and a pull never
+// touches a running container, so - unlike the symlink engines - no serving unit is stopped. This host is a B60, and
+// upstream publishes the -bmg-g21 build for it (docs/01-hardware.md); from v1.14.0 the engine's hardware check names
+// 0xe211 CardSupport::Full, but the build line is the one for this card either way.
+export const ARCIS_DIR = "/models/arcis";
+export const ARCIS_ROLLBACK_DIR = `${ARCIS_DIR}/.cookbook-rollback`;
+export const ARCIS_IMAGE = "urakozz/intel-arc-inference-server";
+export const ARCIS_IMAGE_SUFFIX = "-bmg-g21";
+
 export const LLAMA_IMAGE = "ghcr.io/ggml-org/llama.cpp:server-intel";
 export const LLAMA_PREVIOUS_IMAGE = "ghcr.io/ggml-org/llama.cpp:previous-server-intel";
 
@@ -35,6 +46,7 @@ export const REPO_OF_ENGINE: Record<EngineId, string> = {
   xenithium: "Niluthon/Xenithium",
   "xe-serve": "SergiioB/xe-serve",
   inferzero: "rizagp/inferzero",
+  arcis: "urakozz/intel-arc-inference-server",
 };
 
 export const RELEASE_API = (repo: string): string => `https://api.github.com/repos/${repo}/releases/latest`;

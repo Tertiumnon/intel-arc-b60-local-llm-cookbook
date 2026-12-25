@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import {
+  ARCIS_IMAGE_SUFFIX,
   INFERZERO_DIR,
   LLAMA_IMAGE,
   REPO_OF_ENGINE,
@@ -11,6 +12,8 @@ import {
   XESERVE_DIR,
 } from "../engine--update/engine--update.constants";
 import {
+  arcisBareVersion,
+  arcisRunnerTags,
   isNewerVersion,
   isXeServeNewer,
   latestRelease,
@@ -85,14 +88,24 @@ const inferzeroReport = async (): Promise<void> => {
   );
 };
 
+const arcisReport = async (): Promise<void> => {
+  const release = await latestRelease(REPO_OF_ENGINE.arcis);
+  const newest = `${release.tag_name.replace(/^v/, "")}${ARCIS_IMAGE_SUFFIX}`;
+  const tags = await arcisRunnerTags(host);
+  const installed = tags.length === 1 ? tags[0] : tags.length > 1 ? `mixed (${tags.join(", ")})` : null;
+  const stale = installed && tags.length === 1 && isNewerVersion(release.tag_name.replace(/^v/, ""), arcisBareVersion(installed)) ? "   UPDATE" : "";
+  console.log(`arcis       image       ${installed ?? "not installed"}; newest upstream ${newest} (${release.published_at.slice(0, 10)})${stale}`);
+};
+
 await cli(async () => {
   await strataReport();
   await llamaReport();
   await xenithiumReport();
   await xeserveReport();
   await inferzeroReport();
+  await arcisReport();
   console.log(
-    "\nUpdate with: bun run update:engine:strata | update:engine:llama | update:engine:xenithium | update:engine:xe-serve | update:engine:inferzero. " +
-      "Undo with: bun run rollback:engine:strata | rollback:engine:llama | rollback:engine:xe-serve | rollback:engine:inferzero.",
+    "\nUpdate with: bun run update:engine:strata | update:engine:llama | update:engine:xenithium | update:engine:xe-serve | update:engine:inferzero | update:engine:arcis. " +
+      "Undo with: bun run rollback:engine:strata | rollback:engine:llama | rollback:engine:xe-serve | rollback:engine:inferzero | rollback:engine:arcis.",
   );
 });

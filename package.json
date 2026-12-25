@@ -52,6 +52,8 @@
     "rollback:engine:xe-serve": "bun scripts/xeserve--update/xeserve--update.ts --rollback",
     "update:engine:inferzero": "bun scripts/inferzero--update/inferzero--update.ts",
     "rollback:engine:inferzero": "bun scripts/inferzero--update/inferzero--update.ts --rollback",
+    "update:engine:arcis": "bun scripts/arcis--update/arcis--update.ts",
+    "rollback:engine:arcis": "bun scripts/arcis--update/arcis--update.ts --rollback",
     "typecheck": "tsc --noEmit",
     "typecheck:python": "python -m mypy",
     "changelog": "npx @tertium/gith changelog",

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { RELEASE_API } from "./engine--update.constants";
+import { ARCIS_DIR, ARCIS_IMAGE_SUFFIX, RELEASE_API } from "./engine--update.constants";
 import type { GitHubRelease, StrataUpdateCheck, VersionRow, XeserveVersion } from "./engine--update.types";
 import { requireSuccess, runScript } from "../ssh--run/ssh--run";
 
@@ -18,6 +18,32 @@ const INFERZERO_RELEASE = /^inferzero-(\d{4}\.\d{2}\.\d{2}\.\d{2})-([0-9a-f]{7,4
 export const parseInferzeroRelease = (dirname: string): { tag: string; sha: string } | null => {
   const match = INFERZERO_RELEASE.exec(dirname);
   return match ? { tag: match[1], sha: match[2] } : null;
+};
+
+// The arcis image tag a release becomes on this card: a bare version takes the B60 build's -bmg-g21 suffix, and a
+// tag that already carries one (or any other shape) is used as given, so `--tag=1.14.0-bmg-g21` stays possible.
+export const arcisImageTagFor = (version: string): string => {
+  const bare = version.replace(/^v/, "");
+  return /^\d+(?:\.\d+)+$/.test(bare) ? `${bare}${ARCIS_IMAGE_SUFFIX}` : bare;
+};
+
+// The version core of an image tag, for comparing two installed/ offered tags with or without the build suffix.
+export const arcisBareVersion = (tag: string): string => tag.replace(new RegExp(`${ARCIS_IMAGE_SUFFIX}$`), "");
+
+// The installed arcis version is recorded only in the runners' image references, so that is what an update reads.
+// Every runner must name the same tag - the update script refuses to rewrite a mixed set - so more than one tag
+// back is drift and is reported as such rather than picked from.
+export const arcisRunnerTags = async (host: string): Promise<string[]> => {
+  const script = [
+    "set -euo pipefail",
+    "shopt -s nullglob",
+    "runners=(/models/arcis/run-*.sh)",
+    'if [ "${#runners[@]}" -eq 0 ]; then exit 0; fi',
+    'grep -hoE "urakozz/intel-arc-inference-server:[A-Za-z0-9._-]+" "${runners[@]}" | sed "s|urakozz/intel-arc-inference-server:||" | sort -u',
+  ].join("\n");
+  const result = await runScript(host, script);
+  if (result.code !== 0) throw new Error(`Could not read the arcis image tags from the runners in ${ARCIS_DIR} (exit ${result.code}):\n${result.output}`);
+  return result.output.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
 };
 
 const DOTTED_VERSION = /^\d+(?:\.\d+)+$/;
