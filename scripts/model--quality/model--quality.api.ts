@@ -1,4 +1,4 @@
-import { sampling } from "./model--quality.constants";
+import { samplingFor } from "./model--quality.constants";
 import type { QualityApi, QualityReply } from "./model--quality.types";
 
 const headers = (api: QualityApi): Record<string, string> => ({ Authorization: `Bearer ${api.key}`, "Content-Type": "application/json" });
@@ -34,7 +34,7 @@ export const countTokens = async (api: QualityApi, text: string): Promise<number
 export const measurePrompt = async (api: QualityApi, prompt: string): Promise<number> => {
   const response = await fetch(`${api.base}/chat/completions`, {
     method: "POST", headers: headers(api),
-    body: JSON.stringify({ ...sampling, temperature: sampling.temperature, model: api.model, messages: [{ role: "user", content: prompt }], max_tokens: 1, stream: false }),
+    body: JSON.stringify({ ...samplingFor(api.model), model: api.model, messages: [{ role: "user", content: prompt }], max_tokens: 1, stream: false }),
     signal: AbortSignal.timeout(600000),
   });
   if (!response.ok) {
@@ -59,7 +59,7 @@ export const ask = async (options: {
   const started = performance.now();
   const response = await fetch(`${api.base}/chat/completions`, {
     method: "POST", headers: { Authorization: `Bearer ${api.key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ ...sampling, temperature: options.temperature === undefined ? sampling.temperature : options.temperature, seed: options.seed === undefined ? sampling.seed : options.seed, model: api.model, messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, ...(effort === null ? {} : { reasoning_effort: effort }), stream: true, stream_options: { include_usage: true } }),
+    body: JSON.stringify({ ...samplingFor(api.model), temperature: options.temperature === undefined ? samplingFor(api.model).temperature : options.temperature, seed: options.seed === undefined ? samplingFor(api.model).seed : options.seed, model: api.model, messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, ...(effort === null ? {} : { reasoning_effort: effort }), stream: true, stream_options: { include_usage: true } }),
     signal: AbortSignal.timeout(3600000),
   });
   if (!response.ok) {

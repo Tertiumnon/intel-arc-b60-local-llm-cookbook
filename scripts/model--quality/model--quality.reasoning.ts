@@ -30,6 +30,10 @@ export const reasoningTable: Readonly<Record<string, ReasoningSupport>> = {
     efforts: null,
     source: "no reasoning documentation checked for the SQ-20 build",
   },
+  "muse-glimmer": {
+    efforts: ["low", "medium", "high", "xhigh"],
+    source: "upstream Niluthon/Xenithium docs/muse-glimmer.md and the checkpoint's chat_template.jinja: the Jinja default is xhigh and it accepts only low/medium/high/xhigh (strengths 8/32/256/512). Verified on the B60 2026-12-25 against the live Xenithium server: low, medium, high and xhigh all finished stop, and 'off' was rejected (HTTP 400). Sending no effort fell back to the xhigh default, whose thinking ran away on complex-sudoku (33,953 reasoning chars, no answer)",
+  },
 };
 
 export const undeclaredReasoning: ReasoningSupport = {

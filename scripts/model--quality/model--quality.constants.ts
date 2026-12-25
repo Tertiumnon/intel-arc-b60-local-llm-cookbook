@@ -24,4 +24,19 @@ export const sandboxImage = "oven/bun@sha256:da816670775f4c2b4e990b6b1847cf5540d
 // passed at 832 and 2,621-6,471 tokens with penalties 0. Penalties also did not fix the thinking loops in live use.
 // The loop cut for arcis is the per-request thinking budget instead (see scripts/pi--setup); it only binds when
 // reasoning overflows. The report records the sampling each run used; this restores the December 15 baseline.
-export const sampling = { temperature: 0.5, top_p: 0.95, top_k: 20, min_p: 0, repeat_penalty: 1, repetition_penalty: 1, presence_penalty: 0, frequency_penalty: 0, seed: 42 } as const;
+export const sampling = { temperature: 0.5, top_p: 0.95, top_k: 20, min_p: 0, repeat_penalty: 1, repetition_penalty: 1, presence_penalty: 0, frequency_penalty: 0, seed: 42 };
+
+// Per-model overrides on top of the cookbook baseline above, taken from the model's own upstream
+// generation_config.json (Niluthon/Xenithium docs/muse-glimmer.md). Only keys that differ from the baseline are
+// listed: Muse Glimmer's checkpoint ships temperature 1.0 and top_k 64 (top_p 0.95, no min_p or penalty).
+// Keys match case-insensitively against the served model id; the longest match wins, as in the reasoning table.
+export const modelSampling: Readonly<Record<string, Partial<typeof sampling>>> = {
+  "muse-glimmer": { temperature: 1, top_k: 64 },
+};
+
+export const samplingFor = (model: string): typeof sampling => {
+  const needle = model.toLowerCase();
+  const matches = Object.keys(modelSampling).filter((key) => needle.includes(key));
+  if (!matches.length) return sampling;
+  return { ...sampling, ...modelSampling[matches.sort((left, right) => right.length - left.length)[0]!] };
+};

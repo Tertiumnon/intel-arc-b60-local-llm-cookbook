@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **`muse-glimmer` quality runs now use the upstream recommended settings instead of the cookbook baseline.** The
+  reasoning table now lists the four levels the checkpoint's Jinja template accepts (`low`/`medium`/`high`/`xhigh`,
+  verified against the live B60 on 2026-12-25; `off` is rejected), so a run asks for `low` then `medium` rather than
+  falling back to the template's `xhigh` default — the one that ran away on `complex-sudoku`. Sampling is taken from
+  the checkpoint's `generation_config.json` (`temperature 1.0`, `top_k 64`, `top_p 0.95`), applied per model via
+  `samplingFor` in `model--quality.constants.ts`; other models keep the baseline.
+
 ### Added
 
 - **`content/engines.md`: a community survey of Intel Arc inference engines (2026-12-24).** Records the
@@ -15,6 +24,11 @@
   HTTP 404 (it now falls back to the first served model); and it only recognised `reasoning_content`, so on
   Xenithium — which streams thinking as `delta.reasoning` — the first token was the first *answer* token and
   decode read 256,000 tok/s. On `muse-glimmer` at 131,072 it now reports TTFT ~164 ms and decode ~79 tok/s.
+
+- **Vision is off by default for every switch:coding model.** The Xenithium Qwen4 runner now exports
+  `XEN_VISION=0` (the shipped `.tp1` preset defaults it to `1`) and forwards it to the container, so a coding
+  switch no longer pays the vision tower's memory and load cost; the muse runner already set it. Updated live on
+  the B60 and documented in `content/setup.md`.
 
 - **Quality runs now summarize time.** Each effort's end-of-run line prints a `total=` sum of its per-task
   generation seconds, and a `Total:` line covers all task runs before `Saved:` — no more adding the per-task

@@ -20,8 +20,12 @@ helper's lowest rung, so vision is the term that made the first switch refuse.
   XEN_PREFILL_GEMM_ROWS=256, XEN_SEG_ROWS=16, XEN_DRAFT_DEPTHS=15,15,9,7,3,3,3,3`.
   Decode 269 tok/s, prefill 5,462/5,172/4,785 tok/s at 2K/8K/32K. Single card needs
   `XEN_TP=1` and a smaller context/pool.
-- Sampling not specified in the PR; `reasoning_effort` `off|low|medium|high|xhigh`;
-  Muse's Jinja default is `xhigh` and it thinks in `to=self` blocks.
+- Sampling (upstream, from the checkpoint's `generation_config.json`): `temperature 1.0, top_p 0.95, top_k 64`,
+  no `min_p` or repetition penalty. The quality harness applies exactly these for `muse-glimmer`
+  (`model--quality.constants.ts` `modelSampling`).
+- `reasoning_effort` accepts `low|medium|high|xhigh` only (Jinja strengths 8/32/256/512); `off` is rejected
+  (HTTP 400). Muse's Jinja default is `xhigh`, and it thinks in `to=self` blocks. Verified on the live B60
+  2026-12-25: `low`, `medium`, `high` and `xhigh` all finished `stop` at the upstream sampling.
 
 ## Measured on this B60 (content/results.md, Dec 22 2026)
 

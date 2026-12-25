@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { loadYaml } from "../yaml/yaml";
 import { ask, countTokens, hasTokenEndpoint, measurePrompt } from "./model--quality.api";
-import { contextHeadroom, defaultContextFor, defaultMaxTokens, sampling } from "./model--quality.constants";
+import { contextHeadroom, defaultContextFor, defaultMaxTokens, samplingFor } from "./model--quality.constants";
 import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
 import { checkSandbox } from "./model--quality.sandbox";
 import type { QualityOptions, QualityResult, QualityRun, Task } from "./model--quality.types";
@@ -116,7 +116,7 @@ const runTasks = async (run: QualityRun, tasks: Task[]): Promise<void> => {
   hasher.update(JSON.stringify({ tasks, fixtures: run.fixtures, agent: await Bun.file(path.join(import.meta.dir, "..", "..", "profiles", "model--quality.agent.yml")).text() }));
   const suiteHash = hasher.digest("hex");
   const save = async (): Promise<void> => {
-    await writeFile(`${outFile}.tmp`, JSON.stringify({ suiteVersion: 4, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, reasoning: run.effortPlan, options, results }, null, 2) + "\n");
+    await writeFile(`${outFile}.tmp`, JSON.stringify({ suiteVersion: 4, suiteHash, sampling: { ...samplingFor(api.model), temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, reasoning: run.effortPlan, options, results }, null, 2) + "\n");
     await rename(`${outFile}.tmp`, outFile);
   };
   for (const effort of run.effortPlan.efforts) {
@@ -127,7 +127,7 @@ const runTasks = async (run: QualityRun, tasks: Task[]): Promise<void> => {
       await evaluate(run, task, result);
       await save();
       const { text: _text, reasoning: _reasoning, ...summary } = result;
-      await appendFile(path.join(root, "test-results", "runs.jsonl"), JSON.stringify({ time: new Date().toISOString(), test: "quality", suiteVersion: 4, suiteHash, sampling: { ...sampling, temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, maxTokens: options.maxTokens, temperature: options.temperature, topP: sampling.top_p, topK: sampling.top_k, minP: sampling.min_p, seed: options.seed, group: task.group ?? "easy", contextTokens: task.group === "long" || (task.group === "complex" && options.padded) ? options.contextTokens : null, depth: task.group === "long" ? options.depth : null, rep: options.rep, reasoningEffort: run.effortPlan.sendEffort ? effort : "unspecified", ...summary }) + "\n");
+      await appendFile(path.join(root, "test-results", "runs.jsonl"), JSON.stringify({ time: new Date().toISOString(), test: "quality", suiteVersion: 4, suiteHash, sampling: { ...samplingFor(api.model), temperature: options.temperature, seed: options.seed }, runId: stamp, model: api.model, serverContext: context, maxTokens: options.maxTokens, temperature: options.temperature, topP: samplingFor(api.model).top_p, topK: samplingFor(api.model).top_k, minP: samplingFor(api.model).min_p, seed: options.seed, group: task.group ?? "easy", contextTokens: task.group === "long" || (task.group === "complex" && options.padded) ? options.contextTokens : null, depth: task.group === "long" ? options.depth : null, rep: options.rep, reasoningEffort: run.effortPlan.sendEffort ? effort : "unspecified", ...summary }) + "\n");
       process.stdout.write(`${effort.padEnd(6)} ${task.id.padEnd(24)} ${result.status.toUpperCase()} tokens=${result.completionTokens} secs=${result.seconds} finish=${result.finish}${result.repeatedLines ? " repeated-lines" : ""} ${result.note}\n`);
     }
   }
@@ -152,8 +152,9 @@ const main = async (): Promise<void> => {
   const { api, context, tokenizer } = await server();
   if (input.maxTokens + contextHeadroom >= context) throw new Error("--max-tokens leaves no prompt space - reduce the output cap");
   // Without --context the padded target fills the allocation the server reports, so a run uses the whole rung instead
-  // of a fixed figure that leaves most of it untested.
-  const options: QualityOptions = { ...input, contextTokens: input.contextTokens ?? defaultContextFor(context, input.maxTokens) };
+  // of a fixed figure that leaves most of it untested. Likewise, without an explicit --temperature the run takes the
+  // served model's upstream sampling (see model--quality.constants.ts), not the cookbook baseline.
+  const options: QualityOptions = { ...input, temperature: process.argv.slice(2).some((arg) => arg.startsWith("--temperature=")) ? input.temperature : samplingFor(api.model).temperature, contextTokens: input.contextTokens ?? defaultContextFor(context, input.maxTokens) };
   const all = await loadYaml<Task[]>(path.join(import.meta.dir, "..", "..", "profiles", "model--quality.task.yml"));
   const selected = orderTasks(all.filter((task) => !options.group || (task.group ?? "easy") === options.group));
   const tasks = options.group === "complex" ? selected.slice(0, options.limit) : selected;

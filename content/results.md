@@ -53,7 +53,7 @@ rung is still only a plan. Speed run saved as
 
 | Configuration | Engine | Weights loaded | Preset (what it adds over the plain unit) | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
 |---|---|---|---|---|---:|---:|---:|---|---|
-| xenithium-qwen4-int4 at 131,072 | Xenithium `v0.3.1`, `xenithium:beta` image, Docker | **Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound**, int4 AutoRound, 15.5 GiB of experts on the card | `qwen4-35b-a3b-w4a16` — runner `run-qwen4-35b-a3b-w4a16.sh 131072`, one-card preset (`XEN_MODEL_ENV=qwen4-35b-a3b`, `XEN_Q38_TP=1`), MTP self-drafting, int8-v4 KV, 4 slots | not applicable; the SYCL switches in `bun run tune:*` belong to llama.cpp | 690.62 | 1,215 | 5,058.5 | 9/9 of the current suite | done |
+| xenithium-qwen4-int4 at 131,072 | Xenithium `v0.3.1`, `xenithium:beta` image, Docker | **Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound**, int4 AutoRound, 15.5 GiB of experts on the card | `qwen4-35b-a3b-w4a16` — runner `run-qwen4-35b-a3b-w4a16.sh 131072`, one-card preset (`XEN_MODEL_ENV=qwen4-35b-a3b`, `XEN_Q38_TP=1`, `XEN_VISION=0`), MTP self-drafting, int8-v4 KV, 4 slots | not applicable; the SYCL switches in `bun run tune:*` belong to llama.cpp | 690.62 | 1,215 | 5,058.5 | 9/9 of the current suite | done |
 
 Three completions after a warm-up, 32 prompt tokens, 256-token output cap, temperature 0.7. The chat template exposes
 no verified reasoning level, so requests carried no `reasoning_effort`. The speed tool reads only `reasoning_content`

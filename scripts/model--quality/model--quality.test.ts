@@ -6,7 +6,7 @@ import { gunzipSync } from "node:zlib";
 
 import { loadYaml } from "../yaml/yaml";
 import { ask, countTokens, hasTokenEndpoint, measurePrompt } from "./model--quality.api";
-import { complexTierSize, sampling, defaultMaxTokens, defaultContextFor, contextHeadroom, sandboxImage } from "./model--quality.constants";
+import { complexTierSize, sampling, samplingFor, defaultMaxTokens, defaultContextFor, contextHeadroom, sandboxImage } from "./model--quality.constants";
 import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
 import { sandboxRemoteCommand, verifier, handWrittenSymbols } from "./model--quality.sandbox";
 import { updateComparisonPage } from "./model--quality.report";
@@ -224,6 +224,14 @@ test("sampling parameters are sent explicitly to the model", async () => {
   expect(request.reasoning_effort).toBe("low");
 });
 
+test("samplingFor takes the upstream generation_config values for muse-glimmer and the baseline elsewhere", () => {
+  const glimmer = samplingFor("muse-glimmer");
+  expect(glimmer.temperature).toBe(1);
+  expect(glimmer.top_k).toBe(64);
+  expect(glimmer.top_p).toBe(0.95);
+  expect(samplingFor("some-other-model")).toEqual(sampling);
+});
+
 test("a null effort leaves reasoning_effort out of the request", async () => {
   let request: Record<string, unknown> = {};
   spyOn(globalThis, "fetch").mockImplementation(Object.assign(async (_url: string | URL | Request, options?: RequestInit): Promise<Response> => {
@@ -247,6 +255,11 @@ test("only levels the chat template is known to accept are requested", () => {
   expect(qwen4.note).toContain("no reasoning_effort");
   // Nothing in the table for an unfamiliar model: same treatment, and the note says what to do about it.
   expect(resolveEfforts(["medium"], "some-untried-model").sendEffort).toBe(false);
+  // Muse Glimmer has verified upstream levels (low/medium/high/xhigh); the default run asks for low then medium.
+  const glimmer = resolveEfforts(["low", "medium"], "muse-glimmer");
+  expect(glimmer.efforts).toEqual(["low", "medium"]);
+  expect(glimmer.sendEffort).toBe(true);
+  expect(reasoningSupportFor("muse-glimmer").efforts).toEqual(["low", "medium", "high", "xhigh"]);
   expect(reasoningSupportFor("ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF").source).toContain("model cards");
   // A specific quant wins over its family when both have an entry.
   expect(reasoningSupportFor("Signal-3.8-27B-Terse-Coder").efforts).toEqual(["none", "low", "medium"]);
