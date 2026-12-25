@@ -102,7 +102,7 @@ test("coding engines group models by engine with recommended and max contexts", 
     "Strata",
     "Xenithium (SYCL, experimental)",
     "xe-serve (Level Zero, experimental)",
-    "Intel Arc inference server (Level Zero, experimental B60)",
+    "Intel Arc inference server (Level Zero)",
     "inferzero (Level Zero, experimental)",
     "B-Line (Xenithium fork, v1.4.0-rc1)",
   ]);
@@ -230,13 +230,24 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(() => codingArgs(inkling, 32768)).toThrow();
   expect(() => codingArgs(inkling, 131072)).toThrow();
   // The arcis rung needs ARCIS_MAX_CONTEXT=262144 and --kv-cache int8 in the runner; the helper refuses above it.
+  // The Muse Glimmer entry is the v1.14.0 checkpoint, unmeasured on this card, runner capped at 131,072.
   const arcis = engines[4].models;
-  expect(arcis).toHaveLength(1);
+  expect(arcis).toHaveLength(2);
   expect(arcis[0]?.contexts).toEqual([32768, 65536, 131072, 262144]);
   expect(arcis[0]?.max).toBe(262144);
   expect(codingArgs(arcis[0]!, 262144)).toEqual(["--service=arcis", "--model=qwen4-35b-w4a16", "--context=262144"]);
   expect(codingArgs(arcis[0]!, 131072)).toEqual(["--service=arcis", "--model=qwen4-35b-w4a16", "--context=131072"]);
   expect(() => codingArgs(arcis[0]!, 49152)).toThrow();
+  const arcisMuse = arcis[1]!;
+  expect(arcisMuse.args).toEqual(["--service=arcis", "--model=muse-glimmer-30b-int4", `--context=${preferredContext}`]);
+  expect(arcisMuse.contexts).toEqual([32768, 65536, 131072]);
+  expect(arcisMuse.recommended).toBe(131072);
+  expect(arcisMuse.max).toBe(131072);
+  expect(arcisMuse.note).toBeUndefined();
+  expect(codingArgs(arcisMuse, 131072)).toEqual(["--service=arcis", "--model=muse-glimmer-30b-int4", "--context=131072"]);
+  expect(codingArgs(arcisMuse, 65536)).toEqual(["--service=arcis", "--model=muse-glimmer-30b-int4", "--context=65536"]);
+  expect(() => codingArgs(arcisMuse, 49152)).toThrow();
+  expect(() => codingArgs(arcisMuse, 262144)).toThrow();
   // inferzero's runner caps at 131,072 (INFERZERO_MAX_CONTEXT) and nothing is measured on this card yet, so the
   // menu offers the three lowest rungs and invents no number above them.
   const inferzero = engines[5].models;
@@ -319,8 +330,13 @@ test("the smoke request's effort is the template's contract, per engine", () => 
   // effort of a thinking-off request, the parser drops the to=self blocks, and the 128-token budget ran out
   // before the answer arrived: HTTP 200 with empty content. "low" is the template's minimal setting; every
   // other engine and model keeps "none", including xe-serve's Muse (a different engine and template).
+  // arcis's b70-serve is harsher still: its Muse renderer refuses every reasoning_effort outside
+  // low/medium/high/xhigh with HTTP 400 (src/server/chat_muse.cc), and arcis serves under the mixed-case repo id,
+  // so the match there is case-insensitive.
   expect(smokeEffort("xenithium", "muse-glimmer")).toBe("low");
   expect(smokeEffort("xenithium", "qwen4-35b-a3b")).toBe("none");
   expect(smokeEffort("xe-serve", "muse-glimmer-xeserve")).toBe("none");
+  expect(smokeEffort("arcis", "meta-models/Muse-Glimmer-1.5-30B-INT4")).toBe("low");
+  expect(smokeEffort("arcis", "urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ")).toBe("none");
   expect(smokeEffort("llama", "some-model")).toBe("none");
 });

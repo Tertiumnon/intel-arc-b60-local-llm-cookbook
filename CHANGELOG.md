@@ -13,6 +13,30 @@
 
 ### Added
 
+- **arcis moved to `1.14.0-bmg-g21`, with `update:engine:arcis` / `rollback:engine:arcis`.** The engine was at
+  1.9.1 (installed 2026-12-15 under the `ALLOW_B60_EXPERIMENT=1` gate); v1.14.0 names the B60 `CardSupport::Full` in
+  its hardware check, so the gate is gone from the tree and the `-bmg-g21` build is the one for this card. The update
+  command pulls the image, checks its OCI version label against the tag, saves the live tag under
+  `/models/arcis/.cookbook-rollback/`, and rewrites the runners' image references; it never stops a serving unit - a
+  pull does not touch a running container, and the old image stays pulled, so rollback needs no network. `-- --check`
+  is read-only; `-- --tag=X` pins a release (a bare version takes the `-bmg-g21` suffix). The Qwen4 runner's stale
+  `ALLOW_B60_EXPERIMENT` export was removed (backup kept beside it). A `bun run versions` row reports the installed
+  tag vs the newest release. Moved 2026-12-25; nothing was switched - xenithium kept serving throughout.
+
+- **Muse Glimmer 1.5 30B added as the second model on arcis** (`meta-models/Muse-Glimmer-1.5-30B-INT4`, official
+  INT4 QAT, Apache-2.0; v1.14.0 is the first engine release with first-class Muse support). Runner
+  `/models/arcis/run-muse-glimmer-30b-int4.sh`: `--parallel 1 --spec off`, **no `--kv-cache`** (Muse refuses the
+  flag by name; the QAT recipe carries the 4-bit interleaved KV), vision off at the engine's default (the tower's
+  VRAM comes out of the context - the trade that cost the Xenithium Muse entry its top rungs), cap 131,072.
+  Coding-menu entry (32,768 / 65,536 / 131,072, no note - nothing measured here), profile pair
+  `profiles/arcis/muse-glimmer-1.5-30b--int4.{yml,md}`, and an INSTALL.md section. Three client paths follow the
+  engine's Muse contract, read out of the v1.14.0 source: the switch's smoke check sends `reasoning_effort: low`
+  for Muse on arcis (b70-serve refuses `none` for Muse with HTTP 400, `src/server/chat_muse.cc`); `bun run pi` keys
+  its `thinking_budget_tokens: 8192` loop cut on the engine's `owned_by` token (`b70`) so Muse gets it too, not just
+  the `urakozz/` repo prefix; the menu's engine label drops "experimental B60" (fully supported at 1.14.0). The
+  checkpoint was downloaded 2026-12-25 (~16 GB, `/models` had 62 GB free). **Unmeasured on this card**: switch,
+  smoke, speed and quality all still to run.
+
 - **inferzero added as a managed engine** ([rizagp/inferzero](https://github.com/rizagp/inferzero), Level Zero,
   GGUF checkpoints, built-in MTP): helper wiring (`SERVICES`, a file-checkpoint runner engine, listing-based
   readiness because its `/health` carries no `loaded` field), the `inferzero.service` unit baseline, the first

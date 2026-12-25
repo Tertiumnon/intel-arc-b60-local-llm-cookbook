@@ -120,16 +120,23 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       max: 131072,
     },
   ];
-  // urakozz/intel-arc-inference-server. Its hardware check names the B60 (0xe211) `Unsupported` and refuses it unless
-  // the runner sets ALLOW_B60_EXPERIMENT=1, in which case it runs the B65 kernels and prints that the run is
-  // experimental. Its own figures are 32.5 GB-card figures; this card has 22.71 GiB.
-  // Measured 2026-12-15 at 131,072: the top rung loads beside 19.5 GB of weights and decode is 114.06 tok/s on
-  // average with reasoning on. The 32,768 and 65,536 rungs have no number, so they stay untested.
+  // urakozz/intel-arc-inference-server, moved to 1.14.0-bmg-g21 on 2026-12-25 (`bun run update:engine:arcis`):
+  // the engine's hardware check names the B60 (0xe211) CardSupport::Full there, the old ALLOW_B60_EXPERIMENT gate
+  // is gone from the tree, and -bmg-g21 is the build upstream publishes for this card. Its own figures are 32.5 GB-
+  // card figures; this card has 22.71 GiB.
+  // The Qwen4 row was measured 2026-12-15 at 131,072 under the 1.9.1 experimental gate (B65 kernels): decode
+  // averaged 114.06 tok/s with reasoning on. The 32,768 and 65,536 rungs have no number, so they stay untested.
   // The 256,144 rung needs two server-side changes the helper checks before switching: ARCIS_MAX_CONTEXT raised in
   // the runner, and --kv-cache int8 in its docker line. Upstream serves 262k on one 32 GB card without the int8 KV
   // and 524k with it; this card has 22.71 GiB, so the planner measures what is left at startup and refuses what does
   // not fit. Loaded once on 2026-12-16 (old-suite quality runs at 262,144, no speed measure) — see
   // content/code_generation/INSTALL.md#256144-context-on-arcis-loaded-once-no-speed-measure.
+  //
+  // The Muse Glimmer row is the official INT4 QAT checkpoint (meta-models/Muse-Glimmer-1.5-30B-INT4, Apache-2.0)
+  // that v1.14.0 added first-class support for. Vision stays off - b70-serve's --vision default; the tower's VRAM
+  // comes out of the context, which is how the Xenithium Muse row lost its rungs - and the engine refuses
+  // --kv-cache by name (the checkpoint's QAT recipe carries the 4-bit interleaved KV itself). The runner caps at
+  // 131,072; nothing is measured on this card yet.
   const arcis: CodingModel[] = [
     {
       label: "urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound (19.5 GB)",
@@ -137,7 +144,14 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       contexts: [32768, 65536, 131072, 262144],
       recommended: preferredContext,
       max: 262144,
-      note: "experimental B60 support; 114.1 tok/s and 9/9 current-suite tasks at 131,072 with reasoning on; thinking loops need a per-request thinking budget, see code_generation/INSTALL.md",
+      note: "114.1 tok/s and 9/9 current-suite tasks at 131,072 with reasoning on (measured 2026-12-15 on the 1.9.1 experimental B60 gate, B65 kernels); thinking loops need a per-request thinking budget, see code_generation/INSTALL.md",
+    },
+    {
+      label: "meta-models/Muse-Glimmer-1.5-30B-INT4 (13.38 GiB + 1.57 GiB vision tower, unmeasured on this card)",
+      args: ["--service=arcis", "--model=muse-glimmer-30b-int4", `--context=${preferredContext}`],
+      contexts: [32768, 65536, 131072],
+      recommended: preferredContext,
+      max: 131072,
     },
   ];
   // inferzero: a Level Zero runtime that serves GGUF checkpoints (Qwen4-35B-A3B UD-IQ4_XS here, the same split
@@ -184,7 +198,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     { label: "Strata", models: strata },
     { label: "Xenithium (SYCL, experimental)", models: xenithium },
     { label: "xe-serve (Level Zero, experimental)", models: xeServe },
-    { label: "Intel Arc inference server (Level Zero, experimental B60)", models: arcis },
+    { label: "Intel Arc inference server (Level Zero)", models: arcis },
     { label: "inferzero (Level Zero, experimental)", models: inferzero },
     { label: "B-Line (Xenithium fork, v1.4.0-rc1)", models: bLine },
   ];
@@ -209,16 +223,18 @@ export const codingArgs = (model: CodingModel, context: number): string[] => {
   return withContext(`--context=${context}`);
 };
 
-/** The reasoning effort of the post-switch smoke request. Muse's Jinja chat template (the Xenithium port's
- * checkpoint) accepts only low/medium/high/xhigh and defaults an absent value to xhigh - a "Reasoning strength:
+/** The reasoning effort of the post-switch smoke request. Two Muse cases refuse or drop "none": Xenithium's Muse
+ * rides the Xenithium port's Jinja chat template, which defaults an absent value to xhigh - a "Reasoning strength:
  * 512" line in the system prompt - so the "none" smoke request, which the server turns into a thinking-off
  * request with the effort dropped, still tells the model to think hard; the parser drops the to=self blocks and
  * the 128-token budget runs out before the answer arrives: HTTP 200 with empty content (2026-12-22, the first
- * Muse switch that loaded). "low" is the template's own minimal setting; every other engine and model keeps
- * "none" (qwen4 maps it to off, the rest ignore it). Scoped to the Xenithium Muse entry: xe-serve's Muse and
- * the other engines' checks passed with "none". */
+ * Muse switch that loaded). arcis's b70-serve is harsher: its Muse renderer refuses every reasoning_effort
+ * outside low/medium/high/xhigh with HTTP 400 (src/server/chat_muse.cc, muse_controls), and arcis serves under
+ * the mixed-case repo id, so the match is case-insensitive. "low" is the minimal setting both accept; every other
+ * engine and model keeps "none" (qwen4 maps it to off, the rest ignore it). Scoped per engine: xe-serve's Muse
+ * checks passed with "none". */
 export const smokeEffort = (service: string, modelId: string): string =>
-  service === "xenithium" && modelId.includes("muse") ? "low" : "none";
+  (service === "xenithium" || service === "arcis") && /muse/i.test(modelId) ? "low" : "none";
 
 const contextLabels = (model: CodingModel, hardware: string): string[] =>
   model.contexts.map((size) => {

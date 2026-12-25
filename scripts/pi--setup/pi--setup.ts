@@ -115,13 +115,15 @@ const servedModel = {
   contextWindow,
   maxTokens: Math.min(MAX_OUTPUT_TOKENS, Math.floor(contextWindow / 4)),
   compat: { thinkingTokenBudgetField: "thinking_budget_tokens" },
-  // Loop fix, arcis only, per request: arcis serves under the repo id (no --served-model-name in the runner).
-  // Penalties are measured-harmful on this checkpoint (presence/frequency 0.3 broke the quality suite and did not
-  // fix live loops; see CHANGELOG), so the cut is the engine's thinking budget - a field b70-serve honors from
-  // 1.5.2 - capped at 8,192 tokens per response; it only binds when reasoning overflows and forces the model to
-  // answer. Other engines get no sampling fields; they never showed the loops and keep their model-card settings.
-  // Untested until the next session on arcis.
-  samplingParams: model.id.startsWith("urakozz/") ? { thinking_budget_tokens: 8192 } : undefined,
+  // Loop fix, arcis only, per request: b70-serve names the served model after the HF repo id it was started with
+  // (no --served-model-name in the runner), so the repo-id prefix is the marker for the Qwen4 checkpoint - and
+  // owned_by "b70" is the engine token the same server reports on /models, which covers models it serves under
+  // other repo ids (Muse Glimmer). Penalties are measured-harmful on this checkpoint (presence/frequency 0.3 broke
+  // the quality suite and did not fix live loops; see CHANGELOG), so the cut is the engine's thinking budget - a
+  // field b70-serve honors from 1.5.2 - capped at 8,192 tokens per response; it only binds when reasoning overflows
+  // and forces the model to answer. Other engines get no sampling fields; they never showed the loops and keep
+  // their model-card settings. Untested until the next session on arcis.
+  samplingParams: engine === "b70" || model.id.startsWith("urakozz/") ? { thinking_budget_tokens: 8192 } : undefined,
 };
 // One active model per GPU: re-save this provider with only the served model.
 const models = [servedModel];

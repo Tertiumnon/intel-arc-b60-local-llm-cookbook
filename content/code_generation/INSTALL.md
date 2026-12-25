@@ -253,24 +253,30 @@ why the serial number was so steady and this one is not.
 `xeserve-muse-glimmer` in
 [benchmark--suite.matrix.yml](../../profiles/benchmark--suite.matrix.yml) measures it the way
 `xeserve-qwen4-exl3` was measured — 131,072, reasoning off — so the comparison is one command.
-## Intel Arc inference server (arcis, experimental on this card)
+## Intel Arc inference server (arcis)
 
 A third engine, [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server)
 (AGPL-3.0, hand-written Level Zero kernels, no PyTorch or vLLM underneath), serving Qwen4-35B-A3B from upstream's
-int4 g64 AutoRound export. It is **installed but unmeasured**, and its hardware check names this card explicitly:
-`src/cli/hardware_check.h` lists `{0xE211, "Intel Arc Pro B60", CardSupport::Unsupported}`, so the engine refuses the
-B60 unless `ALLOW_B60_EXPERIMENT=1` is set, and then runs the B65's kernels and prints that the run is experimental.
-Upstream's published figures are 32.5 GB-card figures; this card has **22.71 GiB**, so the first question is not speed
-but which context the memory planner accepts at all.
+int4 g64 AutoRound export and Muse Glimmer 1.5 30B from the official INT4 QAT checkpoint. **Moved to 1.14.0-bmg-g21
+on 2026-12-25** (`bun run update:engine:arcis -- --tag=1.14.0`; the old 1.9.1 image stays pulled, so
+`bun run rollback:engine:arcis` needs no network). At 1.14.0 the hardware check names this card
+`{0xE211, "Intel Arc Pro B60", CardSupport::Full}` — the old `ALLOW_B60_EXPERIMENT=1` gate (B65 kernels, an
+experimental print) is gone from the tree, and `-bmg-g21` is the build upstream publishes for this card. Upstream's
+published figures are 32.5 GB-card figures; this card has **22.71 GiB**, so the first question is not speed but which
+context the memory planner accepts at all. The Qwen4 row was measured on 1.9.1 (below); the Muse Glimmer row has not
+run here at all.
 
 What is on the server:
 
 | Path | What |
 |---|---|
-| Docker image `urakozz/intel-arc-inference-server:1.9.1` | 0.32 GB, kernels precompiled; entrypoint `/opt/b70/build/src/cli/b70-serve` |
+| Docker image `urakozz/intel-arc-inference-server:1.14.0-bmg-g21` | 1.66 GB on disk, kernels precompiled; entrypoint `/opt/b70/build/src/cli/b70-serve`; `1.9.1` stays pulled for rollback |
 | `/models/.hf-cache/hub/models--urakozz--Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ` | 43 int4 g64 shards plus the 20.8 GB `ple-int8/` n-gram table, 37 GB on disk |
 | `/models/.hf-cache/hub/models--urakozz--Qwen4-35B-A3B-DFlash2-W4A16-g64-AutoRound` | the 0.4 GB DFlash 2 drafter, which `--spec auto` picks up from the cache |
+| `/models/.hf-cache/hub/models--meta-models--Muse-Glimmer-1.5-30B-INT4` | the official Muse Glimmer 1.5 30B INT4 QAT checkpoint (Apache-2.0), ~16 GB in 4 safetensors shards, downloaded 2026-12-25 |
 | `/models/arcis/run-qwen4-35b-w4a16.sh` | runner the helper points `arcis.service` at |
+| `/models/arcis/run-muse-glimmer-30b-int4.sh` | the Muse Glimmer runner, same shape, no `--kv-cache` (Muse refuses it) |
+| `/models/arcis/.cookbook-rollback/` | the image tag an update replaced; `bun run rollback:engine:arcis` restores it |
 | `/etc/systemd/system/arcis.service` | unit baseline, installed **disabled**; the helper rewrites its `ExecStart` |
 
 The engine never downloads anything itself, so the checkpoints are fetched first with the `hf` CLI already on the box
@@ -286,7 +292,8 @@ To reinstall on another box:
 ```bash
 hf download urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ --cache-dir /models/.hf-cache/hub
 hf download urakozz/Qwen4-35B-A3B-DFlash2-W4A16-g64-AutoRound --cache-dir /models/.hf-cache/hub
-docker pull urakozz/intel-arc-inference-server:1.9.1
+hf download meta-models/Muse-Glimmer-1.5-30B-INT4 --cache-dir /models/.hf-cache/hub   # the Muse row, optional
+docker pull urakozz/intel-arc-inference-server:1.14.0-bmg-g21
 ```
 
 Then write the runner and install the unit. The runner must `export` literal `ARCIS_CACHE`, `ARCIS_SERVED_NAME`,
@@ -302,14 +309,15 @@ export ARCIS_SERVED_NAME=qwen4-35b-w4a16
 export ARCIS_CONTEXT=32768
 export ARCIS_MAX_CONTEXT=131072
 if [[ $# -ge 1 ]]; then export ARCIS_CONTEXT="$1"; fi
-# 0xe211 is CardSupport::Unsupported upstream; without this the engine refuses the card outright.
-export ALLOW_B60_EXPERIMENT=1
 exec docker run --rm --name "arcis-${ARCIS_SERVED_NAME}" --device /dev/dri \
   --group-add "$(getent group render | cut -d: -f3)" \
-  -v /models/.hf-cache:/root/.cache/huggingface -e HF_HUB_OFFLINE=1 -e ALLOW_B60_EXPERIMENT \
-  -p 8080:8000 "urakozz/intel-arc-inference-server:1.9.1" \
+  -v /models/.hf-cache:/root/.cache/huggingface -e HF_HUB_OFFLINE=1 \
+  -p 8080:8000 "urakozz/intel-arc-inference-server:1.14.0-bmg-g21" \
   "$ARCIS_REPO" --parallel 1 --spec off --max-len "$ARCIS_CONTEXT"
 ```
+
+The live Qwen4 runner is one step past this baseline: `ARCIS_MAX_CONTEXT=262144` and `--kv-cache int8` are already in
+it (the 256,144 procedure below was applied by hand on 2026-12-16).
 
 The loop fix is **a per-request thinking budget, not penalties — measured**: on 2026-12-16 the quality suite showed
 `presence_penalty`/`frequency_penalty` 0.3 (the previous attempt) made this checkpoint worse, not better — `debounce`
@@ -318,10 +326,11 @@ that did not compile, where both passed at penalties 0 — and live use showed t
 loops either. The cut that matches the mechanism is `thinking_budget_tokens` per request (honored by `b70-serve` from
 1.5.2): reasoning past the cap is closed and the model must answer, so it only binds when thinking runs away.
 The Pi setup and the switch send `thinking_budget_tokens: 8192` whenever arcis is served; any agent client should send
-it too. The runner stays as shipped: 1.9.1 has no server-side sampling defaults (`--override-generation-config` exists
-upstream but no released image carries it — 1.9.1 exits at startup with `unknown option`, tested 2026-12-16), and a
+it too. The runner stays as shipped: 1.9.1 had no server-side sampling defaults (`--override-generation-config` exists
+upstream but no image carried it until 1.14.0 — 1.9.1 exits at startup with `unknown option`, tested 2026-12-16), and a
 server-wide `--reasoning-budget N` is deliberately not set because it would silently bound the quality suite's long
-reasoning too. Once upstream ships the flag in an image, a server-side default could cover clients that send nothing.
+reasoning too. The 1.14.0 image carries the flag, so a server-side default could now cover clients that send nothing;
+if it is added, it belongs in the runner by hand, deliberately.
 
 What `journalctl -u arcis.service` shows about the loops (read 2026-12-17, nothing run): the engine's loop guard fired
 **193 times over December 15–16**, in sessions at `max_len 131072` with `kv cache bf16` and at `max_len 262144` with
@@ -378,7 +387,7 @@ gate), `--max-num-seqs 4` (up to 4 requests share the card's KV pool), `--n-gram
 thinking cut: chat requests get at most N reasoning tokens before the server closes the reasoning and makes the model
 answer; a request's own `thinking_budget_tokens` (which Pi sends) still wins over it.
 
-Nothing about this engine has been measured on this box except the top rung: **131,072 loads on 22.71 GiB beside the
+Nothing about this engine's Qwen4 row has been measured on this box except the top rung: **131,072 loads on 22.71 GiB beside the
 19.5 GB of weights, decode averaged 114.06 tok/s** (three completions after a warm-up, reasoning on, 256-token cap), and
 **the version 3 quality suite scores 14 of 17 there — 10/10 basic, 3/5 complex, 1/2 long** — see
 [results.md](../results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026). The engine exposes no `/tokenize`, so the
@@ -402,6 +411,35 @@ the journal read 2026-12-17 shows `max_len 262144` sessions with `kv cache int8`
 at that allocation on 2026-12-16 — the penalty experiment and a 14/17 run at penalties 0, with both long tasks filling
 the allocation ([results.md](../results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026) records them). No speed
 measurement exists for this rung, and the 32,768 and 65,536 rungs still have no number.
+
+### Muse Glimmer 1.5 30B on arcis (installed 2026-12-25, unmeasured)
+
+The same engine serves [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4) from the
+official INT4 QAT checkpoint (Apache-2.0), which v1.14.0 was the first release to support. The runner is
+`/models/arcis/run-muse-glimmer-30b-int4.sh`; switch to it with `bun run switch --service=arcis
+--model=muse-glimmer-30b-int4 --context=131072`, or pick it from the coding menu. Three things differ from the Qwen4
+runner, each for a reason the engine states out loud:
+
+- **No `--kv-cache`.** Muse refuses the flag by name (`src/cli/b70_serve.cc`): the checkpoint's QAT recipe carries the
+  4-bit interleaved K/V itself (4-bit global layers, bf16 sliding layers), so there is nothing to halve.
+- **Vision off at the default.** `--vision on` loads the checkpoint's own 1.57 GiB tower and its VRAM comes out of the
+  context — the trade that cost the Xenithium Muse entry its top rungs. A plain start keeps the whole context; image
+  input is refused until `--vision on` is added by hand.
+- **`--spec off`.** The DFlash 2 drafter (`meta-models/Muse-Glimmer-1.5-30B-INT4-assistant`) is not downloaded; the
+  first load is one engine instead of two. `--spec auto` finds it in the HF cache once it is there.
+
+The runner caps at **131,072** (`ARCIS_MAX_CONTEXT`), so the menu offers 32,768, 65,536 and 131,072 and no rung above
+that. Two contract differences from Qwen4 on the same engine, both read out of the v1.14.0 source:
+
+- `reasoning_effort` accepts `low | medium | high | xhigh` only (strengths 8/32/256/512, `src/server/chat_muse.cc`);
+  `off`/`none` is refused with HTTP 400, so the switch's smoke check sends `low` for this model (`smokeEffort`).
+- `thinking_budget_tokens` is honored like for Qwen4 (the request budget wins, `src/server/server.cc`), and the switch
+  and `bun run pi` cap it at 8192 per request.
+
+Upstream's figures are B70 figures (v1.14.0 release notes: 169 t/s writing code on one card, 218 on two, 251 with 8
+requests at once; v1.14.1 is the faster Muse release). **Nothing has run on this card**: the switch, the smoke check,
+speed and quality are all untested. After the first switch, measure at 131,072 with `bun run test:model:speed` and
+`bun run test:model:quality` and record the figures in [profiles/arcis/muse-glimmer-1.5-30b--int4.md](../../profiles/arcis/muse-glimmer-1.5-30b--int4.md).
 
 ## inferzero (experimental, installed 2026-12-25)
 

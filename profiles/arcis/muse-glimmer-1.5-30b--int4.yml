@@ -1,0 +1,6 @@
+# Machine-readable serving config for this profile; narrative and B60 measurements in the .md beside this file.
+# arcis serves the free-form runner tag `muse-glimmer-30b-int4`; the runner caps at 131,072 (ARCIS_MAX_CONTEXT).
+engine: arcis
+model: muse-glimmer-1.5-30b
+quantization: INT4
+runner: muse-glimmer-30b-int4

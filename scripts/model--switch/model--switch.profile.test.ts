@@ -9,6 +9,7 @@ describe("profile lookup", () => {
     expect((await profileFileFor("strata", "qwen4:UD-Q4_K_XL"))?.endsWith("profiles/strata/qwen4-35b-a3b--ud-q4_k_xl.yml")).toBe(true);
     expect((await profileFileFor("llama", "terse"))?.endsWith("profiles/llama/signal-3.8-27b-terse-coder--q4_k_m.yml")).toBe(true);
     expect((await profileFileFor("arcis", "qwen4-35b-w4a16"))?.endsWith("profiles/arcis/qwen4-35b-a3b--w4a16.yml")).toBe(true);
+    expect((await profileFileFor("arcis", "muse-glimmer-30b-int4"))?.endsWith("profiles/arcis/muse-glimmer-1.5-30b--int4.yml")).toBe(true);
     expect(await profileFileFor("llama", "no-such-preset")).toBeUndefined();
     expect(await profileFileFor("openvino", "anything")).toBeUndefined();
   });
