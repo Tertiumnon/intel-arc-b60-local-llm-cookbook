@@ -2,6 +2,7 @@
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { cli } from "../cli--run/cli--run";
+import { completionBody, contextLine, resolveConfig, serverContextOf, type Config } from "./model--test.config";
 import { monitorServerMemory } from "./model--test.memory";
 
 /**
@@ -16,6 +17,9 @@ import { monitorServerMemory } from "./model--test.memory";
  *   - Prompt / completion token counts (from the server `usage` field)
  *   - Engine RAM                      — every process of the active engine unit, sampled over SSH during the request
  *                                        (model--test.memory.ts; no figure when AI_SSH_HOST is unset or no unit is up)
+ *   - Server context allocation       — the loaded context from the /models metadata; the run says so when it is
+ *                                        below the 131,072 benchmark rung instead of letting a small allocation
+ *                                        pass silently as "the number"
  *
  * Runs on Bun with no dependencies: it uses the built-in `fetch` + streaming
  * to parse the SSE response.
@@ -30,7 +34,9 @@ import { monitorServerMemory } from "./model--test.memory";
  *   SPEED_TEST_MODEL        model name (empty = first model from /models)
  *   SPEED_TEST_ITERATIONS   measured runs (default 3)
  *   SPEED_TEST_MAX_TOKENS   max output tokens
- *   SPEED_TEST_TEMPERATURE  sampling temperature
+ *   SPEED_TEST_TEMPERATURE  sampling temperature; unset means the field is left out of the request and the
+ *                           server's own default applies - which the switch sets from the model profile's
+ *                           recommended sampling (profiles/llama/*.yml). See model--test.config.ts.
  *   SPEED_TEST_PROMPT       prompt text
  *   SPEED_TEST_TIMEOUT_MS   per-request timeout
  *
@@ -39,20 +45,6 @@ import { monitorServerMemory } from "./model--test.memory";
  *   --no-warmup     Skip the (uncounted) warm-up run
  *   --no-reasoning  Ask the server to skip chain-of-thought (reasoning: none)
  */
-
-interface Config {
-  baseUrl: string;
-  model: string;
-  apiKey: string;
-  iterations: number;
-  maxTokens: number;
-  temperature: number;
-  prompt: string;
-  timeoutMs: number;
-  listOnly: boolean;
-  noWarmup: boolean;
-  noReasoning: boolean;
-}
 
 interface RunResult {
   model: string;
@@ -78,38 +70,6 @@ function joinUrl(base: string, path: string): string {
   return `${base.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
 }
 
-function env(name: string): string {
-  const v = Bun.env[name];
-  if (v === undefined || v === "") {
-    throw new Error(`${name} is not set — add it to the repo-root .env (see .env.example)`);
-  }
-  return v;
-}
-
-function envNum(name: string, fallback: number): number {
-  const n = Number(Bun.env[name] || fallback);
-  if (!Number.isFinite(n)) throw new Error(`${name} must be a number, got "${Bun.env[name]}"`);
-  return n;
-}
-
-function resolveConfig(argv: string[]): Config {
-  // Separate flags (start with "-") from the optional positional model name.
-  const [modelArg] = argv.filter((a) => !a.startsWith("-"));
-  return {
-    baseUrl: env("AI_API_URL").replace(/\/+$/, ""),
-    model: modelArg ?? Bun.env.SPEED_TEST_MODEL ?? "",
-    apiKey: env("AI_API_KEY"),
-    iterations: Math.max(1, Math.round(envNum("SPEED_TEST_ITERATIONS", 3))),
-    maxTokens: Math.max(1, Math.round(envNum("SPEED_TEST_MAX_TOKENS", 256))),
-    temperature: envNum("SPEED_TEST_TEMPERATURE", 0.7),
-    prompt: Bun.env.SPEED_TEST_PROMPT || "Write a concise JavaScript function that sorts unique numbers.",
-    timeoutMs: envNum("SPEED_TEST_TIMEOUT_MS", 120000),
-    listOnly: argv.includes("--list"),
-    noWarmup: argv.includes("--no-warmup"),
-    noReasoning: argv.includes("--no-reasoning"),
-  };
-}
-
 function fmt(n: number, digits = 2): string {
   return n.toLocaleString(undefined, {
     minimumFractionDigits: digits,
@@ -129,7 +89,8 @@ function stats(values: number[]) {
 
 // --- API calls -------------------------------------------------------------
 
-async function listModels(cfg: Config): Promise<string[]> {
+/** The served model ids, and the context the server loaded (null when the engine reports neither). */
+async function listModels(cfg: Config): Promise<{ names: string[]; context: number | null }> {
   const res = await fetch(joinUrl(cfg.baseUrl, "models"), {
     headers: { Authorization: `Bearer ${cfg.apiKey}` },
   });
@@ -139,14 +100,14 @@ async function listModels(cfg: Config): Promise<string[]> {
   }
   const data = (await res.json()) as {
     models?: Array<{ name?: string }>;
-    data?: Array<{ id?: string }>;
+    data?: Array<{ id?: string; meta?: { n_ctx?: number }; max_model_len?: number }>;
   };
   // OVMS uses { models: [{ name }] }; OpenAI-compatible servers use { data: [{ id }] }.
   const names =
     data.models?.map((m) => m.name).filter((n): n is string => !!n) ??
     data.data?.map((m) => m.id).filter((n): n is string => !!n) ??
     [];
-  return names;
+  return { names, context: serverContextOf(data) };
 }
 
 async function runCompletion(cfg: Config): Promise<RunResult> {
@@ -164,18 +125,9 @@ async function runCompletion(cfg: Config): Promise<RunResult> {
   let promptMs: number | null = null;
   const memory = monitorServerMemory(Bun.env.AI_SSH_HOST?.trim());
 
-  const body: Record<string, unknown> = {
-    model: cfg.model,
-    messages: [{ role: "user", content: cfg.prompt }],
-    temperature: cfg.temperature,
-    max_tokens: cfg.maxTokens,
-    stream: true,
-    // Ask for exact token counts in the final chunk (OVMS supports this).
-    stream_options: { include_usage: true },
-  };
-  // Reasoning models (e.g. Qwen3) stream their thinking in `reasoning_content`.
-  // Ask the server to skip it when --no-reasoning is set.
-  if (cfg.noReasoning) body.reasoning = { effort: "none" };
+  // Sampling fields appear only when the run names them (model--test.config.ts): an unset
+  // SPEED_TEST_TEMPERATURE lets the server apply the recommended defaults the switch installed.
+  const body = completionBody(cfg);
 
   let ramPeakMiB: number | null = null;
   let ramHighWaterMiB: number | null = null;
@@ -283,12 +235,13 @@ async function runCompletion(cfg: Config): Promise<RunResult> {
 
 // --- reporting -------------------------------------------------------------
 
-function printHeader(cfg: Config): void {
+function printHeader(cfg: Config, context: number | null): void {
   console.log("\n=== AI Speed Test ===");
   console.log(`Endpoint   : ${cfg.baseUrl}`);
   console.log(`Model      : ${cfg.model || "(auto)"}`);
   console.log(`Iterations : ${cfg.iterations}${cfg.noWarmup ? "" : " (+1 warm-up)"}`);
-  console.log(`Max tokens : ${cfg.maxTokens}   Temperature: ${cfg.temperature}`);
+  console.log(`Max tokens : ${cfg.maxTokens}   Temperature: ${cfg.temperature ?? "server default"}`);
+  console.log(`Context    : ${contextLine(context)}`);
   console.log(`Reasoning  : ${cfg.noReasoning ? "off" : "on (counted in throughput)"}`);
   console.log(`Prompt     : "${cfg.prompt.slice(0, 60)}${cfg.prompt.length > 60 ? "…" : ""}"`);
   console.log("----------------------------");
@@ -329,30 +282,28 @@ async function main(): Promise<void> {
   const cfg = resolveConfig(Bun.argv.slice(2));
 
   // Always check what the server actually serves: a hand-switched model leaves SPEED_TEST_MODEL stale, and every
-  // request then fails with 404 instead of measuring anything.
-  const models = await listModels(cfg);
-  if (models.length === 0) {
+  // request then fails with 404 instead of measuring anything. The same probe reads the loaded context, so the
+  // report carries the allocation the runs measured at instead of leaving it implicit.
+  const { names, context } = await listModels(cfg);
+  if (names.length === 0) {
     throw new Error("No models reported by the server. Is OVMS running?");
+  }
+  if (cfg.listOnly) {
+    console.log(`\nAvailable models at ${cfg.baseUrl}:\n`);
+    for (const m of names) console.log(`  - ${m}`);
+    return;
   }
   if (!cfg.model) {
     process.stdout.write("Listing available models…\n");
-    console.log(`  Found ${models.length} model(s): ${models.join(", ")}`);
-    cfg.model = models[0];
+    console.log(`  Found ${names.length} model(s): ${names.join(", ")}`);
+    cfg.model = names[0]!;
     console.log(`  Using: ${cfg.model}\n`);
-  } else if (!models.includes(cfg.model)) {
-    console.log(`  Configured model ${cfg.model} is not served (server reports: ${models.join(", ")}); using ${models[0]}\n`);
-    cfg.model = models[0];
+  } else if (!names.includes(cfg.model)) {
+    console.log(`  Configured model ${cfg.model} is not served (server reports: ${names.join(", ")}); using ${names[0]}\n`);
+    cfg.model = names[0]!;
   }
 
-  if (cfg.listOnly) {
-    const models = await listModels(cfg);
-    console.log(`\nAvailable models at ${cfg.baseUrl}:\n`);
-    for (const m of models) console.log(`  - ${m}`);
-    if (models.length === 0) console.log("  (none)");
-    return;
-  }
-
-  printHeader(cfg);
+  printHeader(cfg, context);
 
   // Warm-up run (not counted) to avoid cold-start skew.
   let warmup: RunResult | null = null;
@@ -403,7 +354,7 @@ async function main(): Promise<void> {
     prefillSource,
   };
   await mkdir(folder, { recursive: true });
-  await writeFile(path.join(folder, filename), JSON.stringify({ timestamp, endpoint: cfg.baseUrl, model: cfg.model, settings: { prompt: cfg.prompt, iterations: cfg.iterations, maxTokens: cfg.maxTokens, temperature: cfg.temperature, noReasoning: cfg.noReasoning }, warmup, results, prefill, summary }, null, 2) + "\n");
+  await writeFile(path.join(folder, filename), JSON.stringify({ timestamp, endpoint: cfg.baseUrl, model: cfg.model, settings: { prompt: cfg.prompt, iterations: cfg.iterations, maxTokens: cfg.maxTokens, temperature: cfg.temperature, serverContext: context, noReasoning: cfg.noReasoning }, warmup, results, prefill, summary }, null, 2) + "\n");
   const table = path.join(import.meta.dir, "../..", "test-results", "test-results.md");
   try {
     await readFile(table);
@@ -413,7 +364,7 @@ async function main(): Promise<void> {
   }
   await appendFile(table, `| ${timestamp} | ${cfg.model.replaceAll("|", "\\|")} | ${cfg.baseUrl} | ${fmt(prefillTokensPerSec)}${prefill.promptMs === null || prefill.promptTokens === null ? "*" : ""} | ${fmt(summary.ttftMs, 0)} | ${fmt(summary.decodeTokensPerSec)} | ${fmt(summary.totalTokensPerSec)} | [JSON](./${path.basename(folder)}/${filename}) |\n`);
   // Same log file as the quality harness: one line per run with its parameters.
-  await appendFile(path.join(import.meta.dir, "../..", "test-results", "runs.jsonl"), JSON.stringify({ time: timestamp, test: "speed", endpoint: cfg.baseUrl, model: cfg.model, settings: { prompt: cfg.prompt, iterations: cfg.iterations, maxTokens: cfg.maxTokens, temperature: cfg.temperature, noReasoning: cfg.noReasoning }, summary }) + "\n");
+  await appendFile(path.join(import.meta.dir, "../..", "test-results", "runs.jsonl"), JSON.stringify({ time: timestamp, test: "speed", endpoint: cfg.baseUrl, model: cfg.model, settings: { prompt: cfg.prompt, iterations: cfg.iterations, maxTokens: cfg.maxTokens, temperature: cfg.temperature, serverContext: context, noReasoning: cfg.noReasoning }, summary }) + "\n");
   console.log(`Saved results: ${path.join(folder, filename)}`);
 }
 

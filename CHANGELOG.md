@@ -4,6 +4,19 @@
 
 ### Changed
 
+- **The speed and quality harnesses now measure at the recommended settings instead of overriding them.**
+  `test:model:speed` sent `temperature 0.7` on every request, silently replacing the recommended sampling the
+  switch installs from the model profile; the field is now left out of the request unless
+  `SPEED_TEST_TEMPERATURE` names one (`.env` and `.env.example` ship it empty). Both harnesses read the
+  server's loaded context from the `/models` metadata (`meta.n_ctx` / `max_model_len`), print it in the
+  report, and record it in the saved run and `runs.jsonl`; below the 131,072 benchmark rung - the
+  AGENTS.md ladder's documented allocation - the output says the run is a diagnostic, not a benchmark. The
+  quality harness's per-model sampling overrides moved from TypeScript into
+  `profiles/model--quality.sampling.yml`, validated at load like the switch's preset params; the comparison
+  baseline itself is unchanged, because identical sampling across engines is what makes cross-model scores
+  comparable. New module `scripts/model--test/model--test.config.ts` with tests for the config, the request
+  body and the context extraction.
+
 - **`muse-glimmer` quality runs now use the upstream recommended settings instead of the cookbook baseline.** The
   reasoning table now lists the four levels the checkpoint's Jinja template accepts (`low`/`medium`/`high`/`xhigh`,
   verified against the live B60 on 2026-12-25; `off` is rejected), so a run asks for `low` then `medium` rather than

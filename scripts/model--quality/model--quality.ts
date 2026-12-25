@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { loadYaml } from "../yaml/yaml";
 import { ask, countTokens, hasTokenEndpoint, measurePrompt } from "./model--quality.api";
-import { contextHeadroom, defaultContextFor, defaultMaxTokens, samplingFor } from "./model--quality.constants";
+import { benchmarkRung, contextHeadroom, defaultContextFor, defaultMaxTokens, samplingFor } from "./model--quality.constants";
 import { reasoningSupportFor, resolveEfforts } from "./model--quality.reasoning";
 import { checkSandbox } from "./model--quality.sandbox";
 import type { QualityOptions, QualityResult, QualityRun, Task } from "./model--quality.types";
@@ -150,6 +150,12 @@ const main = async (): Promise<void> => {
   const input = parseOptions(process.argv.slice(2));
   const host = sshHost();
   const { api, context, tokenizer } = await server();
+  // The harness fills whatever allocation the server loaded, so a small last switch would silently measure a
+  // small rung and the result would read as a benchmark. Say so out loud; the figure stays usable as a
+  // diagnostic, which is what the ladder documents smaller rungs for.
+  if (context < benchmarkRung) {
+    process.stdout.write(`Note: the server reports ${context} context tokens - below the ${benchmarkRung} benchmark rung; this run measures a diagnostic allocation, not the documented one (switch to the 131,072 preset for the benchmark figure).\n`);
+  }
   if (input.maxTokens + contextHeadroom >= context) throw new Error("--max-tokens leaves no prompt space - reduce the output cap");
   // Without --context the padded target fills the allocation the server reports, so a run uses the whole rung instead
   // of a fixed figure that leaves most of it untested. Likewise, without an explicit --temperature the run takes the

@@ -1,3 +1,6 @@
+import path from "node:path";
+import { loadYaml } from "../yaml/yaml";
+
 export const defaultEfforts = ["low", "medium"];
 // The cap only binds when a model runs away, so it is set above the largest answer any task has needed: the
 // 9,714 tokens `complex-ttl-cache` used on the December 15 arcis run, a task that is no longer shipped. An 8,192
@@ -15,6 +18,12 @@ export const complexTierSize = 4;
 // construction, and it follows the server instead of hardcoding a rung the host may not serve.
 export const defaultContextFor = (serverContext: number, maxTokens: number): number => serverContext - maxTokens - contextHeadroom;
 
+// The rung the cookbook documents for benchmark runs (the AGENTS.md ladder: 32,768 and 65,536 are diagnostics
+// for finding where a model stops loading; 131,072 is the documented allocation). The harness fills whatever
+// allocation the server loaded, so a small last switch would silently measure a small rung; the run says so
+// instead. The speed test carries the same figure in scripts/model--test/model--test.config.ts.
+export const benchmarkRung = 131072;
+
 // Pinned by digest and pulled on the host: the sandbox runs Bun so the answers and the fixtures stay TypeScript.
 export const sandboxImage = "oven/bun@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b";
 
@@ -26,17 +35,28 @@ export const sandboxImage = "oven/bun@sha256:da816670775f4c2b4e990b6b1847cf5540d
 // reasoning overflows. The report records the sampling each run used; this restores the December 15 baseline.
 export const sampling = { temperature: 0.5, top_p: 0.95, top_k: 20, min_p: 0, repeat_penalty: 1, repetition_penalty: 1, presence_penalty: 0, frequency_penalty: 0, seed: 42 };
 
-// Per-model overrides on top of the cookbook baseline above, taken from the model's own upstream
-// generation_config.json (Niluthon/Xenithium docs/muse-glimmer.md). Only keys that differ from the baseline are
-// listed: Muse Glimmer's checkpoint ships temperature 1.0 and top_k 64 (top_p 0.95, no min_p or penalty).
-// Keys match case-insensitively against the served model id; the longest match wins, as in the reasoning table.
-export const modelSampling: Readonly<Record<string, Partial<typeof sampling>>> = {
-  "muse-glimmer": { temperature: 1, top_k: 64 },
-};
+// Per-model overrides on top of the cookbook baseline above live in profiles/model--quality.sampling.yml -
+// data beside the engine profile ymls, not code: the file's header explains why the baseline and the
+// recommended serving sampling are deliberately different answers. Loaded and validated here before anything
+// is measured, exactly as the switch validates its preset params.
+type Overrides = Record<string, Partial<typeof sampling>>;
+const overridesFile = path.join(import.meta.dir, "..", "..", "profiles", "model--quality.sampling.yml");
+const overrides = (await loadYaml<Overrides>(overridesFile)) ?? {};
+for (const [model, patch] of Object.entries(overrides)) {
+  const unknown = Object.keys(patch).filter((key) => !(key in sampling));
+  if (unknown.length) {
+    throw new Error(`${overridesFile} entry ${model} names ${unknown.join(", ")}; an override may name the baseline fields (${Object.keys(sampling).join(", ")}) only`);
+  }
+  for (const [key, value] of Object.entries(patch)) {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new Error(`${overridesFile} entry ${model} field ${key} must be a number, got ${JSON.stringify(value)}`);
+    }
+  }
+}
 
 export const samplingFor = (model: string): typeof sampling => {
   const needle = model.toLowerCase();
-  const matches = Object.keys(modelSampling).filter((key) => needle.includes(key));
+  const matches = Object.keys(overrides).filter((key) => needle.includes(key));
   if (!matches.length) return sampling;
-  return { ...sampling, ...modelSampling[matches.sort((left, right) => right.length - left.length)[0]!] };
+  return { ...sampling, ...overrides[matches.sort((left, right) => right.length - left.length)[0]!] };
 };

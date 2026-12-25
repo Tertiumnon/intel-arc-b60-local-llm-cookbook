@@ -1,0 +1,19 @@
+# Per-model sampling overrides for the quality harness
+# (scripts/model--quality/model--quality.constants.ts).
+#
+# Why this file sits beside the engine profile ymls instead of inside them: the quality harness compares models
+# under one fixed baseline - `sampling` in model--quality.constants.ts, the same seed and penalties on every
+# engine, because identical sampling is what makes cross-model scores comparable. An entry here is a deviation
+# from that baseline taken from the model's own upstream generation config. The engine profile ymls
+# (profiles/llama/*.yml and friends) hold a different answer: the *serving* flags the switch installs, i.e. the
+# recommended sampling for live use. The two differ on purpose - the harness keeps its baseline for
+# comparability, live use follows the profile - so the knowledge lives in two places and must not be merged.
+#
+# Shape: one entry per model, keyed by a substring of the served model id (case-insensitive, longest match
+# wins, as in the reasoning table). List only the keys that differ from the baseline. Values must be numbers
+# naming baseline fields; an unknown key or a non-number fails the run before anything is measured.
+muse-glimmer:
+  # Niluthon/Xenithium docs/muse-glimmer.md: the checkpoint ships temperature 1.0 and top_k 64
+  # (top_p 0.95, no min_p or penalty).
+  temperature: 1
+  top_k: 64

@@ -27,6 +27,10 @@ bun run test:model:speed                # 3 timed runs: first-token time, tokens
 bun run test:model:speed -- --no-reasoning
 ```
 
+The runs do not override sampling: they carry the server's own defaults, which the switch installs from the
+model profile's recommended settings. The header reports the loaded context allocation, and flags a run below
+the 131,072 benchmark rung instead of letting a small allocation pass as the number.
+
 Results go to `test-results/` (git-ignored). Published numbers are in [results.md](../results.md).
 
 ## 4. Quality (optional)

@@ -273,12 +273,14 @@ bun run test:model:speed -- --no-reasoning
 |---|---|---|
 | `SPEED_TEST_ITERATIONS` | 3 | measured runs |
 | `SPEED_TEST_MAX_TOKENS` | 256 | output cap |
-| `SPEED_TEST_TEMPERATURE` | 0.7 | temperature |
+| `SPEED_TEST_TEMPERATURE` | (unset) | temperature; unset leaves the field out of the request and the server's own default applies - the recommended sampling the switch installs from the model profile |
 | `SPEED_TEST_PROMPT` | sort function | prompt |
 | `SPEED_TEST_TIMEOUT_MS` | 120000 | per-request timeout |
 
 Output: `test-results/<model>/<timestamp>.json`, a row in `test-results/test-results.md`,
 and a line in `runs.jsonl`. If every run hits the output cap, the reply was cut off.
+The header and the saved run carry the server's loaded context from the `/models` metadata; below the
+131,072 benchmark rung the output says the run is a diagnostic allocation, not the documented one.
 
 ## test:model:quality
 
@@ -293,6 +295,13 @@ bun run test:model:quality             # all nine tasks; low and medium; 16384 o
 bun run test:model:quality --group=complex --efforts=low
 bun run test:model:quality --group=medium --context=49152   # pad the prompts; the default fills the rung
 ```
+
+The run fills whatever context allocation the server loaded and prints it; below the 131,072 benchmark rung it
+says so, because the ladder documents smaller rungs as diagnostics, not benchmarks. Sampling is the harness's
+own fixed baseline - identical seed and penalties on every engine, which is what makes cross-model scores
+comparable - with per-model deviations from the model's upstream generation config in
+[profiles/model--quality.sampling.yml](../profiles/model--quality.sampling.yml). That baseline is deliberately
+not the recommended serving sampling; the switch installs the latter on the server for live use.
 
 The suite ships **three tasks per tier** - `easy`, `medium` and `complex` - and every task in it has passed on the real
 server (see [content/results.md](../content/results.md)); that is why it is nine tasks and not the 172 the importer
