@@ -1,0 +1,20 @@
+[Unit]
+Description=B-Line SYCL server (Arc B60, v1.4.0-rc1)
+After=network-online.target
+Conflicts=llama-cpp.service
+
+[Service]
+User=ai
+Group=ai
+SupplementaryGroups=render
+WorkingDirectory=/models/b-line/source
+# The runner is rewritten by /usr/local/sbin/llama-model-switch --service b-line RUNNER_TAG. Install this
+# unit disabled and create the first runner by hand: content/setup.md, B-Line section.
+ExecStart=/models/b-line/run-muse-glimmer-w4-g32.sh 131072
+Restart=on-failure
+RestartSec=10
+# A cold load of a 16 GiB W4-g32 pack reads most of the card; do not give up on it.
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

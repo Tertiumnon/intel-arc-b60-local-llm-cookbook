@@ -36,7 +36,7 @@ MODELS: Final[Path] = Path("/models/gguf")
 NAME: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.gguf\Z")
 # The service units that own port 8080 one at a time. The client reads this map out of this source by regex, so it
 # stays a flat string -> string literal with no brace inside it.
-SERVICES: Final[dict[str, str]] = {"llama": "llama-cpp.service", "strata": "strata.service", "xenithium": "xenithium.service", "xe-serve": "xe-serve.service", "arcis": "arcis.service", "openvino": "openvino-model-server.service", "comfyui": "comfyui.service", "comfyui3d": "comfyui-3d.service"}
+SERVICES: Final[dict[str, str]] = {"llama": "llama-cpp.service", "strata": "strata.service", "xenithium": "xenithium.service", "xe-serve": "xe-serve.service", "arcis": "arcis.service", "openvino": "openvino-model-server.service", "comfyui": "comfyui.service", "comfyui3d": "comfyui-3d.service", "b-line": "b-line.service"}
 CONTEXTS: Final[tuple[int, ...]] = (32768, 65536, 131072, 262144)
 CONTEXT_ERROR: Final[str] = f"context must be one of {', '.join(str(size) for size in CONTEXTS)}"
 REPO: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\Z")
@@ -127,6 +127,9 @@ RUNNER_ENGINES: Final[dict[str, RunnerEngine]] = {
     # The checkpoint is the Hugging Face cache directory the runner reads, not the repo id it passes to the
     # container, so the existence check here verifies the download rather than the name.
     "arcis": RunnerEngine("/models/arcis", "ARCIS", "CACHE", "qwen4-35b-w4a16", "content/code_generation/INSTALL.md"),
+    # B-Line is a fork of Xenithium, so its runner declares the same XEN_* settings; the unit runs the native
+    # binary built from the checkout in /models/b-line/source rather than a Docker image.
+    "b-line": RunnerEngine("/models/b-line", "XEN", "MODEL", "muse-glimmer-w4-g32", "content/setup.md"),
 }
 
 

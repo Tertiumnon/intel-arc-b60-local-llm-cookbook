@@ -80,6 +80,19 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
       max: 131072,
     },
   ];
+  // B-Line v1.4.0-rc1 (a fork of Xenithium): Muse-Glimmer 1.5 30B W4-g32 with the QAT-g256 head, DBlaze-P8
+  // drafter and int4 KV on one card (TP1). Upstream's numbers are 1x B70: 170.3 tok/s at temp 1.0 with the wide
+  // draft tree; 249.1 / 317.9 on 2x / 4x B70, 8 users at 1M context and the 1,781 tok/s code-editing figure are
+  // multi-card and do not apply to this single B60. Vision is off on this card until a B60 load proves the fit.
+  const bLine: CodingModel[] = [
+    {
+      label: "nxtlvltech/Muse-Glimmer-1.5-30B-B-Line W4-g32 + QAT-g256 + DBlaze-P8 (unmeasured on this B60)",
+      args: ["--service=b-line", "--model=muse-glimmer-w4-g32", `--context=${preferredContext}`],
+      contexts: [32768, 65536, 131072],
+      recommended: preferredContext,
+      max: 131072,
+    },
+  ];
   // First run 2026-12-15 at 65,536: 88.4 tok/s with reasoning on, a different engine, quant and reasoning setting
   // from the llama.cpp Qwen4 rows. The 131,072 rung is still unmeasured, and XES_MAX_CONTEXT is a plan, not a fit.
   const xeServe: CodingModel[] = [
@@ -158,6 +171,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     { label: "Xenithium (SYCL, experimental)", models: xenithium },
     { label: "xe-serve (Level Zero, experimental)", models: xeServe },
     { label: "Intel Arc inference server (Level Zero, experimental B60)", models: arcis },
+    { label: "B-Line (Xenithium fork, v1.4.0-rc1)", models: bLine },
   ];
 };
 

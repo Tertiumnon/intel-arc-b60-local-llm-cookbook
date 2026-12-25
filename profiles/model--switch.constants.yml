@@ -3,4 +3,4 @@
 # client may name (the root helper's SERVICES map is the authority). model--switch.constants.ts loads this file.
 context_sizes: [32768, 65536, 131072, 262144]
 preferred_context: 131072
-services: [llama, strata, xenithium, xe-serve, arcis, openvino]
+services: [llama, strata, xenithium, xe-serve, arcis, openvino, b-line]

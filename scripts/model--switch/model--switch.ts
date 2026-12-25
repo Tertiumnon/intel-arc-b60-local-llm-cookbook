@@ -308,6 +308,17 @@ const main = async (): Promise<void> => {
     if (!id || !context) throw new Error("xenithium helper did not report model ID and context; install the runner as described in content/setup.md");
     description = modelArg;
     display = splitQuant(modelArg);
+  } else if (service === "b-line") {
+    // B-Line is a fork of Xenithium, so its runner tags follow the same shape as xenithium's; the helper reads the
+    // model id and context from the runner's XEN_* settings, same as for xenithium.
+    if (!modelArg) throw new Error("b-line requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/b-line/run-*.sh");
+    if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`b-line --model must be an installed runner tag such as muse-glimmer-w4-g32, got ${modelArg}`);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "b-line", modelArg, ...(contextArg ? [contextArg] : [])]);
+    id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
+    context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
+    if (!id || !context) throw new Error("b-line helper did not report model ID and context; install the runner as described in content/setup.md");
+    description = modelArg;
+    display = splitQuant(modelArg);
   } else if (service === "xe-serve") {
     // No default: the runner tags installed on the server are unknown until a checkpoint is downloaded.
     if (!modelArg) throw new Error("xe-serve requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/xe-serve/run-*.sh");
