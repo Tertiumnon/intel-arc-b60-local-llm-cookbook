@@ -4,6 +4,14 @@
 
 ### Changed
 
+- **The Muse Glimmer switch on arcis now applies the recommended settings.** The `muse-glimmer-arcis` preset
+  family (base 131,072, `:ctx32k`, `:ctx64k`) carries the checkpoint's `generation_config.json` sampling
+  (`temperature 1.0`, `top_p 0.95`, `top_k 64`) and the 8,192-token thinking budget, and the coding menu's Muse
+  row uses them, so every switch sends them explicitly instead of leaving sampling to the engine's defaults and
+  thinking at the engine's `xhigh`. The free-form runner tag still works, but then only the generic budget
+  fallback applies. The profile yml declares the preset name, so a preset switch records in its `current:` block
+  like a runner-tag switch does.
+
 - **The speed and quality harnesses now measure at the recommended settings instead of overriding them.**
   `test:model:speed` sent `temperature 0.7` on every request, silently replacing the recommended sampling the
   switch installs from the model profile; the field is now left out of the request unless

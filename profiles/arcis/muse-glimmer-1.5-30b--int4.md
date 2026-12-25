@@ -10,7 +10,10 @@
 
 ## What is wired here
 
-Free-form runner tag, no presets (as the Xenithium Muse entry). `--parallel 1 --spec
+Free-form runner tag `muse-glimmer-30b-int4`, plus the `muse-glimmer-arcis` preset
+family (base 131,072, `:ctx32k`, `:ctx64k`) that carries the checkpoint's
+recommended sampling and the thinking budget on every switch; the coding menu row
+uses the preset. `--parallel 1 --spec
 off --max-len $ARCIS_CONTEXT`; **no `--kv-cache`** - Muse refuses the flag by name
 (upstream `src/cli/b70_serve.cc`), the checkpoint's QAT recipe carries the 4-bit
 interleaved KV itself. Vision stays off at the engine's default: the tower's VRAM comes
@@ -28,19 +31,26 @@ takes it from there, as for the Qwen4 runner.
   (DFlash 2 drafter, thinking off); up to 8 concurrent requests, 262k context by
   default. v1.14.1 is the faster Muse release (253 t/s at 8 requests on one B70).
 - Sampling from the checkpoint's `generation_config.json`: `temperature 1.0, top_p
-  0.95, top_k 64`; the quality harness applies exactly these for `muse-glimmer`
-  (`model--quality.constants.ts`).
+  0.95, top_k 64`. The `muse-glimmer-arcis` presets send exactly these on every
+  live request instead of leaving them to the engine's defaults, and the quality
+  harness applies the same three for `muse-glimmer`
+  (`profiles/model--quality.sampling.yml`, loaded by `model--quality.constants.ts`).
 - `reasoning_effort` accepts `low | medium | high | xhigh` only (strengths 8/32/256/512,
   `src/server/chat_muse.cc`); `off`/`none` is refused with HTTP 400, so the switch's
   smoke check sends `low` for this model. The engine's default is `xhigh`.
 - `thinking_budget_tokens` is honored (the request budget wins, `src/server/server.cc`);
-  the switch and `bun run pi` cap it at 8192 per request, as for the Qwen4 runner.
+  the presets carry it per request, the switch's generic arcis fallback caps a
+  free-form switch at 8192 the same way, and `bun run pi` caps it likewise, as for
+  the Qwen4 runner.
 
 ## Measured on this B60
 
-None. Nothing on arcis Muse has run on this card: the switch, the smoke check, speed and
-quality are all untested. After the first switch, run `bun run test:model:speed` and
-`bun run test:model:quality` at 131,072 and record the figures here.
+None. The first switch and its post-switch smoke check ran on 2026-12-25 (the
+`current:` block in the yml beside this file), but that switch used the free-form
+runner tag before the presets existed, so it carried only the generic 8,192-token
+budget fallback. Speed and quality are untested: no row in `content/results.md`.
+After the next switch, run `bun run test:model:speed` and `bun run test:model:quality`
+at 131,072 and record the figures here.
 
 Sources: [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server)
 (release v1.14.0, `docs/17-running-models.md`, `src/server/chat_muse.cc`).

@@ -137,6 +137,10 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
   // comes out of the context, which is how the Xenithium Muse row lost its rungs - and the engine refuses
   // --kv-cache by name (the checkpoint's QAT recipe carries the 4-bit interleaved KV itself). The runner caps at
   // 131,072; nothing is measured on this card yet.
+  // The row is preset-based (muse-glimmer-arcis, like the llama rows): the checkpoint's recommended sampling
+  // (generation_config.json: temperature 1.0, top_p 0.95, top_k 64) and the 8,192-token thinking budget travel
+  // with every switch, so a menu or --preset run applies them instead of leaving sampling to the engine's
+  // defaults and thinking at the engine's xhigh.
   const arcis: CodingModel[] = [
     {
       label: "urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound (19.5 GB)",
@@ -148,7 +152,7 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     },
     {
       label: "meta-models/Muse-Glimmer-1.5-30B-INT4 (13.38 GiB + 1.57 GiB vision tower, unmeasured on this card)",
-      args: ["--service=arcis", "--model=muse-glimmer-30b-int4", `--context=${preferredContext}`],
+      args: ["--preset=muse-glimmer-arcis"],
       contexts: [32768, 65536, 131072],
       recommended: preferredContext,
       max: 131072,
@@ -271,7 +275,8 @@ const main = async (): Promise<void> => {
     const chosen = codingArgs(model, context);
     process.stdout.write(`Switching to ${model.label} at ${contextText(context)} (${chosen.join(" ")}).\n`);
     if (model.note) process.stdout.write(`Measured: ${model.note}.\n`);
-    // Only the llama branch names a preset whose rung was measured; Strata and Xenithium have no per-setting record.
+    // The llama and Muse-arcis rows name a preset; an untested one gets this warning. The other engines have no
+    // per-setting record.
     const presetName = chosen.find((arg) => arg.startsWith("--preset="))?.slice("--preset=".length);
     if (presetName) {
       const setting = presets[presetName] as Preset | string | undefined;

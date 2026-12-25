@@ -10,6 +10,8 @@ describe("profile lookup", () => {
     expect((await profileFileFor("llama", "terse"))?.endsWith("profiles/llama/signal-3.8-27b-terse-coder--q4_k_m.yml")).toBe(true);
     expect((await profileFileFor("arcis", "qwen4-35b-w4a16"))?.endsWith("profiles/arcis/qwen4-35b-a3b--w4a16.yml")).toBe(true);
     expect((await profileFileFor("arcis", "muse-glimmer-30b-int4"))?.endsWith("profiles/arcis/muse-glimmer-1.5-30b--int4.yml")).toBe(true);
+    // The Muse arcis yml declares its preset name too, so a --preset switch records like a runner-tag switch does.
+    expect((await profileFileFor("arcis", "muse-glimmer-arcis"))?.endsWith("profiles/arcis/muse-glimmer-1.5-30b--int4.yml")).toBe(true);
     expect(await profileFileFor("llama", "no-such-preset")).toBeUndefined();
     expect(await profileFileFor("openvino", "anything")).toBeUndefined();
   });

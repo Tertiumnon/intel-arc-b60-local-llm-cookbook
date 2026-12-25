@@ -416,9 +416,13 @@ measurement exists for this rung, and the 32,768 and 65,536 rungs still have no 
 
 The same engine serves [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4) from the
 official INT4 QAT checkpoint (Apache-2.0), which v1.14.0 was the first release to support. The runner is
-`/models/arcis/run-muse-glimmer-30b-int4.sh`; switch to it with `bun run switch --service=arcis
---model=muse-glimmer-30b-int4 --context=131072`, or pick it from the coding menu. Three things differ from the Qwen4
-runner, each for a reason the engine states out loud:
+`/models/arcis/run-muse-glimmer-30b-int4.sh`; switch to it with `bun run switch --preset=muse-glimmer-arcis`, or pick
+it from the coding menu (the menu row uses the same preset). The preset family (`muse-glimmer-arcis`, `:ctx32k`,
+`:ctx64k`) carries the checkpoint's recommended sampling (`generation_config.json`: temperature 1.0, top_p 0.95,
+top_k 64) and the 8,192-token thinking budget on every request; the free-form runner tag
+(`bun run switch --service=arcis --model=muse-glimmer-30b-int4 --context=131072`) still works, but then the switch's
+generic arcis fallback caps only the budget and leaves sampling to the engine's defaults. Three things differ from the
+Qwen4 runner, each for a reason the engine states out loud:
 
 - **No `--kv-cache`.** Muse refuses the flag by name (`src/cli/b70_serve.cc`): the checkpoint's QAT recipe carries the
   4-bit interleaved K/V itself (4-bit global layers, bf16 sliding layers), so there is nothing to halve.
@@ -433,13 +437,15 @@ that. Two contract differences from Qwen4 on the same engine, both read out of t
 
 - `reasoning_effort` accepts `low | medium | high | xhigh` only (strengths 8/32/256/512, `src/server/chat_muse.cc`);
   `off`/`none` is refused with HTTP 400, so the switch's smoke check sends `low` for this model (`smokeEffort`).
-- `thinking_budget_tokens` is honored like for Qwen4 (the request budget wins, `src/server/server.cc`), and the switch
-  and `bun run pi` cap it at 8192 per request.
+- `thinking_budget_tokens` is honored like for Qwen4 (the request budget wins, `src/server/server.cc`); the presets
+  carry it per request, the switch's fallback caps a free-form switch the same way, and `bun run pi` caps it likewise.
 
 Upstream's figures are B70 figures (v1.14.0 release notes: 169 t/s writing code on one card, 218 on two, 251 with 8
-requests at once; v1.14.1 is the faster Muse release). **Nothing has run on this card**: the switch, the smoke check,
-speed and quality are all untested. After the first switch, measure at 131,072 with `bun run test:model:speed` and
-`bun run test:model:quality` and record the figures in [profiles/arcis/muse-glimmer-1.5-30b--int4.md](../../profiles/arcis/muse-glimmer-1.5-30b--int4.md).
+requests at once; v1.14.1 is the faster Muse release). The first switch and its post-switch smoke check ran on
+2026-12-25 (the `current:` block in the profile yml), before the presets existed, so it carried only the generic
+budget fallback. **Speed and quality are untested**: no row in `content/results.md`. After the next switch, measure at
+131,072 with `bun run test:model:speed` and `bun run test:model:quality` and record the figures in
+[profiles/arcis/muse-glimmer-1.5-30b--int4.md](../../profiles/arcis/muse-glimmer-1.5-30b--int4.md).
 
 ## inferzero (experimental, installed 2026-12-25)
 

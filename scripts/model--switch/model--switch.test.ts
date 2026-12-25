@@ -39,6 +39,17 @@ test("every arcis preset carries the loop cut it was measured with", async () =>
   const effort = presets["qwen4-arcis:effort-low"]?.params;
   expect(sampling?.temperature).toBe(0.6);
   expect(effort?.reasoning_effort).toBe("low");
+  // Muse Glimmer's recommended settings travel with its presets: the checkpoint's generation_config sampling
+  // (temperature 1.0, top_p 0.95, top_k 64) plus the loop cut, so a switch never leaves sampling to the engine's
+  // defaults. Nothing is measured on this card yet, so all three rungs stay untested.
+  for (const name of ["muse-glimmer-arcis", "muse-glimmer-arcis:ctx32k", "muse-glimmer-arcis:ctx64k"]) {
+    const muse = presets[name]?.params;
+    expect(muse?.temperature, name).toBe(1);
+    expect(muse?.top_p, name).toBe(0.95);
+    expect(muse?.top_k, name).toBe(64);
+    expect(muse?.thinking_budget_tokens, name).toBe(8192);
+    expect(presets[name]?.tested, name).toBe(false);
+  }
   // Neither is a measurement yet: both have to be run on the card before results.md may quote them.
   expect(presets["qwen4-arcis:temp06"]?.tested).toBe(false);
   expect(presets["qwen4-arcis:effort-low"]?.tested).toBe(false);
@@ -238,14 +249,17 @@ test("coding engines group models by engine with recommended and max contexts", 
   expect(codingArgs(arcis[0]!, 262144)).toEqual(["--service=arcis", "--model=qwen4-35b-w4a16", "--context=262144"]);
   expect(codingArgs(arcis[0]!, 131072)).toEqual(["--service=arcis", "--model=qwen4-35b-w4a16", "--context=131072"]);
   expect(() => codingArgs(arcis[0]!, 49152)).toThrow();
+  // The Muse row is preset-based like the llama rows: the preset carries the checkpoint's recommended sampling and
+  // the thinking budget, so the menu switch applies them at every rung instead of sending nothing but --context.
   const arcisMuse = arcis[1]!;
-  expect(arcisMuse.args).toEqual(["--service=arcis", "--model=muse-glimmer-30b-int4", `--context=${preferredContext}`]);
+  expect(arcisMuse.args).toEqual(["--preset=muse-glimmer-arcis"]);
   expect(arcisMuse.contexts).toEqual([32768, 65536, 131072]);
   expect(arcisMuse.recommended).toBe(131072);
   expect(arcisMuse.max).toBe(131072);
   expect(arcisMuse.note).toBeUndefined();
-  expect(codingArgs(arcisMuse, 131072)).toEqual(["--service=arcis", "--model=muse-glimmer-30b-int4", "--context=131072"]);
-  expect(codingArgs(arcisMuse, 65536)).toEqual(["--service=arcis", "--model=muse-glimmer-30b-int4", "--context=65536"]);
+  expect(codingArgs(arcisMuse, 131072)).toEqual(["--preset=muse-glimmer-arcis"]);
+  expect(codingArgs(arcisMuse, 65536)).toEqual(["--preset=muse-glimmer-arcis:ctx64k"]);
+  expect(codingArgs(arcisMuse, 32768)).toEqual(["--preset=muse-glimmer-arcis:ctx32k"]);
   expect(() => codingArgs(arcisMuse, 49152)).toThrow();
   expect(() => codingArgs(arcisMuse, 262144)).toThrow();
   // inferzero's runner caps at 131,072 (INFERZERO_MAX_CONTEXT) and nothing is measured on this card yet, so the

@@ -298,3 +298,40 @@ qwen4-arcis:effort-low:
     high unless a request asks otherwise, and the loops are inside the
     reasoning; bun run pi writes its own thinking level, so check it too;
     untested here"
+muse-glimmer-arcis:ctx32k:
+  service: arcis
+  model: muse-glimmer-30b-int4
+  context: 32768
+  mtp: false
+  tested: false
+  params:
+    temperature: 1
+    top_p: 0.95
+    top_k: 64
+    thinking_budget_tokens: 8192
+muse-glimmer-arcis:ctx64k:
+  service: arcis
+  model: muse-glimmer-30b-int4
+  context: 65536
+  mtp: false
+  tested: false
+  params:
+    temperature: 1
+    top_p: 0.95
+    top_k: 64
+    thinking_budget_tokens: 8192
+muse-glimmer-arcis:
+  service: arcis
+  model: muse-glimmer-30b-int4
+  context: 131072
+  mtp: false
+  tested: false
+  params:
+    temperature: 1
+    top_p: 0.95
+    top_k: 64
+    thinking_budget_tokens: 8192
+  note: "the checkpoint's recommended sampling (generation_config.json: temperature
+    1.0, top_p 0.95, top_k 64) sent on every request instead of left to the engine's
+    defaults, plus the 8,192-token thinking budget b70-serve honours; untested on this
+    card - see profiles/arcis/muse-glimmer-1.5-30b--int4.md"
