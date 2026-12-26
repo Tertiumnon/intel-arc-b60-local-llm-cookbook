@@ -241,8 +241,10 @@ Real incidents, and how each is — or now is — caught:
   `wait_service` names every engine whose readiness is the listing alone; a fork added later joins it (or ships a
   `/health` carrying `loaded`), pinned by a helper test. The same switch's client half died one layer later —
   `checkModel` probed the fork's bare `/health` and `smokeEffort` sent the fork's Muse template a
-  `reasoning_effort` of `none`, which its `chat_muse.cc` 400s — so the client's health-skip list and the smoke
-  effort name the fork too, pinned by a `smokeEffort` test.
+  `reasoning_effort` of `none`, which its `chat_muse.cc` 400s, and its Muse template opens a think block the
+  engine only closes on `</think>` — an effort field leaves `content` empty (HTTP 200 with empty content is what
+  the response check caught); the client's health-skip list and the one `smokeFields` knob name the fork too,
+  pinned by a `smokeFields` test.
 
 ## Code map
 

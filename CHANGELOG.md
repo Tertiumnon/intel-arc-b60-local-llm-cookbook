@@ -302,7 +302,10 @@
   b-line now, pinned by a helper test, and is mirrored to the host with `bun run install:server -- --apply`.
   The client half of the same switch died one layer later: `checkModel` probed the fork's bare `/health`, and
   `smokeEffort` sent the fork's Muse template a `reasoning_effort` of `none`, which its `chat_muse.cc` 400s — the
-  client's health-skip list and smoke effort name b-line too, pinned by a `smokeEffort` test.
+  client's health-skip list names b-line too, and the smoke request follows one knob (`smokeFields`): the fork's
+  Muse template opens a think block the engine only closes on `</think>`, so an effort field leaves `content`
+  empty — HTTP 200 with empty content is what the response check caught — and b-line's smoke asks for thinking
+  off via the template kwarg and omits the effort, pinned by a `smokeFields` test.
 
 - **The post-switch smoke request now speaks Muse's template language.** The first Muse switch that loaded
   (2026-12-22, vision off) passed the switch and died in `checkModel`: HTTP 200 with empty content. Muse's Jinja
