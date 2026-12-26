@@ -11,7 +11,7 @@
 
 export const reasoningLevels = ["none", "low", "medium", "high", "xhigh"] as const;
 
-export type ReasoningSupport = { efforts: readonly string[] | null; source: string };
+export type ReasoningSupport = { efforts: readonly string[] | null; source: string; thinkingOff?: boolean };
 
 export const reasoningTable: Readonly<Record<string, ReasoningSupport>> = {
   "signal-3.8-27b-terse-coder": {
@@ -34,6 +34,13 @@ export const reasoningTable: Readonly<Record<string, ReasoningSupport>> = {
     efforts: ["low", "medium", "high", "xhigh"],
     source: "upstream Niluthon/Xenithium docs/muse-glimmer.md and the checkpoint's chat_template.jinja: the Jinja default is xhigh and it accepts only low/medium/high/xhigh (strengths 8/32/256/512). Verified on the B60 2026-12-25 against the live Xenithium server: low, medium, high and xhigh all finished stop, and 'off' was rejected (HTTP 400). Sending no effort fell back to the xhigh default, whose thinking ran away on complex-sudoku (33,953 reasoning chars, no answer)",
   },
+  // Keyed on the id b-line serves (XEN_SERVED_NAME=muse); Xenithium's own Muse serves as muse-glimmer, which the
+  // longer-match rule keeps on the entry above.
+  "muse": {
+    efforts: null,
+    thinkingOff: true,
+    source: "b-line (Xenithium fork) Muse: any effort field, and an absent one, leaves the template's think block open so content stays empty and graders see nothing (observed 2026-12-26); the template kwarg enable_thinking=false with no effort is the shape that fills content, verified live on the loaded server",
+  },
 };
 
 export const undeclaredReasoning: ReasoningSupport = {
@@ -53,6 +60,8 @@ export type EffortPlan = {
   efforts: string[];
   /** False when the request must omit `reasoning_effort`. */
   sendEffort: boolean;
+  /** True when the request must ask for thinking off through the template kwarg instead of an effort. */
+  thinkingOff?: boolean;
   note: string;
 };
 
@@ -62,6 +71,14 @@ export const reasoningSupportFor = (model: string): ReasoningSupport => supportF
 /** Resolve the requested levels against what `model` is known to accept. */
 export const resolveEfforts = (requested: readonly string[], model: string): EffortPlan => {
   const support = supportFor(model);
+  if (support.thinkingOff) {
+    return {
+      efforts: requested.length ? ["unspecified"] : [],
+      sendEffort: false,
+      thinkingOff: true,
+      note: `${model}: ${support.source} Runs once at the template's thinking-off shape.`,
+    };
+  }
   if (!support.efforts) {
     return {
       efforts: requested.length ? ["unspecified"] : [],

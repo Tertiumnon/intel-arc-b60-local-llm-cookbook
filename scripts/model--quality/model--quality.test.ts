@@ -410,3 +410,18 @@ test("the transport stays under the size a remote shell will accept", () => {
   expect(command.length).toBeLessThan(4000);
   expect(gunzipSync(Buffer.from(/b64decode\("([A-Za-z0-9+/=]+)"\)/.exec(command)![1]!, "base64")).toString("utf8")).toBe(script);
 });
+
+test("b-line's muse runs once at a thinking-off shape, xenithium's muse keeps its effort levels", () => {
+  // 2026-12-26: the first quality run against the b-line switch sent no effort (the id was undeclared) and every
+  // task saw an empty content because the fork's think block never closed; the table now routes b-line's id to the
+  // kwarg shape while the longer-match rule keeps Xenithium's muse-glimmer id on its effort levels.
+  expect(reasoningSupportFor("muse").thinkingOff).toBe(true);
+  const bline = resolveEfforts(["low", "medium"], "muse");
+  expect(bline.efforts).toEqual(["unspecified"]);
+  expect(bline.sendEffort).toBe(false);
+  expect(bline.thinkingOff).toBe(true);
+  const xenithium = resolveEfforts(["low"], "muse-glimmer");
+  expect(xenithium.efforts).toEqual(["low"]);
+  expect(xenithium.sendEffort).toBe(true);
+  expect(xenithium.thinkingOff).toBeUndefined();
+});

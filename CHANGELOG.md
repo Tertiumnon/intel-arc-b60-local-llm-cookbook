@@ -313,6 +313,12 @@
   aborted before writing its result. Prefill rate is prompt-side (`promptMs`/TTFT), so the prefill run now uses
   the default shape every engine accepts.
 
+- **The quality harness no longer runs b-line's Muse at the template default with empty content.** The served id
+  `muse` had no reasoning-table entry, so requests carried no effort, the fork's think block stayed open, every
+  task saw an empty content and died with "Missing requested function or class". The table now routes that id to
+  the thinking-off kwarg shape (one run, no effort), pinned by a test that keeps Xenithium's `muse-glimmer` id on
+  its effort levels.
+
 - **The post-switch smoke request now speaks Muse's template language.** The first Muse switch that loaded
   (2026-12-22, vision off) passed the switch and died in `checkModel`: HTTP 200 with empty content. Muse's Jinja
   template accepts only `low`/`medium`/`high`/`xhigh` and defaults an absent `reasoning_effort` to `xhigh` - a

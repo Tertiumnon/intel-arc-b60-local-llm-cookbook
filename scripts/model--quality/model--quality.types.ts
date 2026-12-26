@@ -70,6 +70,8 @@ export type QualityInput = Omit<QualityOptions, "contextTokens"> & { contextToke
 export type EffortPlan = {
   efforts: string[];
   sendEffort: boolean;
+  /** True when the request must ask for thinking off through the template kwarg instead of an effort. */
+  thinkingOff?: boolean;
   note: string;
 };
 

@@ -53,13 +53,16 @@ export const measurePrompt = async (api: QualityApi, prompt: string): Promise<nu
 
 /** Send one task. A `null` effort omits `reasoning_effort` entirely - see model--quality.reasoning.ts. */
 export const ask = async (options: {
-  api: QualityApi; prompt: string; effort: string | null; maxTokens: number; temperature?: number; seed?: number;
+  api: QualityApi; prompt: string; effort: string | null; maxTokens: number; temperature?: number; seed?: number; thinkingOff?: boolean;
 }): Promise<QualityReply> => {
   const { api, prompt, effort, maxTokens } = options;
   const started = performance.now();
   const response = await fetch(`${api.base}/chat/completions`, {
     method: "POST", headers: { Authorization: `Bearer ${api.key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ ...samplingFor(api.model), temperature: options.temperature === undefined ? samplingFor(api.model).temperature : options.temperature, seed: options.seed === undefined ? samplingFor(api.model).seed : options.seed, model: api.model, messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, ...(effort === null ? {} : { reasoning_effort: effort }), stream: true, stream_options: { include_usage: true } }),
+    body: JSON.stringify({ ...samplingFor(api.model), temperature: options.temperature === undefined ? samplingFor(api.model).temperature : options.temperature, seed: options.seed === undefined ? samplingFor(api.model).seed : options.seed, model: api.model, messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, ...
+(effort === null ? {} : { reasoning_effort: effort }),
+    ...(options.thinkingOff ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+    stream: true, stream_options: { include_usage: true } }),
     signal: AbortSignal.timeout(3600000),
   });
   if (!response.ok) {

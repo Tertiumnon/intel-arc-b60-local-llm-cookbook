@@ -90,7 +90,7 @@ const judge = async (run: QualityRun, task: Task, result: QualityResult): Promis
 const evaluate = async (run: QualityRun, task: Task, result: QualityResult): Promise<void> => {
   const started = performance.now();
   try {
-    const reply = await ask({ api: run.api, prompt: await promptFor(run, task), effort: run.effortPlan.sendEffort ? result.effort : null, maxTokens: run.options.maxTokens, temperature: run.options.temperature, seed: run.options.seed });
+    const reply = await ask({ api: run.api, prompt: await promptFor(run, task), effort: run.effortPlan.sendEffort ? result.effort : null, thinkingOff: run.effortPlan.thinkingOff === true, maxTokens: run.options.maxTokens, temperature: run.options.temperature, seed: run.options.seed });
     Object.assign(result, reply, { seconds: Math.round(reply.seconds * 10) / 10, repeatedLines: looping(reply.text + reply.reasoning) });
   } catch (error) {
     result.status = "error";
