@@ -166,24 +166,43 @@ The same checkpoint as the xe-serve Muse row, on the arcis engine, with the draf
 2026-12-25 with `--spec off` and no drafter in the HF cache, Muse decoded at 25.5 tok/s while the journal said
 "speculative decoding off"; the drafter (`meta-models/Muse-Glimmer-1.5-30B-INT4-assistant`, 1.7 GB) was downloaded
 2026-12-26, the runner flipped to `--spec auto`, the engine moved to 1.14.1, and the preset switch that followed
-recorded 131,072 in the profile's `current:` block. Three completions after a warm-up, 256-token output cap, the
-checkpoint's own sampling (`temperature 1.0, top_p 0.95, top_k 64`), reasoning on and counted in the throughput.
-Saved as `test-results/meta-models_Muse-Glimmer-1.5-30B-INT4/2026-12-26T09-45-20-028Z.json`.
+recorded 131,072 in the profile's `current:` block. Three speed runs followed (09:42, 09:45, 10:00 UTC), three
+completions after a warm-up each, 256-token output cap, the checkpoint's own sampling (`temperature 1.0, top_p 0.95,
+top_k 64`), reasoning on and counted in the throughput. The published figures are the clean 10:00 run,
+`test-results/meta-models_Muse-Glimmer-1.5-30B-INT4/2026-12-26T10-00-59-615Z.json`; the 09:42 run agrees (decode
+77.38, TTFT 80.9 ms).
 
 | Configuration | Engine | Weights loaded | Preset (what it adds over the plain unit) | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
 |---|---|---|---|---|---:|---:|---:|---|---|
-| arcis-muse-glimmer-30b-int4 at 131,072 | urakozz/intel-arc-inference-server `1.14.1`, Docker, hand-written Level Zero kernels | **meta-models/Muse-Glimmer-1.5-30B-INT4**, INT4 QAT, 13.38 GiB, plus the 1.7 GB DFlash-2 assistant drafter | `muse-glimmer-arcis` — runner `run-muse-glimmer-30b-int4.sh 131072`, `--parallel 1 --spec auto --max-len 131072`, **no `--kv-cache`** (Muse refuses it), vision off | none; the SYCL switches in `bun run tune:*` belong to llama.cpp | 77.35 | 63 | 1,326.9 | 20/20 | done |
+| arcis-muse-glimmer-30b-int4 at 131,072 | urakozz/intel-arc-inference-server `1.14.1`, Docker, hand-written Level Zero kernels | **meta-models/Muse-Glimmer-1.5-30B-INT4**, INT4 QAT, 13.38 GiB, plus the 1.7 GB DFlash-2 assistant drafter | `muse-glimmer-arcis` — runner `run-muse-glimmer-30b-int4.sh 131072`, `--parallel 1 --spec auto --max-len 131072`, **no `--kv-cache`** (Muse refuses it), vision off | none; the SYCL switches in `bun run tune:*` belong to llama.cpp | 78.78 | 77.6 | 1,328.0 | 20/20 | done |
 
-Per-run spread: decode 75.76–79.64 tok/s, warm-up 78.37; the journal's own request lines read 73.5–93.9 tok/s over
-the window. **The TTFT column is the idle figure (63 ms): runs 1–2 report 28,991 and 21,019 ms because a concurrent
-request held the single slot** — `--parallel 1` serialises, and the journal breaks both down as "parse and queue"
-with prefill 0.0 on a cached prompt. Idle small-prompt TTFT in the journal is 0.20–0.23 s; prefill came from the
-server's own timing over 1,402 prompt tokens. Decode is 3.0× the 25.5 tok/s this host read under `--spec off` and
-in line with the 76–86 tok/s xe-serve reads on the same checkpoint plus drafter.
+Across the three speed runs the decode averages are 77.35–78.78 tok/s and prefill 1,250–1,328 tok/s over ~1,402
+prompt tokens. **The 09:45 run's TTFT column (28,991 and 21,019 ms on its first two completions) is a queueing
+artifact, not prefill cost**: `--parallel 1` serialises, a concurrent request held the slot, and the journal breaks
+both down as "parse and queue" with prefill 0.0 on a cached prompt; its third completion read 63 ms. Idle small-prompt
+TTFT in the journal is 0.20–0.23 s. Decode is 3.1× the 25.5 tok/s this host read under `--spec off` and in line with
+the 76–86 tok/s xe-serve reads on the same checkpoint plus drafter.
 
-**Quality: 20 of 20** — the current 10-task suite at `low` (10/10, 34.7 s) and `medium` (10/10, 109 s), saved as
-`test-results/quality/2026-12-26T09-47-18-330Z-ff63621c-8527-43c5-a62a-689b2682b369.json`. Not comparable with the
-14/17 figure in the December 15 arcis row below: a different engine, weights, reasoning setting and suite.
+**Quality: 20 of 20 in all four runs** (09:42, 09:47, 10:01, 10:11 UTC) — the suite v4 (`26b42a0a…`) 10-task set at
+`low` (10/10) and `medium` (10/10), at 131,072, saved under `test-results/quality/`. That hash is the tree's, so
+these rows are comparable with the December 22 Xenithium rows above; they are **not** comparable with the 14/17
+figure in the December 15 arcis section below, which ran the old 17-task suite.
+
+## arcis Qwen4-35B W4A16 re-measured on 1.14.1: December 26, 2026
+
+The engine moved 1.14.0 → 1.14.1 on 2026-12-26 (the same move that carried the Muse drafter above), and Qwen4 was
+re-measured the same morning to show the move cost nothing. Two speed runs: decode averages 114.48 and 116.10 tok/s
+with TTFT 8.5–10.4 ms and prefill 2,987.8 / 3,547.3 tok/s — against 114.06 tok/s on 1.9.1 in the December 15 row
+below. Three quality runs (09:06, 09:13, 09:20 UTC), 10 of 10 each on suite v4 (`26b42a0a…`) at 131,072 with the
+effort unspecified, which is comparable with the December 22 rows above and not with the 14/17 old-suite figure.
+Saved under `test-results/urakozz_Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ/` and `test-results/quality/`.
+
+| Configuration | Engine | Weights loaded | Preset (what it adds over the plain unit) | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
+|---|---|---|---|---|---:|---:|---:|---|---|
+| arcis-qwen4-w4a16 at 131,072, engine 1.14.1 | urakozz/intel-arc-inference-server `1.14.1`, Docker, hand-written Level Zero kernels | **urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ**, int4 g64 AutoRound, 19.5 GB of weights plus the 20.8 GB `ple-int8` n-gram table | `qwen4-arcis` — runner `run-qwen4-35b-w4a16.sh 131072`, `--parallel 1 --spec off --max-len 131072`, `--kv-cache int8` | none; the SYCL switches in `bun run tune:*` belong to llama.cpp | 116.10 | 8.5 | 3,547.3 | 10/10 ×3 | done |
+
+Published figures are the 08:53 run (the 08:48 run read 114.48 tok/s, TTFT 10.4 ms, prefill 2,987.8). Per-run
+spread inside the published run is inside the December 15 row's 112–115 band, so this is parity, not a gain.
 
 ## arcis Qwen4-35B W4A16 at 131K: December 15, 2026
 

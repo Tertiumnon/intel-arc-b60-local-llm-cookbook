@@ -21,8 +21,14 @@
   drafter is now downloaded into `/models/.hf-cache/hub`, the runner passes `--spec auto` (upstream's default: it
   attaches the cached drafter, the engine picks K ≤ 15), and `bun run update:engine:arcis` moved the image to
   `1.14.1-bmg-g21` (rollback state saved under `/models/arcis/.cookbook-rollback/`). Measured 2026-12-26 at
-  131,072 after the preset switch: decode 77.4 tok/s average (75.8–79.6) against 25.5 under `--spec off`, quality
-  20/20; the figures are in the profile and a new row in `content/results.md`.
+  131,072 after the preset switch: decode 77.4–78.8 tok/s across three speed runs against 25.5 under `--spec off`,
+  quality 20/20 in four quality runs; the figures are in the profile and `content/results.md`.
+
+- **`content/results.md` and `content/recommendations.md` now publish the December 26 arcis measurements.** The
+  Muse row publishes the clean 10:00 run (78.78 tok/s decode, 77.6 ms TTFT) with the 09:45 queueing artifact
+  explained and four 20/20 quality runs, and a new section re-measures arcis Qwen4-35B W4A16 on 1.14.1
+  (114–116 tok/s, 10/10 on suite v4 in three runs) to show the engine move cost nothing. The recommendations table
+  names both as the fastest measured configurations and its open-items list reflects what suite v4 closed.
 
 - **The Muse Glimmer switch on arcis now applies the recommended settings.** The `muse-glimmer-arcis` preset
   family (base 131,072, `:ctx32k`, `:ctx64k`) carries the checkpoint's `generation_config.json` sampling

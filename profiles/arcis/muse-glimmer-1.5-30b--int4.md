@@ -47,16 +47,16 @@ takes it from there, as for the Qwen4 runner.
 ## Measured on this B60
 
 Measured 2026-12-26 at 131,072, after the preset switch that recorded the `current:` block in the yml beside this
-file. `bun run test:model:speed` (saved
-`test-results/meta-models_Muse-Glimmer-1.5-30B-INT4/2026-12-26T09-45-20-028Z.json`): decode 77.35 tok/s average
-over three completions (75.76–79.64), prefill 1,326.93 tok/s over 1,402 prompt tokens. The TTFT in the saved run
-(63 ms on run 3) is the honest idle figure: runs 1–2 report 28,991 and 21,019 ms because a concurrent request
-held the single slot (`--parallel 1` serialises; the journal breaks both down as "parse and queue" with prefill
-0.0 on a cached prompt); idle small-prompt TTFT in the journal is 0.20–0.23 s. With the drafter attached the same
-checkpoint reads 76–86 tok/s on xe-serve; before it, `--spec off` read 25.5 tok/s here — the figure that
-motivated the drafter download. `bun run test:model:quality`: 20 of 20 (the current 10-task suite at `low` and
-`medium`), saved `test-results/quality/2026-12-26T09-47-18-330Z-ff63621c-8527-43c5-a62a-689b2682b369.json`. The
-row and its prose are in [content/results.md](../../content/results.md#arcis-muse-glimmer-15-30b-int4-at-131k-with-the-dflash-2-drafter-december-26-2026).
+file. Three speed runs followed; the published figures are the clean 10:00 run
+(`test-results/meta-models_Muse-Glimmer-1.5-30B-INT4/2026-12-26T10-00-59-615Z.json`): decode 78.78 tok/s average,
+TTFT 77.6 ms, prefill 1,328.0 tok/s over ~1,402 prompt tokens. The 09:42 run agrees (77.38 tok/s, 80.9 ms); the
+09:45 run's first two TTFTs (28,991 and 21,019 ms) are a queueing artifact — `--parallel 1` serialises, a
+concurrent request held the slot, and the journal breaks them down as "parse and queue" with prefill 0.0 on a
+cached prompt. Decode averages across the three runs are 77.35–78.78 tok/s, 3.1× the 25.5 under `--spec off` that
+motivated the drafter download; xe-serve reads 76–86 tok/s on the same checkpoint plus drafter.
+`bun run test:model:quality`: 20 of 20 in all four runs (09:42, 09:47, 10:01 and 10:11 UTC; suite v4 at `low` and
+`medium`), saved under `test-results/quality/`. The row and its prose are in
+[content/results.md](../../content/results.md#arcis-muse-glimmer-15-30b-int4-at-131k-with-the-dflash-2-drafter-december-26-2026).
 
 Sources: [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server)
 (release v1.14.0, `docs/17-running-models.md`, `src/server/chat_muse.cc`).
