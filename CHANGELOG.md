@@ -4,6 +4,16 @@
 
 ### Changed
 
+- **128k is now the default context everywhere a switch picks one without `--context`.** The runner-service
+  branches (xenithium, b-line, xe-serve, inferzero, arcis) ignored the preset's own `context` and fell through to
+  the runner's startup default — 32,768 on the arcis runners — so `--preset=muse-glimmer-arcis` served 32,768
+  while the menu recommended 131,072. The switch now passes the preset context, else the preferred rung from
+  `profiles/model--switch.constants.yml` (131,072); strata clamps it to the registry's hardware ceiling instead of
+  the base config's smaller `--max-context`. The runner startup defaults on the server moved to 131,072 (arcis ×2
+  32,768 →, xe-serve Qwen4 65,536 →, xenithium qwen38 49,152 →), and `.env.example` plus the openvino display
+  fallback moved off 16,384 (off the ladder). The menu, the benchmark matrix and the quality harness already
+  defaulted to 128k; the INSTALL.md and USAGE.md examples follow.
+
 - **Muse Glimmer on arcis now loads with its DFlash-2 drafter, and the engine moved to 1.14.1.** The measured decode
   on arcis was 25.5 tok/s against 76–86 tok/s for the same checkpoint on xe-serve: the runner passed `--spec off`
   and the drafter (`meta-models/Muse-Glimmer-1.5-30B-INT4-assistant`, 1.7 GB) was not in the HF cache, so

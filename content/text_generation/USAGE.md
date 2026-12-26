@@ -27,7 +27,7 @@ and updates `.env`, the VS Code provider and `dist/pi.json`.
 ## Add a model that has no preset
 
 ```bash
-MODEL_CONTEXT_TOKENS=16384 bun run switch --service=llama --model=OWNER/REPO/FILE.gguf
+MODEL_CONTEXT_TOKENS=131072 bun run switch --service=llama --model=OWNER/REPO/FILE.gguf
 ```
 
 For a vision model also set `HF_MMPROJ_REPO` and `HF_MMPROJ_FILE` (the projector GGUF). To keep it,

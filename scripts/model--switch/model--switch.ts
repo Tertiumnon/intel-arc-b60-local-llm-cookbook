@@ -6,7 +6,7 @@ import { cli } from "../cli--run/cli--run";
 import { requireSuccess, runRemote, sshHost } from "../ssh--run/ssh--run";
 import { loadYaml } from "../yaml/yaml";
 import { required } from "../env--read/env--read";
-import { contextSizes, services, type Service } from "./model--switch.constants";
+import { contextSizes, preferredContext, services, type Service } from "./model--switch.constants";
 import { smokeEffort } from "./model--switch.coding";
 import { compareEngineVersions, defaultStrataSpec, strataModelFor } from "./model--switch.registry";
 import { paramsText, validateParams, type RequestParams } from "./model--switch.params";
@@ -224,6 +224,10 @@ const main = async (): Promise<void> => {
   const profileArg = options.find((arg) => arg.startsWith("--profile="))?.slice(10);
   const preset = presetName ? (await loadPresets())[presetName] : undefined;
   if (presetName && !preset) throw new Error(`Unknown preset ${presetName}; run bun run switch -- --list-presets`);
+  // 128k is the default everywhere: a switch without --context runs the preset's own context, else the preferred rung.
+  // Only the llama branch read the preset context before; runner services fell through to the runner's startup default.
+  const presetContext = preset ? String(preset.context) : undefined;
+  const defaultContext = String(preferredContext);
   if (preset) {
     // A preset sets service, model and llama settings; the env values below are read by the llama branch.
     Bun.env.MODEL_CONTEXT_TOKENS = String(preset.context);
@@ -302,7 +306,7 @@ const main = async (): Promise<void> => {
     // No default: the runner tags installed on the server are unknown until a model is downloaded.
     if (!modelArg) throw new Error("xenithium requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/Xenithium/run-*.sh");
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`xenithium --model must be an installed runner tag such as qwen4-35b-a3b-w4a16, got ${modelArg}`);
-    const result = await helper(["sudo", "-n", HELPER, "--service", "xenithium", modelArg, ...(contextArg ? [contextArg] : [])]);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "xenithium", modelArg, ...(contextArg ? [contextArg] : presetContext ? [presetContext] : [defaultContext])]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("xenithium helper did not report model ID and context; install the runner as described in content/setup.md");
@@ -313,7 +317,7 @@ const main = async (): Promise<void> => {
     // model id and context from the runner's XEN_* settings, same as for xenithium.
     if (!modelArg) throw new Error("b-line requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/b-line/run-*.sh");
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`b-line --model must be an installed runner tag such as muse-glimmer-w4-g32, got ${modelArg}`);
-    const result = await helper(["sudo", "-n", HELPER, "--service", "b-line", modelArg, ...(contextArg ? [contextArg] : [])]);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "b-line", modelArg, ...(contextArg ? [contextArg] : presetContext ? [presetContext] : [defaultContext])]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("b-line helper did not report model ID and context; install the runner as described in content/setup.md");
@@ -323,7 +327,7 @@ const main = async (): Promise<void> => {
     // No default: the runner tags installed on the server are unknown until a checkpoint is downloaded.
     if (!modelArg) throw new Error("xe-serve requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/xe-serve/run-*.sh");
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`xe-serve --model must be an installed runner tag such as qwen4-35b-exl3-3.65, got ${modelArg}`);
-    const result = await helper(["sudo", "-n", HELPER, "--service", "xe-serve", modelArg, ...(contextArg ? [contextArg] : [])]);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "xe-serve", modelArg, ...(contextArg ? [contextArg] : presetContext ? [presetContext] : [defaultContext])]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("xe-serve helper did not report model ID and context; install the runner as described in content/code_generation/INSTALL.md");
@@ -334,7 +338,7 @@ const main = async (): Promise<void> => {
     // runner's INFERZERO_* settings, same shape as xenithium and xe-serve.
     if (!modelArg) throw new Error("inferzero requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/inferzero/run-*.sh");
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`inferzero --model must be an installed runner tag such as qwen3.5-4b, got ${modelArg}`);
-    const result = await helper(["sudo", "-n", HELPER, "--service", "inferzero", modelArg, ...(contextArg ? [contextArg] : [])]);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "inferzero", modelArg, ...(contextArg ? [contextArg] : presetContext ? [presetContext] : [defaultContext])]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("inferzero helper did not report model ID and context; install the runner as described in content/code_generation/INSTALL.md");
@@ -346,6 +350,10 @@ const main = async (): Promise<void> => {
     // helper as a confusing FileNotFoundError; the adding-new-engines-or-models skill walks through adding one.
     const selected = modelArg ?? defaultStrataSpec;
     const strataModel = strataModelFor(selected);
+    // 128k is the default everywhere: a strata switch without --context takes the recommended rung, clamped to the
+    // registry's hardware ceiling, so the base config's smaller --max-context can never come up unannounced.
+    const wantedContext = Number(contextArg ?? presetContext ?? preferredContext);
+    const strataContext = String(strataModel.maxContext === undefined ? wantedContext : Math.min(wantedContext, strataModel.maxContext));
     const colon = strataModel.spec.indexOf(":");
     const family = strataModel.spec.slice(0, colon);
     const quant = strataModel.spec.slice(colon + 1);
@@ -438,14 +446,14 @@ else:
 PY
 fi
 `;
-    await helper(["bash", "-s", "--", family, quant, contextArg ?? "0", tag], setup);
-    const result = await helper(["sudo", "-n", HELPER, "--service", "strata", contextArg ? `${tag}-ctx${contextArg}` : tag]);
+    await helper(["bash", "-s", "--", family, quant, strataContext, tag], setup);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "strata", `${tag}-ctx${strataContext}`]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("Strata helper did not report model ID and context");
-    // Name the variant that actually came up: without --context the base config is used, and its --max-context can be
-    // smaller than the menu's recommended rung (Qwen4's base config is 65,536 while a ctx131072 variant exists).
-    description = `${selected}${details ? ` ${details}` : ""} as ${contextArg ? `${tag}-ctx${contextArg}` : tag}`;
+    // Name the variant that actually came up: the ctx variant is always built now, so the served context is the one
+    // the menu recommends (clamped to the hardware ceiling) unless --context said otherwise.
+    description = `${selected}${details ? ` ${details}` : ""} as ${tag}-ctx${strataContext}`;
     // The registry label is `author/repo (quant)`; the spec already carries the quant, so take author+model from it.
     const label = strataModel.label.replace(/ \(.*\)$/, "");
     const slash = label.indexOf("/");
@@ -455,7 +463,7 @@ fi
     // ARCIS_MAX_CONTEXT is the ceiling the helper enforces.
     if (!modelArg) throw new Error("arcis requires --model=RUNNER_TAG; list what is installed with: ssh <host> ls /models/arcis/run-*.sh");
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(modelArg)) throw new Error(`arcis --model must be an installed runner tag such as qwen4-35b-w4a16, got ${modelArg}`);
-    const result = await helper(["sudo", "-n", HELPER, "--service", "arcis", modelArg, ...(contextArg ? [contextArg] : [])]);
+    const result = await helper(["sudo", "-n", HELPER, "--service", "arcis", modelArg, ...(contextArg ? [contextArg] : presetContext ? [presetContext] : [defaultContext])]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? "";
     context = Number(result.match(/CONTEXT=(\d+)/)?.[1]);
     if (!id || !context) throw new Error("arcis helper did not report model ID and context; install the runner as described in content/code_generation/INSTALL.md");
@@ -468,7 +476,7 @@ fi
     if (!selected.startsWith("OpenVINO/") || !safeRepo.test(selected)) throw new Error("openvino --model must be an OpenVINO/REPO Hugging Face model");
     const result = await helper(["sudo", "-n", HELPER, "--service", "openvino", selected]);
     id = result.match(/MODEL_ID=(.+)/)?.[1]?.trim() ?? selected;
-    context = Number(Bun.env.MODEL_CONTEXT_TOKENS || 16384);
+    context = Number(Bun.env.MODEL_CONTEXT_TOKENS || preferredContext);
     description = selected;
     display = { author: selected.split("/")[0], ...splitQuant(selected.split("/")[1] ?? selected) };
   }

@@ -308,7 +308,7 @@ set -euo pipefail
 export ARCIS_REPO=urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ
 export ARCIS_CACHE=/models/.hf-cache/hub/models--urakozz--Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ
 export ARCIS_SERVED_NAME=qwen4-35b-w4a16
-export ARCIS_CONTEXT=32768
+export ARCIS_CONTEXT=131072
 export ARCIS_MAX_CONTEXT=131072
 if [[ $# -ge 1 ]]; then export ARCIS_CONTEXT="$1"; fi
 exec docker run --rm --name "arcis-${ARCIS_SERVED_NAME}" --device /dev/dri \
