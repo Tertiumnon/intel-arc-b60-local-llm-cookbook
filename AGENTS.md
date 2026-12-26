@@ -60,7 +60,7 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 | Command | What it does |
 |---|---|
 | `bun run switch:coding` / `switch:list` | Choose a coding model and context, or list llama presets |
-| `bun run test:model:speed`, `list`, `test:model:quality` | Speed test, list served model, quality tasks |
+| `bun run test:speed`, `list`, `test:quality` | Speed test, list served model, quality tasks |
 | `bun run test:quality:ctx64k:complex:all-models` (also `ctx128k`, `ctx262k`) | Compare coding models inside one context allocation: prompt target 49,152 / 114,688 / 245,760 tokens |
 | `bun run delete` | List or remove model files on the server (dry run by default) |
 | `bun run pi` | Point the Pi coding agent at the served model |
@@ -110,7 +110,7 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 - Servers are reached only through the SSH alias in `AI_SSH_HOST`. Do not hardcode hosts, keys or
   tokens; the API key in `dist/*.json` is a placeholder.
 - Mark anything not run on the real server as untested in the docs.
-- For coding-model evaluations, use the existing `bun run test:model:speed` and `bun run test:model:quality` scripts. Measure at the **131,072** allocation: real tasks here are large, so 32,768 and 65,536 runs are diagnostics for finding where a model stops loading, never benchmarks. The ladder is 32,768, 65,536, 131,072 or 262,144. Record the actual input length.
+- For coding-model evaluations, use the existing `bun run test:speed` and `bun run test:quality` scripts. Measure at the **131,072** allocation: real tasks here are large, so 32,768 and 65,536 runs are diagnostics for finding where a model stops loading, never benchmarks. The ladder is 32,768, 65,536, 131,072 or 262,144. Record the actual input length.
 - Use Conventional Commits. Stay on the checked-out branch; do not push unless asked.
 - SYCL tuning goes through `bun run tune:*` only. The names and accepted values live in the root helper's table;
   never hand-edit `-e GGML_SYCL_*` into the unit and never add a knob to the client without adding it there.

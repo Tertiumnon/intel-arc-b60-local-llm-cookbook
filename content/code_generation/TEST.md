@@ -1,6 +1,6 @@
 # Code generation: test
 
-Signal Terse Coder at 57K was tested on November 27: low and medium completed the quality tasks, while its chat template rejected `high`. For this model use `bun run test:model:quality --efforts=low,medium`; `xhigh` is supported by the template but remains untested. See [results.md](../results.md#signal-terse-coder-at-57k-november-27-2026).
+Signal Terse Coder at 57K was tested on November 27: low and medium completed the quality tasks, while its chat template rejected `high`. For this model use `bun run test:quality --efforts=low,medium`; `xhigh` is supported by the template but remains untested. See [results.md](../results.md#signal-terse-coder-at-57k-november-27-2026).
 
 On November 26, 2026, the 49,152-token switches for arc-lab Qwen3.8, Strata Flash-Next Coder IQ1_M, and llama Signal Terse Coder started on the B60 and passed their response checks. This is a startup check, not a quality benchmark. Other newly added context variants are untested unless listed in the presets or results.
 
@@ -24,7 +24,7 @@ bun run list                    # expect the served model's id and its context
 ## 2. Speed
 
 ```bash
-bun run test:model:speed                # first-token time, tokens/s, RAM
+bun run test:speed                # first-token time, tokens/s, RAM
 ```
 
 Reference: Strata handled a 110K-token prompt in about 2 minutes ([results.md](../results.md)).
@@ -32,7 +32,7 @@ Reference: Strata handled a 110K-token prompt in about 2 minutes ([results.md](.
 ## 3. Quality
 
 ```bash
-bun run test:model:quality             # TypeScript and commit-message tasks, low/medium reasoning
+bun run test:quality             # TypeScript and commit-message tasks, low/medium reasoning
 ```
 
 The suite is three easy, three medium and three complex tasks, every one of them verified on this server; scores from
@@ -62,5 +62,5 @@ If VS Code says "Sorry, no response was returned", reduce `maxInputTokens`, then
 
 ## Pass criteria
 
-- Run `bun run test:model:quality` and inspect failures, incomplete answers, and errors; earlier suite scores are not directly comparable.
+- Run `bun run test:quality` and inspect failures, incomplete answers, and errors; earlier suite scores are not directly comparable.
 - A 30K-token prompt returns in under 2 minutes.

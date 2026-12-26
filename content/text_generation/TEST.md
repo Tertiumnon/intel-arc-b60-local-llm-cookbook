@@ -23,8 +23,8 @@ The ID shown must match the one in your client. `meta.n_ctx` in `/v1/models` is 
 ## 3. Speed
 
 ```bash
-bun run test:model:speed                # 3 timed runs: first-token time, tokens/s, server RAM
-bun run test:model:speed -- --no-reasoning
+bun run test:speed                # 3 timed runs: first-token time, tokens/s, server RAM
+bun run test:speed -- --no-reasoning
 ```
 
 The runs do not override sampling: they carry the server's own defaults, which the switch installs from the
@@ -36,7 +36,7 @@ Results go to `test-results/` (git-ignored). Published numbers are in [results.m
 ## 4. Quality (optional)
 
 ```bash
-bun run test:model:quality             # JS/TS and commit-message tasks with automatic checks
+bun run test:quality             # JS/TS and commit-message tasks with automatic checks
 ```
 
 For chat quality, send the same three prompts to each model (a factual question, a rewrite, and
@@ -46,6 +46,6 @@ a long-context question) and compare answers and latency. Treat a gap of 1-2 tas
 
 - `bun run switch:*` finishes with "Health and response checks passed".
 - `bun run list` shows the expected ID and context.
-- `bun run test:model:speed` completes 3 runs without timeouts.
+- `bun run test:speed` completes 3 runs without timeouts.
 
 HTTP 503 `Loading model` is normal while the GGUF loads; wait for `/health` to return 200.

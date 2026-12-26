@@ -32,7 +32,7 @@ MODEL_CONTEXT_TOKENS=131072 bun run switch --service=llama --model=OWNER/REPO/FI
 
 For a vision model also set `HF_MMPROJ_REPO` and `HF_MMPROJ_FILE` (the projector GGUF). To keep it,
 add an entry to [model--switch.preset.yml](../../scripts/model--switch/model--switch.preset.yml) with `"tested": false`
-until you ran `bun run test:model:speed` on it.
+until you ran `bun run test:speed` on it.
 
 ## Use it
 

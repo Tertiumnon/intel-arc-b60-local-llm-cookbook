@@ -235,7 +235,7 @@ having to be fetched by hand — that is what three repeats of this failure cost
 
 ### What the drafter changed (measured 2026-12-21)
 
-`bun run test:model:speed` (256-token cap, reasoning on, 3 measured runs + warm-up) at 131,072:
+`bun run test:speed` (256-token cap, reasoning on, 3 measured runs + warm-up) at 131,072:
 
 | | TTFT | gen tok/s | overall tok/s | prefill |
 |---|---:|---:|---:|---:|
@@ -448,7 +448,7 @@ Upstream's figures are B70 figures (v1.14.0 release notes: 169 t/s writing code 
 requests at once; v1.14.1 — installed here since 2026-12-26 — is the faster Muse release). The first switch and its post-switch smoke check ran on
 2026-12-25 (the `current:` block in the profile yml), before the presets existed, so it carried only the generic
 budget fallback. **Speed and quality are untested**: no row in `content/results.md`. After the next switch, measure at
-131,072 with `bun run test:model:speed` and `bun run test:model:quality` and record the figures in
+131,072 with `bun run test:speed` and `bun run test:quality` and record the figures in
 [profiles/arcis/muse-glimmer-1.5-30b--int4.md](../../profiles/arcis/muse-glimmer-1.5-30b--int4.md).
 
 ## inferzero (experimental, installed 2026-12-25)

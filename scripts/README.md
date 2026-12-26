@@ -10,8 +10,8 @@ the root `.env` (copy `.env.example`).
 | `switch --service=strata --model=qwen4:UD-Q4_K_XL` | Switch to Strata; add `--context=131072` unless the installed base config already has that `--max-context` |
 | `switch --service=strata --model=inkling-2-mini:SQ-20` | Switch to installed Inkling SQ-20 on Strata (65K is the only installed context) |
 | `switch --service=xenithium --model=RUNNER_TAG` | Switch to an installed Xenithium runner (experimental, unmeasured) |
-| `test:model:speed` | Speed test on the served model |
-| `test:model:quality` | Quality tasks at the reasoning levels this model is known to accept (low + medium for Terse Coder; one pass without an effort level elsewhere) |
+| `test:speed` | Speed test on the served model |
+| `test:quality` | Quality tasks at the reasoning levels this model is known to accept (low + medium for Terse Coder; one pass without an effort level elsewhere) |
 | `update:model:qwen-image`, `update:model:z-image` | Download image models to the server |
 | `image:start` | Start ComfyUI for image generation (stops the language model) |
 | `update:model:hunyuan3d`, `3d:start` | Download Hunyuan3D 2.1 and start its ComfyUI |
@@ -261,12 +261,12 @@ Same display-name scheme as Pi: the served model is merged into `opencode.json` 
 `arc-b60--{engine}` provider (or `arc-b60` when `/models` names no engine), becomes the default
 `model`, and other providers are kept.
 
-## test:model:speed
+## test:speed
 
 ```bash
-bun run test:model:speed                 # uses SPEED_TEST_* from .env
-SPEED_TEST_ITERATIONS=5 SPEED_TEST_MAX_TOKENS=2048 bun run test:model:speed
-bun run test:model:speed -- --no-reasoning
+bun run test:speed                 # uses SPEED_TEST_* from .env
+SPEED_TEST_ITERATIONS=5 SPEED_TEST_MAX_TOKENS=2048 bun run test:speed
+bun run test:speed -- --no-reasoning
 ```
 
 | Variable | Default | Meaning |
@@ -282,7 +282,7 @@ and a line in `runs.jsonl`. If every run hits the output cap, the reply was cut 
 The header and the saved run carry the server's loaded context from the `/models` metadata; below the
 131,072 benchmark rung the output says the run is a diagnostic allocation, not the documented one.
 
-## test:model:quality
+## test:quality
 
 The [quality tasks](../profiles/model--quality.task.yml) check TypeScript and commit messages.
 Code answers run on the AI server in a network-disabled, resource-limited Docker
@@ -291,9 +291,9 @@ TypeScript and are imported as they are. Install the pinned image on the server 
 
 ```bash
 ssh YOUR_SSH_ALIAS 'docker pull oven/bun@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b'
-bun run test:model:quality             # all nine tasks; low and medium; 16384 output tokens
-bun run test:model:quality --group=complex --efforts=low
-bun run test:model:quality --group=medium --context=49152   # pad the prompts; the default fills the rung
+bun run test:quality             # all nine tasks; low and medium; 16384 output tokens
+bun run test:quality --group=complex --efforts=low
+bun run test:quality --group=medium --context=49152   # pad the prompts; the default fills the rung
 ```
 
 The run fills whatever context allocation the server loaded and prints it; below the 131,072 benchmark rung it

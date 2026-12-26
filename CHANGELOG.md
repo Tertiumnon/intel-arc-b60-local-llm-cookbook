@@ -39,7 +39,7 @@
   like a runner-tag switch does.
 
 - **The speed and quality harnesses now measure at the recommended settings instead of overriding them.**
-  `test:model:speed` sent `temperature 0.7` on every request, silently replacing the recommended sampling the
+  `test:speed` sent `temperature 0.7` on every request, silently replacing the recommended sampling the
   switch installs from the model profile; the field is now left out of the request unless
   `SPEED_TEST_TEMPERATURE` names one (`.env` and `.env.example` ship it empty). Both harnesses read the
   server's loaded context from the `/models` metadata (`meta.n_ctx` / `max_model_len`), print it in the
@@ -97,7 +97,7 @@
   sources and the Reddit-access limitation (reddit.com blocks this host; the survey used Wayback CDX, HN and
   GitHub). Survey metadata only; nothing measured on this host. Linked from the README index.
 
-- **`bun run test:model:speed` now measures the served model and its thinking.** Two bugs: it trusted
+- **`bun run test:speed` now measures the served model and its thinking.** Two bugs: it trusted
   `SPEED_TEST_MODEL` from `.env` without checking `/models`, so a hand-switched model failed every run with
   HTTP 404 (it now falls back to the first served model); and it only recognised `reasoning_content`, so on
   Xenithium — which streams thinking as `delta.reasoning` — the first token was the first *answer* token and
@@ -117,7 +117,7 @@
   a completed grid, or `null` for malformed input, clashing givens or an unsolvable puzzle. Its checks run Peter
   Norvig's grid1 (exact expected solution) and the harder grid2 (validity plus givens preserved), an empty grid, and
   unsolvable/invalid cases. Untested on the B60 yet: its checks pass against a reference solver run through the
-  quality sandbox locally, and a real `bun run test:model:quality --group=complex` run is still owed, so past 9/9
+  quality sandbox locally, and a real `bun run test:quality --group=complex` run is still owed, so past 9/9
   scores stay scores of the old nine.
 
 - **`profiles/`: recommended params per engine--model--quant.** Researched 2026-12-22 from the model cards and
@@ -180,7 +180,7 @@
   `muse_glimmer` (assistant directory required, `bf16`/`int4` only, no `--dflash-vocab-map`), and the load journal
   confirms `dflash2=on | dflash_k=15` with a 0.78 GiB `q4_global` KV pool at 131,072.
 
-  `bun run test:model:speed` at 131,072: **26.39 tok/s serial** → **87.44 tok/s with the drafter** (83.89 / 92.46 / 85.97
+  `bun run test:speed` at 131,072: **26.39 tok/s serial** → **87.44 tok/s with the drafter** (83.89 / 92.46 / 85.97
   across the three runs), against Qwen4's 89.0. The serial figure was already 83% of the B60's 456 GB/s peak, so this
   was never a quantization problem — a dense 30B is bandwidth-bound, and speculation is the lever. The
   `muse-glimmer-xeserve` preset is now `tested: true`.
@@ -262,12 +262,12 @@
   anything that is not an SSH config alias, `runRemote()`/`runScript()` run one command and collect its output (`live`
   streams it while a download or an engine start works), and `requireSuccess()` turns a non-zero exit into an error naming
   the host, the exit code and the output. `scripts/cli--run/cli--run.ts` holds the tail: the error's own message on one
-  line on stderr, exit 1. The wording is the user-visible part: a failing `bun run delete`, `switch`, `test:model:speed`
+  line on stderr, exit 1. The wording is the user-visible part: a failing `bun run delete`, `switch`, `test:speed`
   or quality comparison now prints what the command threw rather than a generic prefix.
 
 - **The quality suite is nine verified tasks - three easy, three medium, three complex.** `model--quality.task.yml`
   held 172 tasks: 17 hand-written ones that had been run on the B60 and 152 HumanEval tasks imported sight unseen.
-  A default `bun run test:model:quality` therefore measured mostly unverified work and could not be compared with the
+  A default `bun run test:quality` therefore measured mostly unverified work and could not be compared with the
   recorded results. The file now keeps the three tasks per tier with the strongest measured record in
   `test-results/runs.jsonl` - `sort-unique`, `chunk`, `fix-average` (easy), `debounce`, `map-limit`, `commit-login`
   (medium), `complex-merge-intervals`, `complex-expression`, `complex-get-path` (complex) - and the tiers are named
@@ -594,7 +594,7 @@
 ### Fixed
 
 - **The default output cap truncated a task that could otherwise be answered.** `defaultMaxTokens` was 8,192 and
-  `complex-ttl-cache` needs 9,714 tokens, so a bare `bun run test:model:quality` recorded `INCOMPLETE ... finish=length`
+  `complex-ttl-cache` needs 9,714 tokens, so a bare `bun run test:quality` recorded `INCOMPLETE ... finish=length`
   instead of a verdict — on three engines now, not just this one. The default is 16,384, which still fits the smallest
   supported context (30,000 padded input + 16,384 output + 256 template headroom = 46,640) and costs nothing when the
   model stops early, because the recorded figure is the tokens used, not the cap.
@@ -629,7 +629,7 @@
   service that is not openvino instead of absorbing it, and a test asserts every service in the allow-list has a
   `service === "…"` branch in the client.
 
-- `bun run test:model:quality` failed every run with `Quality sandbox failed: Sandbox failed; install the pinned quality
+- `bun run test:quality` failed every run with `Quality sandbox failed: Sandbox failed; install the pinned quality
   image and check Docker on the AI server`, while the pinned image was present and ran fine by hand. The verifier was
   sent to the server as `python3 -c '<script>'` with every single quote escaped as `'\''`, and Bun on Windows collapses
   a backslash level of the ssh argument, so the verifier's `\n` escapes arrived as real newlines and node refused to
@@ -898,7 +898,7 @@
 
 ### Changed
 
-- Renamed npm scripts: `quality` is now `test:model:quality` and `test` is now `test:model:speed`; docs and script usage notes updated to match.
+- Renamed npm scripts: `quality` is now `test:quality` and `test` is now `test:speed`; docs and script usage notes updated to match.
 
 - Tested all six fantasy style LoRAs on the B60 using the ComfyUI style workflows and recorded timings and visual observations.
 

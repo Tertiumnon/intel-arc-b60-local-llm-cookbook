@@ -54,7 +54,7 @@ TTFT 77.6 ms, prefill 1,328.0 tok/s over ~1,402 prompt tokens. The 09:42 run agr
 concurrent request held the slot, and the journal breaks them down as "parse and queue" with prefill 0.0 on a
 cached prompt. Decode averages across the three runs are 77.35–78.78 tok/s, 3.1× the 25.5 under `--spec off` that
 motivated the drafter download; xe-serve reads 76–86 tok/s on the same checkpoint plus drafter.
-`bun run test:model:quality`: 20 of 20 in all four runs (09:42, 09:47, 10:01 and 10:11 UTC; suite v4 at `low` and
+`bun run test:quality`: 20 of 20 in all four runs (09:42, 09:47, 10:01 and 10:11 UTC; suite v4 at `low` and
 `medium`), saved under `test-results/quality/`. The row and its prose are in
 [content/results.md](../../content/results.md#arcis-muse-glimmer-15-30b-int4-at-131k-with-the-dflash-2-drafter-december-26-2026).
 

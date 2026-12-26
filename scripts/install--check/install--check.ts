@@ -179,7 +179,7 @@ export const fitNotes = (gpus: readonly GpuFit[], ramGb: number, intel: boolean)
         "    Resizable-BAR window and over-reports physical VRAM (32G on the 24 GB B60). Treat the VRAM figure above as an upper bound.",
     );
   }
-  notes.push("These are footprint estimates from the documented models, not measurements on this hardware; run `bun run test:model:speed` before trusting any of them.");
+  notes.push("These are footprint estimates from the documented models, not measurements on this hardware; run `bun run test:speed` before trusting any of them.");
   return notes;
 };
 

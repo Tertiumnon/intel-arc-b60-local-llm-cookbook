@@ -25,7 +25,7 @@ import { monitorServerMemory } from "./model--test.memory";
  * to parse the SSE response.
  *
  * Usage (from the repository root):
- *   bun run test:model:speed [model]
+ *   bun run test:speed [model]
  *   bun run list
  *
  * API settings come from the repo-root .env (see .env.example):
