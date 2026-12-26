@@ -80,6 +80,9 @@ test("code extraction retains helpers in multiple JavaScript blocks", () => {
 
 test("code extraction recognises the TypeScript fence the prompts now ask for", () => {
   expect(extractCode("```typescript\nconst a: number = 1;\n```")).toBe("const a: number = 1;\n");
+  // 2026-12-26: a fence around prose deliberation must not join onto the answer (b-line's Muse fenced its
+  // thinking); only blocks that parse as TypeScript survive.
+  expect(extractCode("```typescript\nfunction f(): void {}\n```\n```markdown\nDeliberation prose, not code.\n```")).toBe("function f(): void {}\n");
   expect(extractCode("```ts\nconst a = 1;\n```")).toBe("const a = 1;\n");
   // A bare fence stays extractable, so an answer that forgets the language tag is not failed on the fence.
   expect(extractCode("```\nconst a = 1;\n```")).toBe("const a = 1;\n");

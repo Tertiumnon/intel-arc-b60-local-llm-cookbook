@@ -35,8 +35,16 @@ export const parseOptions = (args: string[]): QualityInput => {
 
 export const extractCode = (text: string): string => {
   // The prompts ask for TypeScript now, so a ```typescript fence has to be recognised alongside the JavaScript ones.
-  const blocks = [...text.matchAll(/```(?:typescript|ts|javascript|js|mjs)?[ \t]*\r?\n([\s\S]*?)```/gi)];
-  return blocks.length ? blocks.map((block) => block[1]).join("\n") : text;
+  const blocks = [...text.matchAll(/```(?:typescript|ts|javascript|js|mjs)?[ \t]*\r?\n([\s\S]*?)```/gi)].map((match) => match[1]);
+  // 2026-12-26: b-line's Muse fenced its own deliberation as extra blocks and joining every fence glued prose onto
+  // the answer, so the sandbox died on a syntax error. Keep the blocks that parse as TypeScript: prose fences drop
+  // out, and a multi-block code answer still joins.
+  // transpileModule reports syntax diagnostics without type-checking, which is exactly the gate wanted: prose
+  // fences fail it, code fences pass whatever their types say.
+  const parses = (source: string): boolean =>
+    (ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.Latest, module: ts.ModuleKind.ESNext } }).diagnostics ?? []).length === 0;
+  const parsable = blocks.filter(parses);
+  return parsable.length ? parsable.join("\n") : text;
 };
 
 export const hasForbiddenEvaluation = (text: string): boolean => {

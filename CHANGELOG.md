@@ -319,6 +319,11 @@
   the thinking-off kwarg shape (one run, no effort), pinned by a test that keeps Xenithium's `muse-glimmer` id on
   its effort levels.
 
+- **The quality grader no longer glues prose fences onto the answer.** b-line's Muse fenced its own deliberation as
+  extra code blocks and `extractCode` joined every fence, so the sandbox died on a syntax error (`chunk` failed with
+  "BuildMessage: Unexpected ..."). Extraction now keeps only the fenced blocks that parse as TypeScript - prose
+  fences drop out, multi-block code answers still join - pinned by a test.
+
 - **The post-switch smoke request now speaks Muse's template language.** The first Muse switch that loaded
   (2026-12-22, vision off) passed the switch and died in `checkModel`: HTTP 200 with empty content. Muse's Jinja
   template accepts only `low`/`medium`/`high`/`xhigh` and defaults an absent `reasoning_effort` to `xhigh` - a
