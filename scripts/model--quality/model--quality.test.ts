@@ -247,7 +247,8 @@ test("a null effort leaves reasoning_effort out of the request", async () => {
 });
 
 test("only levels the chat template is known to accept are requested", () => {
-  // Terse Coder has verified low and medium; a Qwen4 label has none, so the suite runs once without an effort.
+  // Terse Coder has verified low and medium; Qwen4 on Xenithium has verified none/low/high/xhigh - medium is
+  // the high instruction there, so it is not a listed level.
   const terse = resolveEfforts(["low", "medium", "high"], "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf");
   // The default `high` on a template verified only up to medium falls back to medium instead of erroring.
   const highDefault = resolveEfforts(["high"], "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf");
@@ -260,9 +261,15 @@ test("only levels the chat template is known to accept are requested", () => {
   expect(terse.sendEffort).toBe(true);
   expect(terse.note).toContain("skipped high");
   const qwen4 = resolveEfforts(["low", "medium"], "qwen4-35b-a3b-ud-q4_k_xl");
-  expect(qwen4.efforts).toEqual(["unspecified"]);
-  expect(qwen4.sendEffort).toBe(false);
-  expect(qwen4.note).toContain("no reasoning_effort");
+  expect(qwen4.efforts).toEqual(["low"]);
+  expect(qwen4.sendEffort).toBe(true);
+  expect(qwen4.note).toContain("skipped medium");
+  // The default high on Xenithium's Qwen4 is verified and stays high; a medium-only request falls back to the
+  // highest listed level instead of sending the alias.
+  const qwen4High = resolveEfforts(["high"], "qwen4-35b-a3b");
+  expect(qwen4High.efforts).toEqual(["high"]);
+  expect(qwen4High.sendEffort).toBe(true);
+  expect(qwen4High.note).toBe("");
   // Nothing in the table for an unfamiliar model: same treatment, and the note says what to do about it.
   expect(resolveEfforts(["medium"], "some-untried-model").sendEffort).toBe(false);
   // Muse Glimmer has verified upstream levels (low/medium/high/xhigh); the default run asks for low then medium.
@@ -272,7 +279,7 @@ test("only levels the chat template is known to accept are requested", () => {
   expect(reasoningSupportFor("muse-glimmer").efforts).toEqual(["low", "medium", "high", "xhigh"]);
   expect(reasoningSupportFor("ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF").source).toContain("model cards");
   // A specific quant wins over its family when both have an entry.
-  expect(reasoningSupportFor("Signal-3.8-27B-Terse-Coder").efforts).toEqual(["none", "low", "medium"]);
+  expect(reasoningSupportFor("Signal-3.8-27B-Terse-Coder").efforts).toEqual(["low", "medium"]);
 });
 
 test("comparison rejects unsupported allocations and task counts before switching models", async () => {

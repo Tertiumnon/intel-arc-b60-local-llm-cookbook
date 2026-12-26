@@ -26,6 +26,17 @@
   `reasoning_effort: high` underneath every preset's own params. b-line is the one exception: its Muse
   template leaves `content` empty on any effort field, so it keeps no default effort (the smoke check
   asks for thinking off instead).
+- **Qwen4-35B-A3B's reasoning levels are verified on Xenithium, and Terse Coder's list lost an unverified
+  `none`.** The quality suite's reasoning table had `null` for Qwen4 — every run collapsed to one pass with
+  `reasoning_effort` left out — and listed `none/low/medium` for Terse Coder although no recorded suite ever
+  ran `none`. Verified against the live Xenithium server on 2026-12-26 (engine commit `e3045f1`,
+  `src/text/chat/template_qwen4.cpp`): the template accepts `xhigh/high/low/off`, aliases `medium/minimal/none`
+  to `high/low/off`, defaults an absent field to `high`, and `none/off` pre-fills an empty think block while the
+  rest are instructions the model follows, not hard budgets. Qwen4 now lists `none/low/high/xhigh` (medium
+  excluded — it is the high instruction), so the default run asks for `high` instead of collapsing; Terse Coder
+  lists `low/medium`. The `pi--setup` comment claiming "Qwen4 accepts only low/high/xhigh" was the compat
+  jinja's vocabulary, not the live engine's, and is corrected; the switch's smoke field (`none` → off) was
+  already right.
 
 ### Added
 

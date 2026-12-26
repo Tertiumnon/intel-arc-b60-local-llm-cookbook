@@ -15,12 +15,12 @@ export type ReasoningSupport = { efforts: readonly string[] | null; source: stri
 
 export const reasoningTable: Readonly<Record<string, ReasoningSupport>> = {
   "signal-3.8-27b-terse-coder": {
-    efforts: ["none", "low", "medium"],
-    source: "the 2026-11-27 llama.cpp SYCL suite requested low and medium at 57,344 context and both completed (content/results.md); whether each level changed behaviour was not checked and high/xhigh were never tried",
+    efforts: ["low", "medium"],
+    source: "the 2026-11-27 llama.cpp SYCL suite requested low and medium at 57,344 context and both completed (content/results.md), and a 2026-10-16 run completed low at 32,768 and 131,072; whether each level changed behaviour was not checked, high/xhigh were never tried, and 'none' was never run in any recorded suite - removed from the list 2026-12-26",
   },
   "qwen4-35b-a3b": {
-    efforts: null,
-    source: "no reasoning-level support confirmed for this chat template on the B60, on either runtime",
+    efforts: ["none", "low", "high", "xhigh"],
+    source: "verified 2026-12-26 against the live Xenithium server (engine commit e3045f1): the template (src/text/chat/template_qwen4.cpp, the checkpoint's encoding_qwen4.py rendered by hand) accepts xhigh/high/low/off, aliases the OpenAI values medium/minimal/none to high/low/off, and defaults an absent field to high; 'max' was the only value rejected (HTTP 400). Live probe: none, low, medium, high and xhigh all finished stop with content. none/off pre-fill an empty think block; the other levels render a 'Reasoning effort is set to <level>.' system turn the model follows, so deliberation scales with the level but is an instruction, not a budget (jug-puzzle probe: 147/848/1049/489/254 reasoning chars at low/medium/high/xhigh/absent - the same high instruction at absent and explicit varies by sampling). medium is not listed because on this template it is the high instruction. The checkpoint's tokenizer-compat/chat_template.jinja is stricter (xhigh/high/low/off only, no aliases), and other runtimes serving this id (llama.cpp GGUF, Strata, arcis) carry different templates: unverified",
   },
   "qwen3.8": {
     efforts: null,

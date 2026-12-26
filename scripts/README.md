@@ -328,9 +328,9 @@ several passes; giving up early reports a target the runner had essentially reac
 chat-template space and checks the output cap.
 Reasoning levels are checked against [`model--quality.reasoning.ts`](./model--quality/model--quality.reasoning.ts),
 which lists what each served model's chat template is **known** to accept on this B60. A level a model does not have
-is never sent: Terse Coder runs at low and medium, while Qwen4-35B-A3B, the Qwen3.8 builds and Inkling have no
-verified level, so their run collapses to a single pass with `reasoning_effort` left out entirely (recorded as
-`unspecified`). That avoids the worst outcome — a "medium" row that was really a non-thinking answer. Ask for a level
+is never sent: Terse Coder runs at low and medium, Qwen4-35B-A3B on Xenithium at none/low/high/xhigh (medium is
+the high instruction there, so it is not listed), while the Qwen3.8 builds and Inkling have no verified level and
+their run collapses to a single pass with `reasoning_effort` left out entirely (recorded as `unspecified`). That avoids the worst outcome — a "medium" row that was really a non-thinking answer. Ask for a level
 nothing accepts and the run fails before switching anything, naming the accepted list. Verify a template by hand, then
 move that entry from `null` to its levels. Since 2026-12-15 the answer and its checks are evaluated in one `node:vm` realm, so an answer that asks
 "is this a plain object?" is compared against the objects the checks build. Before that the two lived in separate

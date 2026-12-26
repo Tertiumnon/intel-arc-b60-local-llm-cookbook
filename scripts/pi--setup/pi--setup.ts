@@ -33,7 +33,10 @@ const fetchModel = async (baseUrl: string, apiKey: string): Promise<ServerModel>
   return data[0];
 };
 
-// Some chat templates reject certain reasoning_effort values with HTTP 400 (Qwen4 accepts only low/high/xhigh).
+// Some chat templates reject certain reasoning_effort values with HTTP 400. The live Xenithium Qwen4 template
+// (template_qwen4.cpp) takes xhigh/high/low/off plus the aliases medium/minimal/none and nothing else; the
+// checkpoint's compat jinja takes only xhigh/high/low/off (verified 2026-12-26, recorded in
+// scripts/model--quality/model--quality.reasoning.ts).
 const probeThinkingLevel = async (baseUrl: string, apiKey: string, modelId: string, level: string): Promise<boolean> => {
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -54,8 +57,9 @@ const pickThinkingLevel = async (baseUrl: string, apiKey: string, modelId: strin
   return "off";
 };
 
-// Reasoning tokens count against the output budget: with thinking enabled (Qwen4 only
-// accepts low/high/xhigh, so users run high) a low cap truncates the visible reply.
+// Reasoning tokens count against the output budget: with thinking enabled (the probe picks high
+// first, and Qwen4's template defaults an absent effort to high, so users run high) a low cap truncates the
+// visible reply.
 // The compat field below makes Pi send llama.cpp's per-request thinking_budget_tokens, so
 // reasoning is capped (16384 at high by Pi's default budgets) and the answer keeps its room.
 const MAX_OUTPUT_TOKENS = 32768;
