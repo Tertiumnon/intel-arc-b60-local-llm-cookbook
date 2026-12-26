@@ -166,7 +166,7 @@ The same checkpoint as the xe-serve Muse row, on the arcis engine, with the draf
 2026-12-25 with `--spec off` and no drafter in the HF cache, Muse decoded at 25.5 tok/s while the journal said
 "speculative decoding off"; the drafter (`meta-models/Muse-Glimmer-1.5-30B-INT4-assistant`, 1.7 GB) was downloaded
 2026-12-26, the runner flipped to `--spec auto`, the engine moved to 1.14.1, and the preset switch that followed
-recorded 131,072 in the profile's `current:` block. Three speed runs followed (09:42, 09:45, 10:00 UTC), three
+ran at 131,072. Three speed runs followed (09:42, 09:45, 10:00 UTC), three
 completions after a warm-up each, 256-token output cap, the checkpoint's own sampling (`temperature 1.0, top_p 0.95,
 top_k 64`), reasoning on and counted in the throughput. The published figures are the clean 10:00 run,
 `test-results/meta-models_Muse-Glimmer-1.5-30B-INT4/2026-12-26T10-00-59-615Z.json`; the 09:42 run agrees (decode

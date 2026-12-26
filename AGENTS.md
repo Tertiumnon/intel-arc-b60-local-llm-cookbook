@@ -12,8 +12,9 @@ drive the server over SSH and call its API on port `8080`.
 - `profiles/` — one directory per engine, holding one pair per engine--model--quant: a `.md` narrative
   (recommended params, what is used here, B60 measurements) and a `.yml` with the serving/sampling config;
   the switch's own configs (`model--switch.preset.yml`, `model--switch.strata.yml`, `model--switch.params.yml`,
-  `model--switch.constants.yml`) sit at the `profiles/` root and llama sampling lives in the llama profile ymls, and
-  a successful switch records its context in a `current:` block of the per-model `.yml`.
+  `model--switch.constants.yml`) sit at the `profiles/` root and llama sampling lives in the llama profile ymls.
+  Switching never writes to these files: they are static, git-tracked config, and what is live belongs to the
+  server (see `bun run list`) and the local `.env`/client config a switch updates.
 - `scripts/` — Bun + TypeScript commands, one directory each, named `area--action/area--action.ts`
   (`model--switch`, `model--test`, `image--start`, ...). Run them through `package.json` scripts. Two of them are shared
   rather than commands: `ssh--run/` is the only way a script reaches the server (alias validation, one runner,

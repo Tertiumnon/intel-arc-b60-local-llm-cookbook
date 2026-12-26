@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Removed
+
+- **Switches no longer write to the git-tracked profile ymls.** A successful switch used to append a `current:`
+  block (identifier, context, `switched_at`) to the matching `profiles/<engine>/<model>--<quant>.yml`, so every
+  switch — including re-selecting the same model, where only the timestamp moved — dirtied the working tree and
+  the committed block could drift from what the server actually ran. `scripts/model--switch/model--switch.profile.ts`
+  and its test are deleted, the three stale `current:` blocks are gone, and the profile ymls are static config
+  again; what is live is read from the server (`bun run list`) or the local `.env` a switch updates.
+
 ### Changed
 
 - **arcis runners now follow upstream's B60 recipe.** The Qwen4 runner ran `--spec off` (the DFlash 2 drafter sat
@@ -63,8 +72,7 @@
   (`temperature 1.0`, `top_p 0.95`, `top_k 64`) and the 8,192-token thinking budget, and the coding menu's Muse
   row uses them, so every switch sends them explicitly instead of leaving sampling to the engine's defaults and
   thinking at the engine's `xhigh`. The free-form runner tag still works, but then only the generic budget
-  fallback applies. The profile yml declares the preset name, so a preset switch records in its `current:` block
-  like a runner-tag switch does.
+  fallback applies. The profile yml declares the preset name alongside the runner tag.
 
 - **The speed and quality harnesses now measure at the recommended settings instead of overriding them.**
   `test:speed` sent `temperature 0.7` on every request, silently replacing the recommended sampling the
@@ -162,11 +170,6 @@
   none. The `id` a request sends stays the server's own `/models` id — only the picker label changes. VS Code
   providers are now `arc-b60--{engine}` (old `Arc B60 ({engine})` / `Strata (Arc B60)` names still migrate). Not
   run on the real server yet.
-
-- **The switch records what it ran into `profiles/`.** After a successful switch, `model--switch.ts` writes a
-  `current:` block (identifier, context, date) into the matching `profiles/<engine>/<model>--<quant>.yml`, located by
-  llama preset name, Strata spec or runner tag; a line-based rewrite keeps the comments above the block and replaces
-  any earlier `current:`. `scripts/model--switch/model--switch.profile.ts` holds the lookup and the rewrite.
 
 - **Muse Glimmer 1.5 30B on Xenithium (port branch, measured 2026-12-22).** The checkout moved from the `v0.3.1` tag to the
   head of [PR #96](https://github.com/Niluthon/Xenithium/pull/96) (`muse-glimmer-1.5-30b`, `e3045f1` — a `muse_glimmer`
@@ -277,8 +280,8 @@
 - **The switch's configs moved into `profiles/` and were deduplicated.** `model--switch.preset.yml`,
   `model--switch.strata.yml`, `model--switch.params.yml` and `model--switch.constants.yml` sit at the `profiles/` root;
   llama sampling lives once in each llama profile yml (`gguf` + `sampling`, the old `model--switch.sampling.yml` is
-  gone); the per-engine--model ymls keep identity + sampling + a `current:` block the switch records, and stop
-  repeating preset/strata facts. Every reader and docs link was repointed.
+  gone); the per-engine--model ymls keep identity + sampling and stop repeating preset/strata facts. Every reader
+  and docs link was repointed.
 
 - **`bun run pi` keeps previously written models.** It used to rewrite `~/.pi/agent/models.json` from scratch with only the currently served model, so switching the server dropped every model an earlier run had written. It now merges into the existing file: the served model's entry is added or replaced in place (its context may have changed), other `arc-b60` models and other providers pass through untouched, and only the default selection in `settings.json` moves. The `.previous` backup is still written.
 

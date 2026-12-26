@@ -50,8 +50,7 @@ takes it from there, as for the Qwen4 runner.
 
 ## Measured on this B60
 
-Measured 2026-12-26 at 131,072, after the preset switch that recorded the `current:` block in the yml beside this
-file. Three speed runs followed; the published figures are the clean 10:00 run
+Measured 2026-12-26 at 131,072, after the preset switch at that context. Three speed runs followed; the published figures are the clean 10:00 run
 (`test-results/meta-models_Muse-Glimmer-1.5-30B-INT4/2026-12-26T10-00-59-615Z.json`): decode 78.78 tok/s average,
 TTFT 77.6 ms, prefill 1,328.0 tok/s over ~1,402 prompt tokens. The 09:42 run agrees (77.38 tok/s, 80.9 ms); the
 09:45 run's first two TTFTs (28,991 and 21,019 ms) are a queueing artifact — `--parallel 1` serialises, a

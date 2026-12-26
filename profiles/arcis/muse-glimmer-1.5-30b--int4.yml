@@ -7,7 +7,3 @@ model: muse-glimmer-1.5-30b
 quantization: INT4
 runner: muse-glimmer-30b-int4
 preset: muse-glimmer-arcis
-current:
-  identifier: muse-glimmer-arcis
-  context: 131072
-  switched_at: 2026-12-26T09:41:26.461Z

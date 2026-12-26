@@ -449,7 +449,7 @@ verified by a live switch), and the menu offers 32,768, 65,536, 131,072 and 262,
 
 Upstream's figures are B70 figures (v1.14.0 release notes: 169 t/s writing code on one card, 218 on two, 251 with 8
 requests at once; v1.14.1 — installed here since 2026-12-26 — is the faster Muse release). The first switch and its post-switch smoke check ran on
-2026-12-25 (the `current:` block in the profile yml), before the presets existed, so it carried only the generic
+2026-12-25, before the presets existed, so it carried only the generic
 budget fallback. **Speed and quality are untested**: no row in `content/results.md`. After the next switch, measure at
 131,072 with `bun run test:speed` and `bun run test:quality` and record the figures in
 [profiles/arcis/muse-glimmer-1.5-30b--int4.md](../../profiles/arcis/muse-glimmer-1.5-30b--int4.md).
