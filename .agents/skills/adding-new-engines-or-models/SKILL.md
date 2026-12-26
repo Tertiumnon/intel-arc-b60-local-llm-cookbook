@@ -234,6 +234,13 @@ Real incidents, and how each is — or now is — caught:
   refuses unknown profiles; `PROFILES` is the only source and `model--switch.preset.yml` the only client-side
   reference.
 
+- **Readiness wait demands a /health a fork never carries** (b-line, 2026-12-26): b-line is a Xenithium fork whose
+  `/health` is a bare 200; `wait_service` early-returned on the `/v1/models` listing for xenithium, xe-serve and
+  inferzero but let b-line fall through to the health branch, so the switch waited out its 600 s on a server the
+  journal showed serving 59 s in, then killed the unit and restored the previous one. → the listing-only tuple in
+  `wait_service` names every engine whose readiness is the listing alone; a fork added later joins it (or ships a
+  `/health` carrying `loaded`), pinned by a helper test.
+
 ## Code map
 
 | File | Responsibility |

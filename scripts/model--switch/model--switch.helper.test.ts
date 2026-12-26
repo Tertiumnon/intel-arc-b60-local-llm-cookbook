@@ -328,6 +328,21 @@ test("xe-serve is ready once its model list names it", async () => {
   expect(result.calls).toEqual(["http://127.0.0.1:8080/v1/models"]);
 });
 
+test("b-line is ready once its model list names it", async () => {
+  // A Xenithium fork: its /health is a bare 200 with no body, so the listing is the whole check and must be the
+  // only request made. Before 2026-12-26 b-line fell through to a health check its parent never satisfies, and a
+  // switch waited out its full timeout on a server the journal showed already serving.
+  const result = await helper({
+    patches: [
+      { name: "unit_state", kind: "return", value: true },
+      { name: "urlopen", kind: "sequence", value: [{ data: [{ id: "muse" }] }] },
+    ],
+    call: { name: "wait_service", args: ["b-line", "muse", 5] },
+  });
+  expect(result.value).toBe("muse");
+  expect(result.calls).toEqual(["http://127.0.0.1:8080/v1/models"]);
+});
+
 test("arcis is ready on its own health id and serves that id", async () => {
   // 2026-12-15: b70-serve names the model after the repo id it was started with, so the runner's served name is never
   // in /v1/models. Health carries the id; the listing only has to agree with it.

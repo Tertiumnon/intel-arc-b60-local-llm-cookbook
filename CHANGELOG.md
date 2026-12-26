@@ -294,6 +294,13 @@
 
 ### Fixed
 
+- **The B-Line switch no longer times out on a server that is already serving.** b-line is a Xenithium fork whose
+  `/health` is a bare 200 with no body; `wait_service` early-returned on the `/v1/models` listing for xenithium,
+  xe-serve and inferzero but let b-line fall through to a health branch its parent never satisfies: the 2026-12-26
+  `switch:coding` switch waited out its full 600 s while the journal showed `server: serving on
+  http://0.0.0.0:8080` 59 s in, then killed the unit and restored the previous one. The listing-only tuple names
+  b-line now, pinned by a helper test, and is mirrored to the host with `bun run install:server -- --apply`.
+
 - **The post-switch smoke request now speaks Muse's template language.** The first Muse switch that loaded
   (2026-12-22, vision off) passed the switch and died in `checkModel`: HTTP 200 with empty content. Muse's Jinja
   template accepts only `low`/`medium`/`high`/`xhigh` and defaults an absent `reasoning_effort` to `xhigh` - a

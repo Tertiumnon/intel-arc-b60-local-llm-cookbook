@@ -572,10 +572,10 @@ def wait_service(kind: str, model_id: str, seconds: int) -> str:
             with urlopen(f"http://127.0.0.1:{port}/{version}/models", timeout=5) as response:
                 ids = listed_ids(response.read())
             if model_id in ids:
-                # Xenithium's /health is a bare 200 with no body, xe-serve has no /health at all, and inferzero's
-                # /health carries status ok without a "loaded" field, so listing the model is the whole check for
-                # all three.
-                if kind in ("xenithium", "xe-serve", "openvino", "inferzero"):
+                # Xenithium's /health is a bare 200 with no body — b-line is a fork of it and shares that /health —
+                # xe-serve has no /health at all, and inferzero's /health carries status ok without a "loaded" field,
+                # so listing the model is the whole check for all of them.
+                if kind in ("xenithium", "xe-serve", "openvino", "inferzero", "b-line"):
                     return model_id
                 with urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
                     health = json_object(response.read())
