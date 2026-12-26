@@ -239,7 +239,10 @@ Real incidents, and how each is — or now is — caught:
   inferzero but let b-line fall through to the health branch, so the switch waited out its 600 s on a server the
   journal showed serving 59 s in, then killed the unit and restored the previous one. → the listing-only tuple in
   `wait_service` names every engine whose readiness is the listing alone; a fork added later joins it (or ships a
-  `/health` carrying `loaded`), pinned by a helper test.
+  `/health` carrying `loaded`), pinned by a helper test. The same switch's client half died one layer later —
+  `checkModel` probed the fork's bare `/health` and `smokeEffort` sent the fork's Muse template a
+  `reasoning_effort` of `none`, which its `chat_muse.cc` 400s — so the client's health-skip list and the smoke
+  effort name the fork too, pinned by a `smokeEffort` test.
 
 ## Code map
 

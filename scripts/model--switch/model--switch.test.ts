@@ -351,6 +351,7 @@ test("the smoke request's effort is the template's contract, per engine", () => 
   expect(smokeEffort("xenithium", "qwen4-35b-a3b")).toBe("none");
   expect(smokeEffort("xe-serve", "muse-glimmer-xeserve")).toBe("none");
   expect(smokeEffort("arcis", "meta-models/Muse-Glimmer-1.5-30B-INT4")).toBe("low");
+  expect(smokeEffort("b-line", "nxtlvltech/Muse-Glimmer-1.5-30B-B-Line")).toBe("low");
   expect(smokeEffort("arcis", "urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ")).toBe("none");
   expect(smokeEffort("llama", "some-model")).toBe("none");
 });

@@ -236,9 +236,10 @@ export const codingArgs = (model: CodingModel, context: number): string[] => {
  * outside low/medium/high/xhigh with HTTP 400 (src/server/chat_muse.cc, muse_controls), and arcis serves under
  * the mixed-case repo id, so the match is case-insensitive. "low" is the minimal setting both accept; every other
  * engine and model keeps "none" (qwen4 maps it to off, the rest ignore it). Scoped per engine: xe-serve's Muse
- * checks passed with "none". */
+ * checks passed with "none"; b-line is a Xenithium fork and its chat_muse.cc rejects "none" the same way, so it
+ * joins "low". */
 export const smokeEffort = (service: string, modelId: string): string =>
-  (service === "xenithium" || service === "arcis") && /muse/i.test(modelId) ? "low" : "none";
+  (service === "xenithium" || service === "arcis" || service === "b-line") && /muse/i.test(modelId) ? "low" : "none";
 
 const contextLabels = (model: CodingModel, hardware: string): string[] =>
   model.contexts.map((size) => {

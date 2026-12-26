@@ -147,9 +147,9 @@ const checkTts = async (url: string, modelId: string): Promise<void> => {
 
 const checkModel = async (url: string, modelId: string, service: string): Promise<void> => {
   const headers = { Authorization: `Bearer ${required("AI_API_KEY")}` };
-  // openvino and xe-serve have no /health, and Xenithium answers it with a bare 200 and no body, so for those three
-  // the model listing is the check.
-  if (!["openvino", "xenithium", "xe-serve"].includes(service)) {
+  // openvino and xe-serve have no /health, and Xenithium answers it with a bare 200 and no body — b-line is a fork
+  // of it and shares that /health — so for those four the model listing is the check.
+  if (!["openvino", "xenithium", "xe-serve", "b-line"].includes(service)) {
     const health = await fetch(`${url.slice(0, -3)}/health`, { headers, signal: AbortSignal.timeout(10000) });
     if (!health.ok || (await health.json() as { status?: string }).status !== "ok") throw new Error(`${service} health check failed`);
   }
