@@ -128,6 +128,24 @@ export const isXeServeNewer = (candidate: string, installed: string): boolean =>
 };
 
 /**
+ * Whether a candidate b-line tag is newer than the installed one. b-line tags carry a release-candidate suffix
+ * (v1.4.0-rc1) that the dotted comparison cannot read, so the numeric core decides first; within one core a
+ * final release beats any -rcN, and a higher -rcN beats a lower one.
+ */
+export const isBLineNewer = (candidate: string, installed: string): boolean => {
+  const split = (value: string): { core: string; rc: number } => {
+    const bare = value.replace(/^v/, "");
+    const suffix = /-rc(\d+)$/.exec(bare);
+    if (suffix) return { core: bare.slice(0, suffix.index), rc: Number(suffix[1]) };
+    return { core: bare, rc: Number.POSITIVE_INFINITY };
+  };
+  const next = split(candidate);
+  const current = split(installed);
+  if (next.core !== current.core) return isNewerVersion(next.core, current.core);
+  return next.rc > current.rc;
+};
+
+/**
  * The shape engines the feed offers a newer build for: both versions known and dotted, and the offered one newer.
  * The checkout and the engine components update on their own schedules - on 2026-12-17 the checkout sat at the
  * newest app while the q4_lite engine was still 0.1.74 and the GSQ-RCO pack needed 0.1.83 - so an update must not

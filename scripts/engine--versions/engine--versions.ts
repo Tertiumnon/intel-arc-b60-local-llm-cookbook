@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import {
   ARCIS_IMAGE_SUFFIX,
+  BLINE_DIR,
   INFERZERO_DIR,
   LLAMA_IMAGE,
   REPO_OF_ENGINE,
@@ -14,6 +15,7 @@ import {
 import {
   arcisBareVersion,
   arcisRunnerTags,
+  isBLineNewer,
   isNewerVersion,
   isXeServeNewer,
   latestRelease,
@@ -88,6 +90,14 @@ const inferzeroReport = async (): Promise<void> => {
   );
 };
 
+const bLineReport = async (): Promise<void> => {
+  const release = await latestRelease(REPO_OF_ENGINE["b-line"]);
+  const installed = requireSuccess(host, await runScript(host, `git -C ${BLINE_DIR} describe --tags`)).trim();
+  const head = requireSuccess(host, await runScript(host, `git -C ${BLINE_DIR} log -1 --format='%h %cd' --date=short`)).trim();
+  const stale = isBLineNewer(release.tag_name, installed) ? "   UPDATE" : "";
+  console.log(`b-line      source      ${installed} (${head}); newest upstream ${release.tag_name} (${release.published_at.slice(0, 10)})${stale}`);
+};
+
 const arcisReport = async (): Promise<void> => {
   const release = await latestRelease(REPO_OF_ENGINE.arcis);
   const newest = `${release.tag_name.replace(/^v/, "")}${ARCIS_IMAGE_SUFFIX}`;
@@ -104,8 +114,9 @@ await cli(async () => {
   await xeserveReport();
   await inferzeroReport();
   await arcisReport();
+  await bLineReport();
   console.log(
-    "\nUpdate with: bun run update:engine:strata | update:engine:llama | update:engine:xenithium | update:engine:xe-serve | update:engine:inferzero | update:engine:arcis. " +
-      "Undo with: bun run rollback:engine:strata | rollback:engine:llama | rollback:engine:xe-serve | rollback:engine:inferzero | rollback:engine:arcis.",
+    "\nUpdate with: bun run update:engine:strata | update:engine:llama | update:engine:xenithium | update:engine:xe-serve | update:engine:inferzero | update:engine:arcis | update:engine:b-line. " +
+      "Undo with: bun run rollback:engine:strata | rollback:engine:llama | rollback:engine:xe-serve | rollback:engine:inferzero | rollback:engine:arcis | rollback:engine:b-line.",
   );
 });

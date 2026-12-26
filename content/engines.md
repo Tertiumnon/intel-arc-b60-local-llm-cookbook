@@ -13,6 +13,7 @@ measurements; what runs here is [setup.md](./setup.md), numbers in [results.md](
 | xe-serve | [SergiioB/xe-serve](https://github.com/SergiioB/xe-serve) | Level Zero text engine, v0.19.0 |
 | Arcis | [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server) | Level Zero text engine; B60 `CardSupport::Full` since v1.14.0 (`-bmg-g21` image, installed 2026-12-25) |
 | inferzero | [rizagp/inferzero](https://github.com/rizagp/inferzero) | Level Zero text engine, GGUF checkpoints, MTP built in; installed 2026-12-25, unmeasured |
+| b-line | [nxtlvlyt/b-line](https://github.com/nxtlvlyt/b-line) | Xenithium fork, native build; Muse-Glimmer W4-g32 + QAT-g256 + DBlaze-P8 at 131,072, unmeasured |
 | OpenVINO (OVMS) | [openvinotoolkit/openvino](https://github.com/openvinotoolkit/openvino) | Archived, disabled (`/v3`) |
 | ComfyUI (images) | [Comfy-Org/ComfyUI](https://github.com/Comfy-Org/ComfyUI) | Via intel/llm-scaler-omni 0.2.0-b2 |
 | Hunyuan3D (3D) | [Tencent-Hunyuan/Hunyuan3D-2.1](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1) | Via intel/llm-scaler-omni 0.1.0-b8 |

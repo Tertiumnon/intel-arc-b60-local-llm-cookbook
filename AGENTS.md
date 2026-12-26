@@ -45,7 +45,8 @@ not measured here), `xe-serve` (Level Zero, installed 2026-12-14, measured 2026-
 (Level Zero, Docker; image `1.14.0-bmg-g21` since 2026-12-25, where the B60 is `CardSupport::Full` and the old
 `ALLOW_B60_EXPERIMENT=1` gate is gone; Qwen4 measured 2026-12-15 at 131,072 only on 1.9.1; Muse Glimmer installed
 2026-12-25, unmeasured), `inferzero` (Level Zero, GGUF checkpoints, built-in MTP, installed 2026-12-25,
-unmeasured, runner caps 131,072), `openvino-model-server` (`/v3`, archived),
+unmeasured, runner caps 131,072), `b-line` (Xenithium fork, native build at `v1.4.0-rc1`, Muse-Glimmer
+W4-g32 + QAT-g256 + DBlaze-P8, runner caps 131,072, unmeasured), `openvino-model-server` (`/v3`, archived),
 `comfyui` (images), `comfyui3d` (Hunyuan3D).
 Speech (Qwen3-TTS) is a llama preset. Starting one
 disables the others, so image generation and the language models are mutually exclusive.
@@ -83,6 +84,7 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 | `bun run update:engine:xe-serve` / `rollback:engine:xe-serve` | Move xe-serve to a release tag (or back): stops the serving services, saves the live binary **and kernel pack**, checks the tag out, rebuilds, verifies `--version`, restarts. `-- --check` is read-only; `-- --tag=vX.Y.Z` pins a release |
 | `bun run update:engine:inferzero` / `rollback:engine:inferzero` | Move inferzero to a release tarball (or back): stops the serving services, records the live `current` target, downloads and extracts the release, swaps the `current` symlink atomically, restarts. `-- --check` is read-only; `-- --tag=X` pins a release |
 | `bun run update:engine:arcis` / `rollback:engine:arcis` | Move arcis to a newer Docker image (or back): pulls the tag, checks the image's version label, saves the live tag under `/models/arcis/.cookbook-rollback/`, rewrites the runners' image references. Never stops a unit - a pull does not touch a running container. `-- --check` is read-only; `-- --tag=X` pins a release (a bare version takes the `-bmg-g21` suffix) |
+| `bun run update:engine:b-line` / `rollback:engine:b-line` | Move b-line to a newer release tag (or back): stops the serving services, saves the live commit and build directory under `/models/b-line/.cookbook-rollback/`, checks the tag out, rebuilds `xenithium-server` with `scripts/build-host.sh`, restarts. `-- --check` is read-only; `-- --tag=X` pins a release |
 | `bun run install:server` / `-- --apply` | Drift-check or install the `server/` mirror on the host |
 | `bun run install:check` | Read-only survey of the server for this cookbook: hardware, prerequisites, installed components, and fit notes for hardware that differs from the reference host |
 | `bun run install:units` / `-- --apply` | Install the mirrored systemd unit baselines that are missing, adapted to this host's user and render GID; never overwrites a live unit |

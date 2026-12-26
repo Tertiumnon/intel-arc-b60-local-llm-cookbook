@@ -224,6 +224,25 @@ muse-glimmer-xeserve:
   mtp: false
   tested: true
   note: 87.44 tok/s with the DFlash-2 assistant (K=15, int4 KV) on 2026-12-21; serial was 26.39 tok/s - dense 30B is bandwidth-bound, the drafter is the lever, not a quantization
+muse-glimmer-b-line:ctx32k:
+  service: b-line
+  model: muse-glimmer-w4-g32
+  context: 32768
+  mtp: false
+  tested: false
+muse-glimmer-b-line:ctx64k:
+  service: b-line
+  model: muse-glimmer-w4-g32
+  context: 65536
+  mtp: false
+  tested: false
+muse-glimmer-b-line:
+  service: b-line
+  model: muse-glimmer-w4-g32
+  context: 131072
+  mtp: false
+  tested: false
+  note: b-line's Muse-Glimmer W4-g32 + QAT-g256 + DBlaze-P8 at 131,072; loads and answers (journal, 2026-12-26) but no test:speed / test:quality run recorded yet
 tts-qwen3:
   service: llama
   model: ggml-org/Qwen3-TTS-12Hz-1.7B-Base-GGUF/Qwen3-TTS-12Hz-1.7B-Base-Q8_0.gguf

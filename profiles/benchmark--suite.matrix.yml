@@ -131,3 +131,18 @@ entries:
       same rung and reasoning setting as xeserve-qwen4-exl3 so the two xe-serve
       rows are comparable. Needs the engine updated to 0.17.0 or newer first;
       SYCL switches do not apply to xe-serve
+  - name: bline-muse-glimmer
+    preset: muse-glimmer-b-line
+    context: 131072
+    knobs: []
+    measure:
+      - speed
+      - quality
+    iterations: 3
+    noReasoning: true
+    quality:
+      group: easy
+    note: b-line's Muse-Glimmer 1.5 30B W4-g32 + QAT-g256 + DBlaze-P8 at the
+      default rung, the fork's own runner at 131,072; first suite row for b-line,
+      so this is what fills in the profile's measurements. SYCL switches do not
+      apply to b-line

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import path from "node:path";
-import { arcisBareVersion, arcisImageTagFor, isNewerVersion, parseInferzeroRelease, parseStrataVersion, parseXeserveVersion, isXeServeNewer, servingUnits, staleStrataEngines, strataRows, STRATA_APP_PATTERN, STRATA_CONTROL_PATTERN } from "./engine--update.utils";
+import { arcisBareVersion, arcisImageTagFor, isBLineNewer, isNewerVersion, parseInferzeroRelease, parseStrataVersion, parseXeserveVersion, isXeServeNewer, servingUnits, staleStrataEngines, strataRows, STRATA_APP_PATTERN, STRATA_CONTROL_PATTERN } from "./engine--update.utils";
 
 const banner = "strata 0.2.28 (build 0.1.75.0; python 3.14.4 at /usr/bin/python3)";
 const installedVersions = { app: parseStrataVersion(STRATA_APP_PATTERN, banner), control: parseStrataVersion(STRATA_CONTROL_PATTERN, banner) };
@@ -164,6 +164,21 @@ describe("isXeServeNewer", () => {
 
   test("refuses versions that are not numbers at all", () => {
     expect(() => isXeServeNewer("latest", "0.15.0-rc.4")).toThrow("expected dot-separated numbers");
+  });
+});
+
+describe("isBLineNewer", () => {
+  test("reads a newer numeric core as newer, rc suffix or not", () => {
+    expect(isBLineNewer("v1.5.7", "v1.4.0-rc1")).toBe(true);
+    expect(isBLineNewer("v1.4.0-rc1", "v1.5.7")).toBe(false);
+  });
+
+  test("orders release candidates within one core, and a final release above any rc", () => {
+    expect(isBLineNewer("v1.4.0-rc2", "v1.4.0-rc1")).toBe(true);
+    expect(isBLineNewer("v1.4.0-rc1", "v1.4.0-rc2")).toBe(false);
+    expect(isBLineNewer("v1.4.0", "v1.4.0-rc1")).toBe(true);
+    expect(isBLineNewer("v1.4.0-rc1", "v1.4.0")).toBe(false);
+    expect(isBLineNewer("v1.4.0-rc1", "v1.4.0-rc1")).toBe(false);
   });
 });
 

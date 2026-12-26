@@ -637,6 +637,29 @@ above: `service must be llama, strata, ...` means `/usr/local/sbin/llama-model-s
 copy; `.../xenithium.service is missing` or `has no runner ExecStart` means the unit was never installed; and
 `run-<tag>.sh is missing` means the runner or checkpoint is not in place.
 
+## 9. b-line (experimental)
+
+[b-line](https://github.com/nxtlvlyt/b-line) is a fork of Xenithium, built natively (CMake +
+`scripts/build-host.sh`) instead of in Docker. The switch supports it (`--service=b-line`, runner tag
+`muse-glimmer-w4-g32`), and the coding menu offers it at 32k, 64k and 128k. The engine is installed at
+`v1.4.0-rc1` (`/models/b-line/source`, binary `build/xenithium-server`), with the packs under
+`/models/b-line/models` (`W4-g32`, `QAT-g256`, `DBlaze-P8`, `Vision-Q8`); the runner serves id `muse`
+and caps at 131,072 (`XEN_MAX_CONTEXT`). It loaded and answered at 131,072 on 2026-12-26, but no
+`test:speed` / `test:quality` run has been recorded yet — see `profiles/b-line/`.
+
+The fork's Muse template opens a think block that only the closing tag closes, so requests must use
+`chat_template_kwargs: { enable_thinking: false }` with no `reasoning_effort` field; the switch's smoke
+request and the quality harness already do this. The `b-line.service` unit is hand-installed (disabled)
+from `server/etc/systemd/system/b-line.service` and rewritten by the helper on each switch.
+
+Move the engine with `bun run update:engine:b-line [-- --tag=vX.Y.Z] [-- --check]` (rollback:
+`bun run rollback:engine:b-line`); the update stops the serving services, saves the live commit and
+`build/` directory under `/models/b-line/.cookbook-rollback/`, checks the tag out and rebuilds
+`xenithium-server` with `scripts/build-host.sh`. `bun run versions` reports the installed tag against
+the newest upstream release. An attempted move to `v1.5.7` failed at the final SYCL link (icpx
+`llvm-foreach` segfault, even with the other services stopped and `-j 1`), so `v1.4.0-rc1` stays the
+only known-good b-line until that link is fixed upstream.
+
 ## Troubleshooting
 
 - **No SYCL device:** check `/dev/dri`, the render GID, and `--device`/`--group-add` in the unit.

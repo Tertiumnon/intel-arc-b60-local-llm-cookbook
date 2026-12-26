@@ -1,0 +1,8 @@
+# Machine-readable serving config for this profile; narrative and B60 measurements in the .md beside this file.
+# b-line serves the free-form runner tag `muse-glimmer-w4-g32`; context comes from XEN_CONTEXT. The runner caps
+# at 131,072 (XEN_MAX_CONTEXT). The `muse-glimmer-b-line` presets name the same runner at each ladder rung.
+engine: b-line
+model: muse-glimmer-1.5-30b
+quantization: W4-g32
+runner: muse-glimmer-w4-g32
+preset: muse-glimmer-b-line

@@ -1,4 +1,4 @@
-export type EngineId = "strata" | "llama.cpp" | "xenithium" | "xe-serve" | "inferzero" | "arcis";
+export type EngineId = "strata" | "llama.cpp" | "xenithium" | "xe-serve" | "inferzero" | "arcis" | "b-line";
 
 export interface GitHubRelease {
   tag_name: string;

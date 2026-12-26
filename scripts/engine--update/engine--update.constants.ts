@@ -33,6 +33,14 @@ export const ARCIS_ROLLBACK_DIR = `${ARCIS_DIR}/.cookbook-rollback`;
 export const ARCIS_IMAGE = "urakozz/intel-arc-inference-server";
 export const ARCIS_IMAGE_SUFFIX = "-bmg-g21";
 
+// b-line (nxtlvlyt/b-line) is a Xenithium fork built natively: the checkout under /models/b-line/source has a
+// CMake build in build/ whose xenithium-server binary the runner execs directly. An update moves the checkout
+// to a release tag and rebuilds that one binary with scripts/build-host.sh. Rollback state is the whole build
+// directory plus the commit that was live, saved under /models/b-line/.cookbook-rollback/ before the rebuild.
+export const BLINE_DIR = "/models/b-line/source";
+export const BLINE_BUILD = `${BLINE_DIR}/build`;
+export const BLINE_ROLLBACK_DIR = "/models/b-line/.cookbook-rollback";
+
 export const LLAMA_IMAGE = "ghcr.io/ggml-org/llama.cpp:server-intel";
 export const LLAMA_PREVIOUS_IMAGE = "ghcr.io/ggml-org/llama.cpp:previous-server-intel";
 
@@ -47,6 +55,7 @@ export const REPO_OF_ENGINE: Record<EngineId, string> = {
   "xe-serve": "SergiioB/xe-serve",
   inferzero: "rizagp/inferzero",
   arcis: "urakozz/intel-arc-inference-server",
+  "b-line": "nxtlvlyt/b-line",
 };
 
 export const RELEASE_API = (repo: string): string => `https://api.github.com/repos/${repo}/releases/latest`;
