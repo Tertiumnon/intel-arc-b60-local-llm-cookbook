@@ -41,6 +41,66 @@ No completed automated comparison has been published yet. Run
 `bun run test:quality:ctx64k:complex:all-models` to update this section.
 <!-- quality-comparison:end -->
 
+## Xenithium Qwen4-35B-A3B W4A16 re-measured on the rebuilt image: December 26, 2026
+
+The configuration the switch serves today, and the fastest language path measured on this host; on the
+current suite it ties the arcis Qwen4 row at 10/10. The December 22 section below was measured on the
+v0.3.1 image; on 2026-12-22 at 16:14 UTC the image was rebuilt from source again, from the head of
+PR #96 (`muse-glimmer-1.5-30b`, `e3045f1`) — the build that carried Muse Glimmer support (the Muse
+section below). Same checkpoint, same one-card preset, same 131,072 rung, but the new build serves it
+from a per-model settings file under a b60-derived profile: 4 slots of 131,072 tokens on a shared
+524,288-token KV pool (4.68 GiB on the card per the journal), int8-v4 KV, 6,610 of the 10,240 experts
+whole on the card with 2,882 cold experts lent into the pool's free pages, MTP drafting from the
+checkpoint's own layer at depth 3, oneDNN prefill GEMMs, and a prefix cache pinning 3.96 GiB of host
+memory. Three speed runs followed on 2026-12-25 and 2026-12-26 (saved under
+`test-results/qwen4-35b-a3b/`: `2026-12-25T18-05-48-471Z.json`,
+`2026-12-25T20-59-40-083Z.json`, `2026-12-26T14-25-27-771Z.json`) and two quality runs on 2026-12-26
+(`test-results/quality/2026-12-26T14-25-31-526Z-…json` and
+`…2026-12-26T14-52-43-566Z-…json`). The published speed figures are the 2026-12-26 run.
+
+| Configuration | Engine | Weights loaded | Preset (what it adds over the plain unit) | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
+|---|---|---|---|---|---:|---:|---:|---|---|
+| xenithium-qwen4-w4a16 at 131,072 (rebuilt image) | Xenithium PR #96 (`e3045f1`), `xenithium:beta` image rebuilt 2026-12-22, Docker | **Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound**, int4 AutoRound, 15.5 GiB of experts on the card | `qwen4-35b-a3b-w4a16` — runner `run-qwen4-35b-a3b-w4a16.sh 131072`, per-model env, 4 slots, MTP depth 3, int8-v4 KV + lending, prefix cache | not applicable; the SYCL switches in `bun run tune:*` belong to llama.cpp | 138.83 | 37.0 | 5,057.2 | 10/10 ×2 (suite v4 at the template default and at `high`) | done |
+
+Three completions after a warm-up, 32 prompt tokens, 256-token output cap. **Decode is the fastest
+language path measured on this host and, unlike the section below, it is stable**: per-completion
+values of 134.06–147.35 tok/s across the three runs (means 138.83–144.96) against the old image's
+263.97–1,464.31, where the mean was carried by one run. Overall throughput is comparable to the old
+run's stable band (131.54–144.50 tok/s against 136.53–141.40), so the win is stability and
+time-to-first-token, not raw tokens per second. The 256-token cap splits between chain-of-thought and
+answer (the saved runs carry 578–762 reasoning characters and 173–372 content characters per
+completion), so the decode figures are a reasoning-inclusive generation rate — the same basis as the
+arcis rows — and the split the December 22 row left unknown is now visible in the saved artifact. The
+2026-12-25 18:05 run used temperature 0.7; the other two left the field out and let the server apply
+the model-card default. All three land in the same band, so the spread is not a sampling artifact.
+
+TTFT is 34.2–41.8 ms across the runs (means 35.5–37.0 ms) against 878–1,700 ms on the old image at
+the same rung — the prefix-cache snapshots and the oneDNN prefill path are the visible difference in
+the journal. Server-side prefill reads 4,284–5,914 tok/s over 1,342–1,347 prompt tokens (published
+run: 5,057.2 tok/s over 1,344); the old image read 5,058.5 over the same 1,344-token probe, so
+prefill is in the same band and the difference is in time-to-first-token.
+
+**Engine RAM: 897–1,100 MiB peak in the run windows, 5,215–5,239 MiB high-water for the container** —
+unchanged from the old image's 5,257 MiB. What moved is where the budget sits: the new build pins
+3.96 GiB of host memory for up to 64 prefix-cache snapshots and keeps the 524,288-token KV pool on
+the card (4.68 GiB per the journal), with 2,882 cold experts lent into the pool's free pages and read
+back in place over PCIe.
+
+**Quality: 10 of 10, twice — the current 10-task suite** (`26b42a0a…`, suite v4; the `complex-sudoku`
+task was added after the December 22 rows, which ran the 9-task `e173544b…` set). The same hash as the
+arcis rows below, so the scores compose. The 14:25 run predates the reasoning-table fix of 2026-12-26
+(commit `0b0b46f`) and records effort `unspecified`: Qwen4's table entry was `null` then, so the
+request carried no `reasoning_effort` and the template applied its default — which the verified
+template turns out to be the high instruction. The 14:52 run asks for `high` explicitly. The two runs
+produce **byte-identical answers on all ten tasks** (17,480 characters at seed 42): the template
+default and an explicit `high` agreeing on the wire, not a harness coincidence. Per-task completions
+run 129–8,902 tokens; the sudoku task takes 8,902 tokens and 55.8 seconds, and the ten tasks together
+finish in 120 seconds at `high`. Version 4, 16,384-token cap, seed 42, temperature 0.5,
+`serverContext` 131,072 as the server reports it.
+
+What this is not, yet: a multi-rung measurement. 131,072 is still the only rung measured on this
+build, and the 262,144 rung — "still only a plan" on the old image — is unmeasured on the new one.
+
 ## Xenithium Qwen4-35B-A3B int4 at 131K: December 22, 2026
 
 The first start and the first measurement of Xenithium on this host. The engine moved to `v0.3.1`, its image was
@@ -160,6 +220,22 @@ Only the 131,072 rung has a number; 32,768, 65,536 and the trained 1,048,576 are
 vision tower — the term that made 131,072 refuse with it on — is off here, so the fit at higher rungs with vision
 back remains open.
 
+### Re-measured on the rebuilt image: December 24–26, 2026
+
+The speed tool now runs at the recommended settings and captures the reasoning stream, so the caveat
+above no longer holds. Seven of the nine saved speed runs (`test-results/muse-glimmer/`, all but the
+2026-12-22 16:58 and 2026-12-24 17:03 artifacts) read 75.71–83.82 tok/s decode and 160–164 ms TTFT
+across 2026-12-24, 2026-12-25 and 2026-12-26 — the three 2026-12-26 runs
+(`2026-12-26T12-39-23-331Z.json`, `2026-12-26T13-06-08-869Z.json`,
+`2026-12-26T13-58-21-663Z.json`) read 75.71–80.33 tok/s. `bun run test:quality` on the current suite
+(`26b42a0a…`, suite v4) passes 20 of 20 at `low` and `medium` (the 12:39 run,
+`test-results/quality/2026-12-26T12-39-35-762Z-…json`) and 10 of 10 at `high` (the 13:58 run,
+`test-results/quality/2026-12-26T13-58-26-888Z-…json`), so `low`, `medium` and `high` all pass on
+this engine. `xhigh` is accepted by the template but its default shape makes thinking run away on
+complex-sudoku (33,953 reasoning characters, no answer; verified 2026-12-25), so no suite run asks
+for it. The December 22 16:58 speed run's 256,000 tok/s prefill remains an artifact and is not
+republished.
+
 ## arcis Muse Glimmer 1.5 30B INT4 at 131K with the DFlash-2 drafter: December 26, 2026
 
 The same checkpoint as the xe-serve Muse row, on the arcis engine, with the drafter it was missing. Wired
@@ -186,7 +262,10 @@ the 76–86 tok/s xe-serve reads on the same checkpoint plus drafter.
 **Quality: 20 of 20 in all four runs** (09:42, 09:47, 10:01, 10:11 UTC) — the suite v4 (`26b42a0a…`) 10-task set at
 `low` (10/10) and `medium` (10/10), at 131,072, saved under `test-results/quality/`. That hash is the tree's, so
 these rows are comparable with the December 22 Xenithium rows above; they are **not** comparable with the 14/17
-figure in the December 15 arcis section below, which ran the old 17-task suite.
+figure in the December 15 arcis section below, which ran the old 17-task suite. A fifth run at 14:07 UTC asks
+for `high` effort and passes 10 of 10 on the same hash
+(`test-results/quality/2026-12-26T14-07-34-060Z-8b017e8e-cbc2-48a8-99ac-be9d8423be4b.json`), so `low`,
+`medium` and `high` all pass on arcis.
 
 ## arcis Qwen4-35B W4A16 re-measured on 1.14.1: December 26, 2026
 

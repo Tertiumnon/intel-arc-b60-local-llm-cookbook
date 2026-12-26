@@ -19,7 +19,8 @@
   and `B70_HOST_MARGIN_GB=4`. The Muse runner gains `l0-int8` + `prefix-split-last` and its cap is now 262,144
   (verified to load); both runners carry `--ulimit memlock=-1` so the prefix cache stays pinned. The stale
   `ALLOW_B60_EXPERIMENT` note in `arcis.service` and the `muse-glimmer-arcis:ctx256k` preset (new, untested) match.
-  Published Qwen4 figures predate the drafter and need a re-measure.
+  The post-drafter re-measure is published in `content/results.md` (114–116 tok/s, 10/10 on suite v4 in three
+  runs); the pre-drafter figures stay for history.
 - **Default reasoning is now `high` for every model.** The quality harness runs `["high"]` when no
   `--efforts` is given (a model whose verified levels stop below high falls back to its highest known
   level, e.g. Signal's medium), `bun run pi` probes `high` first, and a switch puts
@@ -104,6 +105,17 @@
   falling back to the template's `xhigh` default — the one that ran away on `complex-sudoku`. Sampling is taken from
   the checkpoint's `generation_config.json` (`temperature 1.0`, `top_k 64`, `top_p 0.95`), applied per model via
   `samplingFor` in `model--quality.constants.ts`; other models keep the baseline.
+
+- **`content/results.md` and `content/recommendations.md` now publish the Xenithium Qwen4 re-measurement on the
+  rebuilt image.** Three speed runs (2026-12-25/26) and two quality runs on the PR #96-head image (`e3045f1`,
+  rebuilt 2026-12-22 16:14 UTC) put Qwen4-35B W4A16 at 138.8–145.0 tok/s decode means (134.1–147.4 per
+  completion) with 34–42 ms TTFT at 131,072 — stable across runs, where the v0.3.1 image's decode swung between
+  264 and 1,464 tok/s — and 10/10 on suite v4 at the template default and at explicit `high` (byte-identical
+  answers). The recommendations table names it the fastest measured configuration; its open-items list closes the
+  reasoning-level and Muse-`high` questions and notes what the re-measurement does not cover (one rung only). The
+  xenithium Muse section gains a compact re-measurement note (75.7–83.8 tok/s decode across seven runs; 20/20 at
+  `low`+`medium` and 10/10 at `high` on suite v4), the arcis Muse section a `high`-effort pass, and
+  `profiles/xenithium/qwen4-35b-a3b--w4a16.md` carries both measured rows.
 
 ### Added
 
