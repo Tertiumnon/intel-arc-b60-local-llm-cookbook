@@ -39,10 +39,12 @@ export const extractCode = (text: string): string => {
   // 2026-12-26: b-line's Muse fenced its own deliberation as extra blocks and joining every fence glued prose onto
   // the answer, so the sandbox died on a syntax error. Keep the blocks that parse as TypeScript: prose fences drop
   // out, and a multi-block code answer still joins.
-  // transpileModule reports syntax diagnostics without type-checking, which is exactly the gate wanted: prose
-  // fences fail it, code fences pass whatever their types say.
+  // The parser's own diagnostics are the gate: prose fences fail them in the hundreds, code fences pass whatever
+  // their types say. transpileModule reports nothing for either, so it cannot separate them.
   const parses = (source: string): boolean =>
-    (ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.Latest, module: ts.ModuleKind.ESNext } }).diagnostics ?? []).length === 0;
+    ((ts.createSourceFile("block.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS) as unknown as {
+      parseDiagnostics?: readonly ts.Diagnostic[];
+    }).parseDiagnostics ?? []).length === 0;
   const parsable = blocks.filter(parses);
   return parsable.length ? parsable.join("\n") : text;
 };
