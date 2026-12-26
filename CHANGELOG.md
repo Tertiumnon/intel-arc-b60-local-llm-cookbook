@@ -4,6 +4,27 @@
 
 ### Changed
 
+- **Default reasoning is now `high` for every model.** The quality harness runs `["high"]` when no
+  `--efforts` is given (a model whose verified levels stop below high falls back to its highest known
+  level, e.g. Signal's medium), `bun run pi` probes `high` first, and a switch puts
+  `reasoning_effort: high` underneath every preset's own params. b-line is the one exception: its Muse
+  template leaves `content` empty on any effort field, so it keeps no default effort (the smoke check
+  asks for thinking off instead).
+
+### Added
+
+- **b-line is fully wired now.** It had a helper entry, unit and runner but no update path, profile or
+  docs section. It now has `bun run update:engine:b-line` / `rollback:engine:b-line` (checkout to a release
+  tag, rebuild `xenithium-server` with `scripts/build-host.sh`, rollback state under
+  `/models/b-line/.cookbook-rollback/`), a `b-line` row in `bun run versions`, a `profiles/b-line/`
+  pair, `muse-glimmer-b-line` presets at 32k/64k/128k, a section 9 in `content/setup.md`, and a
+  `bline-muse-glimmer` row in the benchmark suite matrix. An attempted move to the newest release
+  `v1.5.7` failed at the final SYCL link (icpx `llvm-foreach` segfault, even with the other services
+  stopped and `-j 1`), so the engine stays at the known-good `v1.4.0-rc1` — `update:engine:b-line` is
+  the command to retry once that link is fixed upstream.
+
+### Changed
+
 - **128k is now the default context everywhere a switch picks one without `--context`.** The runner-service
   branches (xenithium, b-line, xe-serve, inferzero, arcis) ignored the preset's own `context` and fell through to
   the runner's startup default — 32,768 on the arcis runners — so `--preset=muse-glimmer-arcis` served 32,768

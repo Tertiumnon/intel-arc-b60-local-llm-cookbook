@@ -87,6 +87,20 @@ export const resolveEfforts = (requested: readonly string[], model: string): Eff
     };
   }
   const accepted = support.efforts.filter((level): level is string => (requested as readonly string[]).includes(level));
+  // A single requested level the model does not accept (the default `high` on a template verified only up
+  // to `medium`, say) falls back to the highest level the model is known to accept, so the default still
+  // runs once instead of erroring on every model that never had high verified.
+  if (!accepted.length && requested.length === 1) {
+    const rank: Record<string, number> = { none: 0, low: 1, medium: 2, high: 3, xhigh: 4 };
+    const fallback = [...support.efforts].sort((left, right) => (rank[right] ?? -1) - (rank[left] ?? -1))[0];
+    if (fallback) {
+      return {
+        efforts: [fallback],
+        sendEffort: true,
+        note: `${model}: requested ${requested[0]} but its chat template is only known to accept ${support.efforts.join(", ")} (${support.source}); running at ${fallback} instead.`,
+      };
+    }
+  }
   return {
     efforts: accepted,
     sendEffort: true,

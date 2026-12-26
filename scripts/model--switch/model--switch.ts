@@ -251,8 +251,12 @@ const main = async (): Promise<void> => {
     throw new Error(`Usage: --preset=NAME | --service=${services.join("|")} [--model=MODEL] [--context=${contextSizes.join("|")} (not for openvino)] [--profile=NAME (llama.cpp only)] | --list-presets`);
   }
   if (contextArg && service === "llama") Bun.env.MODEL_CONTEXT_TOKENS = contextArg;
-  // A preset's fields win outright; an arcis switch with no preset still gets the loop cut, and nothing else does.
-  const params = validateParams(presetName ?? `--service=${service}`, preset?.params ?? (service === "arcis" ? { thinking_budget_tokens: 8192 } : undefined));
+  // High is the default reasoning for every model: it sits underneath a preset's own `params`, so a
+  // preset that names no effort still gets `reasoning_effort: high` (arcis keeps the loop cut too). b-line
+  // is the exception: its Muse template puts any effort field entirely in `reasoning` and leaves
+  // `content` empty, so it takes no default effort - the smoke check asks for thinking off instead.
+  const defaultParams: RequestParams | undefined = service === "b-line" ? undefined : { reasoning_effort: "high" };
+  const params = validateParams(presetName ?? `--service=${service}`, preset?.params ? { ...defaultParams, ...preset.params } : service === "arcis" ? { ...defaultParams, thinking_budget_tokens: 8192 } : defaultParams);
   const port = 8080;
   const version = service === "openvino" ? "v3" : "v1";
   const url = `http://${required("AI_SERVER_HOST")}:${port}/${version}`;

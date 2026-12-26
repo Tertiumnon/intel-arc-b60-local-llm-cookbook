@@ -58,7 +58,7 @@ test("setup re-saves only the served model for its provider and keeps other prov
     expect(config.providers["arc-b60"].models.map((m: { id: string }) => m.id)).toEqual(["first-model"]);
     expect(config.providers["arc-b60"].models[0]).toMatchObject({ id: "first-model", contextWindow: 262144, maxTokens: 32768 });
     const settings = JSON.parse(await readFile(path.join(agent, "settings.json"), "utf8"));
-    expect(settings).toEqual({ defaultProvider: "arc-b60", defaultModel: "first-model", modelThinkingLevels: { "arc-b60/first-model": "medium" } });
+    expect(settings).toEqual({ defaultProvider: "arc-b60", defaultModel: "first-model", modelThinkingLevels: { "arc-b60/first-model": "high" } });
   } finally {
     await rm(home, { recursive: true, force: true });
   }

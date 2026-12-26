@@ -26,7 +26,7 @@ test("invalid or repeated options fail before a run", () => {
   expect(() => parseOptions(["--depth=2"])).toThrow("Invalid --depth");
   expect(() => parseOptions(["--efforts=low", "--efforts=high"])).toThrow("Invalid quality option");
   expect(() => parseOptions(["--group=complex", `--limit=${complexTierSize + 1}`])).toThrow("Invalid --limit");
-  expect(parseOptions([]).efforts).toEqual(["low", "medium"]);
+  expect(parseOptions([]).efforts).toEqual(["high"]);
   expect(parseOptions([]).maxTokens).toBe(defaultMaxTokens);
 });
 
@@ -249,6 +249,13 @@ test("a null effort leaves reasoning_effort out of the request", async () => {
 test("only levels the chat template is known to accept are requested", () => {
   // Terse Coder has verified low and medium; a Qwen4 label has none, so the suite runs once without an effort.
   const terse = resolveEfforts(["low", "medium", "high"], "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf");
+  // The default `high` on a template verified only up to medium falls back to medium instead of erroring.
+  const highDefault = resolveEfforts(["high"], "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf");
+  expect(highDefault.efforts).toEqual(["medium"]);
+  expect(highDefault.sendEffort).toBe(true);
+  expect(highDefault.note).toContain("running at medium instead");
+  // And `high` on a model that accepts it stays high.
+  expect(resolveEfforts(["high"], "muse-glimmer").efforts).toEqual(["high"]);
   expect(terse.efforts).toEqual(["low", "medium"]);
   expect(terse.sendEffort).toBe(true);
   expect(terse.note).toContain("skipped high");

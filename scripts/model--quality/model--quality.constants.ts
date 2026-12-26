@@ -1,7 +1,10 @@
 import path from "node:path";
 import { loadYaml } from "../yaml/yaml";
 
-export const defaultEfforts = ["low", "medium"];
+// The default for every model: high. Models whose verified levels do not include high fall back to the
+// highest level they are known to accept (see resolveEfforts); models with no verified levels run once
+// unspecified, at the template default.
+export const defaultEfforts = ["high"];
 // The cap only binds when a model runs away, so it is set above the largest answer any task has needed: the
 // 9,714 tokens `complex-ttl-cache` used on the December 15 arcis run, a task that is no longer shipped. An 8,192
 // default truncated it on three engines, which recorded an incomplete row instead of a verdict.

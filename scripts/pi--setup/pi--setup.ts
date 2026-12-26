@@ -47,7 +47,8 @@ const probeThinkingLevel = async (baseUrl: string, apiKey: string, modelId: stri
 };
 
 const pickThinkingLevel = async (baseUrl: string, apiKey: string, modelId: string): Promise<ThinkingLevel> => {
-  for (const level of ["medium", "high", "low"] as const) {
+  // High first: the default for every model. Fall back only when a template rejects it.
+  for (const level of ["high", "medium", "low"] as const) {
     if (await probeThinkingLevel(baseUrl, apiKey, modelId, level)) return level;
   }
   return "off";
