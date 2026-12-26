@@ -236,10 +236,15 @@ export const codingArgs = (model: CodingModel, context: number): string[] => {
  * outside low/medium/high/xhigh with HTTP 400 (src/server/chat_muse.cc, muse_controls), and arcis serves under
  * the mixed-case repo id, so the match is case-insensitive. "low" is the minimal setting both accept; every other
  * engine and model keeps "none" (qwen4 maps it to off, the rest ignore it). Scoped per engine: xe-serve's Muse
- * checks passed with "none"; b-line is a Xenithium fork and its chat_muse.cc rejects "none" the same way, so it
- * joins "low". */
-export const smokeEffort = (service: string, modelId: string): string =>
-  (service === "xenithium" || service === "arcis" || service === "b-line") && /muse/i.test(modelId) ? "low" : "none";
+ * checks passed with "none". b-line is a Xenithium fork whose Muse template opens a think block the engine only
+ * closes on `</think>`: with an effort field the whole reply lands in `reasoning` and `content` stays empty
+ * (observed 2026-12-26), and a top-level effort re-enables thinking (source server.cpp), so b-line's smoke asks
+ * for thinking off through the template kwarg and omits the effort entirely. */
+export const smokeFields = (service: string, modelId: string): Record<string, unknown> => {
+  if (service === "b-line") return { chat_template_kwargs: { enable_thinking: false } };
+  if ((service === "xenithium" || service === "arcis") && /muse/i.test(modelId)) return { reasoning_effort: "low" };
+  return { reasoning_effort: "none" };
+};
 
 const contextLabels = (model: CodingModel, hardware: string): string[] =>
   model.contexts.map((size) => {

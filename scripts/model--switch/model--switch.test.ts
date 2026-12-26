@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { loadYaml } from "../yaml/yaml";
-import { codingArgs, codingEngines, smokeEffort } from "./model--switch.coding";
+import { codingArgs, codingEngines, smokeFields } from "./model--switch.coding";
 import { contextSizes, preferredContext, services } from "./model--switch.constants";
 import { describeHardware } from "./model--switch.hardware";
 import { paramRanges, paramsText, validateParams } from "./model--switch.params";
@@ -347,11 +347,11 @@ test("the smoke request's effort is the template's contract, per engine", () => 
   // arcis's b70-serve is harsher still: its Muse renderer refuses every reasoning_effort outside
   // low/medium/high/xhigh with HTTP 400 (src/server/chat_muse.cc), and arcis serves under the mixed-case repo id,
   // so the match there is case-insensitive.
-  expect(smokeEffort("xenithium", "muse-glimmer")).toBe("low");
-  expect(smokeEffort("xenithium", "qwen4-35b-a3b")).toBe("none");
-  expect(smokeEffort("xe-serve", "muse-glimmer-xeserve")).toBe("none");
-  expect(smokeEffort("arcis", "meta-models/Muse-Glimmer-1.5-30B-INT4")).toBe("low");
-  expect(smokeEffort("b-line", "nxtlvltech/Muse-Glimmer-1.5-30B-B-Line")).toBe("low");
-  expect(smokeEffort("arcis", "urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ")).toBe("none");
-  expect(smokeEffort("llama", "some-model")).toBe("none");
+  expect(smokeFields("xenithium", "muse-glimmer")).toEqual({ reasoning_effort: "low" });
+  expect(smokeFields("xenithium", "qwen4-35b-a3b")).toEqual({ reasoning_effort: "none" });
+  expect(smokeFields("xe-serve", "muse-glimmer-xeserve")).toEqual({ reasoning_effort: "none" });
+  expect(smokeFields("arcis", "meta-models/Muse-Glimmer-1.5-30B-INT4")).toEqual({ reasoning_effort: "low" });
+  expect(smokeFields("b-line", "nxtlvltech/Muse-Glimmer-1.5-30B-B-Line")).toEqual({ chat_template_kwargs: { enable_thinking: false } });
+  expect(smokeFields("arcis", "urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ")).toEqual({ reasoning_effort: "none" });
+  expect(smokeFields("llama", "some-model")).toEqual({ reasoning_effort: "none" });
 });
