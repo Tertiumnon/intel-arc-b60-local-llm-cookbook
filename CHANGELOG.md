@@ -20,8 +20,9 @@
   `b70-serve` logged "speculative decoding off" and ran one release behind (its own log announced 1.14.1). The
   drafter is now downloaded into `/models/.hf-cache/hub`, the runner passes `--spec auto` (upstream's default: it
   attaches the cached drafter, the engine picks K ≤ 15), and `bun run update:engine:arcis` moved the image to
-  `1.14.1-bmg-g21` (rollback state saved under `/models/arcis/.cookbook-rollback/`). Not measured until the next
-  Muse switch: run `bun run test:model:speed` at 131,072 and record the figures in the profile.
+  `1.14.1-bmg-g21` (rollback state saved under `/models/arcis/.cookbook-rollback/`). Measured 2026-12-26 at
+  131,072 after the preset switch: decode 77.4 tok/s average (75.8–79.6) against 25.5 under `--spec off`, quality
+  20/20; the figures are in the profile and a new row in `content/results.md`.
 
 - **The Muse Glimmer switch on arcis now applies the recommended settings.** The `muse-glimmer-arcis` preset
   family (base 131,072, `:ctx32k`, `:ctx64k`) carries the checkpoint's `generation_config.json` sampling

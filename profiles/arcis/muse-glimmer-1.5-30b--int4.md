@@ -1,6 +1,6 @@
 # arcis · Muse-Glimmer-1.5-30B · INT4 QAT
 
-**Not measured on this host.** Wired 2026-12-25 with the arcis engine's move to
+**Measured on this host 2026-12-26.** Wired 2026-12-25 with the arcis engine's move to
 `1.14.0-bmg-g21` (`bun run update:engine:arcis -- --tag=1.14.0`); the engine moved to `1.14.1-bmg-g21` on
 2026-12-26 and the DFlash-2 drafter was downloaded the same day. Runner
 `run-muse-glimmer-30b-int4.sh`. Weights `meta-models/Muse-Glimmer-1.5-30B-INT4`
@@ -46,14 +46,17 @@ takes it from there, as for the Qwen4 runner.
 
 ## Measured on this B60
 
-None. The first switch and its post-switch smoke check ran on 2026-12-25 (the
-`current:` block in the yml beside this file), but that switch used the free-form
-runner tag before the presets existed, so it carried only the generic 8,192-token
-budget fallback. Its harness probes read 25.5 tok/s decode under `--spec off` (the journal said "speculative
-decoding off") — the figure that motivated downloading the drafter and flipping the runner to `--spec auto` on
-2026-12-26. Speed and quality are untested: no row in `content/results.md`.
-After the next switch, run `bun run test:model:speed` and `bun run test:model:quality`
-at 131,072 and record the figures here.
+Measured 2026-12-26 at 131,072, after the preset switch that recorded the `current:` block in the yml beside this
+file. `bun run test:model:speed` (saved
+`test-results/meta-models_Muse-Glimmer-1.5-30B-INT4/2026-12-26T09-45-20-028Z.json`): decode 77.35 tok/s average
+over three completions (75.76–79.64), prefill 1,326.93 tok/s over 1,402 prompt tokens. The TTFT in the saved run
+(63 ms on run 3) is the honest idle figure: runs 1–2 report 28,991 and 21,019 ms because a concurrent request
+held the single slot (`--parallel 1` serialises; the journal breaks both down as "parse and queue" with prefill
+0.0 on a cached prompt); idle small-prompt TTFT in the journal is 0.20–0.23 s. With the drafter attached the same
+checkpoint reads 76–86 tok/s on xe-serve; before it, `--spec off` read 25.5 tok/s here — the figure that
+motivated the drafter download. `bun run test:model:quality`: 20 of 20 (the current 10-task suite at `low` and
+`medium`), saved `test-results/quality/2026-12-26T09-47-18-330Z-ff63621c-8527-43c5-a62a-689b2682b369.json`. The
+row and its prose are in [content/results.md](../../content/results.md#arcis-muse-glimmer-15-30b-int4-at-131k-with-the-dflash-2-drafter-december-26-2026).
 
 Sources: [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server)
 (release v1.14.0, `docs/17-running-models.md`, `src/server/chat_muse.cc`).

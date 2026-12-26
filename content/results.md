@@ -160,6 +160,31 @@ Only the 131,072 rung has a number; 32,768, 65,536 and the trained 1,048,576 are
 vision tower — the term that made 131,072 refuse with it on — is off here, so the fit at higher rungs with vision
 back remains open.
 
+## arcis Muse Glimmer 1.5 30B INT4 at 131K with the DFlash-2 drafter: December 26, 2026
+
+The same checkpoint as the xe-serve Muse row, on the arcis engine, with the drafter it was missing. Wired
+2026-12-25 with `--spec off` and no drafter in the HF cache, Muse decoded at 25.5 tok/s while the journal said
+"speculative decoding off"; the drafter (`meta-models/Muse-Glimmer-1.5-30B-INT4-assistant`, 1.7 GB) was downloaded
+2026-12-26, the runner flipped to `--spec auto`, the engine moved to 1.14.1, and the preset switch that followed
+recorded 131,072 in the profile's `current:` block. Three completions after a warm-up, 256-token output cap, the
+checkpoint's own sampling (`temperature 1.0, top_p 0.95, top_k 64`), reasoning on and counted in the throughput.
+Saved as `test-results/meta-models_Muse-Glimmer-1.5-30B-INT4/2026-12-26T09-45-20-028Z.json`.
+
+| Configuration | Engine | Weights loaded | Preset (what it adds over the plain unit) | SYCL switches | Decode tok/s | TTFT ms | Prefill tok/s | Quality | Status |
+|---|---|---|---|---|---:|---:|---:|---|---|
+| arcis-muse-glimmer-30b-int4 at 131,072 | urakozz/intel-arc-inference-server `1.14.1`, Docker, hand-written Level Zero kernels | **meta-models/Muse-Glimmer-1.5-30B-INT4**, INT4 QAT, 13.38 GiB, plus the 1.7 GB DFlash-2 assistant drafter | `muse-glimmer-arcis` — runner `run-muse-glimmer-30b-int4.sh 131072`, `--parallel 1 --spec auto --max-len 131072`, **no `--kv-cache`** (Muse refuses it), vision off | none; the SYCL switches in `bun run tune:*` belong to llama.cpp | 77.35 | 63 | 1,326.9 | 20/20 | done |
+
+Per-run spread: decode 75.76–79.64 tok/s, warm-up 78.37; the journal's own request lines read 73.5–93.9 tok/s over
+the window. **The TTFT column is the idle figure (63 ms): runs 1–2 report 28,991 and 21,019 ms because a concurrent
+request held the single slot** — `--parallel 1` serialises, and the journal breaks both down as "parse and queue"
+with prefill 0.0 on a cached prompt. Idle small-prompt TTFT in the journal is 0.20–0.23 s; prefill came from the
+server's own timing over 1,402 prompt tokens. Decode is 3.0× the 25.5 tok/s this host read under `--spec off` and
+in line with the 76–86 tok/s xe-serve reads on the same checkpoint plus drafter.
+
+**Quality: 20 of 20** — the current 10-task suite at `low` (10/10, 34.7 s) and `medium` (10/10, 109 s), saved as
+`test-results/quality/2026-12-26T09-47-18-330Z-ff63621c-8527-43c5-a62a-689b2682b369.json`. Not comparable with the
+14/17 figure in the December 15 arcis row below: a different engine, weights, reasoning setting and suite.
+
 ## arcis Qwen4-35B W4A16 at 131K: December 15, 2026
 
 The first measurement of [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server) on
