@@ -262,9 +262,9 @@ on 2026-12-26** (`bun run update:engine:arcis`, newest upstream; 1.14.0-bmg-g21 
 pulled, so `bun run rollback:engine:arcis` needs no network). At 1.14.0 the hardware check names this card
 `{0xE211, "Intel Arc Pro B60", CardSupport::Full}` — the old `ALLOW_B60_EXPERIMENT=1` gate (B65 kernels, an
 experimental print) is gone from the tree, and `-bmg-g21` is the build upstream publishes for this card. Upstream's
-published figures are 32.5 GB-card figures; this card has **22.71 GiB**, so the first question is not speed but which
-context the memory planner accepts at all. The Qwen4 row was measured on 1.9.1 (below); the Muse Glimmer row has not
-run here at all.
+published figures are 32.5 GB-card figures; this card has **23.91 GiB usable**, so the first question is not speed but which
+context the memory planner accepts at all. Both rows are measured on 1.14.1 (Qwen4 at 131,072 with the drafter, Muse at
+131,072 and loading at 262,144).
 
 What is on the server:
 
@@ -318,8 +318,12 @@ exec docker run --rm --name "arcis-${ARCIS_SERVED_NAME}" --device /dev/dri \
   "$ARCIS_REPO" --parallel 1 --spec off --max-len "$ARCIS_CONTEXT"
 ```
 
-The live Qwen4 runner is one step past this baseline: `ARCIS_MAX_CONTEXT=262144` and `--kv-cache int8` are already in
-it (the 256,144 procedure below was applied by hand on 2026-12-16).
+The live Qwen4 runner is past this baseline (reworked 2026-12-26, verified by a live switch): `ARCIS_MAX_CONTEXT=262144`,
+`--kv-cache int8`, `--spec auto` (attaches the DFlash 2 drafter — the runner ran `--spec off` until then), `--prefill-backend
+l0-int8 --prefill-chunk 2048 --prefix-split-last`, `--n-gram-location auto` with `B70_HOST_MARGIN_GB=4`, and
+`--ulimit memlock=-1`. On this 30 GiB host `auto` resolves to `ssd` (the engine's plan: host memory does not hold the
+20.8 GB table at a 4 GiB margin), so the n-gram rows stay on the drive. The Muse runner got the same treatment:
+`--prefill-backend l0-int8 --prefix-split-last`, `ARCIS_MAX_CONTEXT=262144` (verified to load), `--ulimit memlock=-1`.
 
 The loop fix is **a per-request thinking budget, not penalties — measured**: on 2026-12-16 the quality suite showed
 `presence_penalty`/`frequency_penalty` 0.3 (the previous attempt) made this checkpoint worse, not better — `debounce`
@@ -414,13 +418,12 @@ at that allocation on 2026-12-16 — the penalty experiment and a 14/17 run at p
 the allocation ([results.md](../results.md#arcis-qwen4-35b-w4a16-at-131k-december-15-2026) records them). No speed
 measurement exists for this rung, and the 32,768 and 65,536 rungs still have no number.
 
-### Muse Glimmer 1.5 30B on arcis (installed 2026-12-25, unmeasured)
+### Muse Glimmer 1.5 30B on arcis (measured 2026-12-26)
 
 The same engine serves [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4) from the
 official INT4 QAT checkpoint (Apache-2.0), which v1.14.0 was the first release to support. The runner is
 `/models/arcis/run-muse-glimmer-30b-int4.sh`; switch to it with `bun run switch --preset=muse-glimmer-arcis`, or pick
-it from the coding menu (the menu row uses the same preset). The preset family (`muse-glimmer-arcis`, `:ctx32k`,
-`:ctx64k`) carries the checkpoint's recommended sampling (`generation_config.json`: temperature 1.0, top_p 0.95,
+it from the coding menu (the menu row uses the same preset). The preset family (`muse-glimmer-arcis`, `:ctx32k`, `:ctx64k`, `:ctx256k`) carries the checkpoint's recommended sampling (`generation_config.json`: temperature 1.0, top_p 0.95,
 top_k 64) and the 8,192-token thinking budget on every request; the free-form runner tag
 (`bun run switch --service=arcis --model=muse-glimmer-30b-int4 --context=131072`) still works, but then the switch's
 generic arcis fallback caps only the budget and leaves sampling to the engine's defaults. Three things differ from the
@@ -436,8 +439,8 @@ Qwen4 runner, each for a reason the engine states out loud:
   default, K ≤ 15, picked by the engine. Before that the runner passed `--spec off` and Muse decoded at 25.5 tok/s
   (the journal said "speculative decoding off"; xe-serve's Muse, which runs the same drafter, reads 76–86 tok/s).
 
-The runner caps at **131,072** (`ARCIS_MAX_CONTEXT`), so the menu offers 32,768, 65,536 and 131,072 and no rung above
-that. Two contract differences from Qwen4 on the same engine, both read out of the v1.14.0 source:
+The runner cap is now **262,144** (`ARCIS_MAX_CONTEXT`, raised 2026-12-26; the 262,144 rung loads on this B60,
+verified by a live switch), and the menu offers 32,768, 65,536, 131,072 and 262,144. Two contract differences from Qwen4 on the same engine, both read out of the v1.14.0 source:
 
 - `reasoning_effort` accepts `low | medium | high | xhigh` only (strengths 8/32/256/512, `src/server/chat_muse.cc`);
   `off`/`none` is refused with HTTP 400, so the switch's smoke check sends `low` for this model (`smokeEffort`).

@@ -9,9 +9,15 @@ n-gram table.
 
 ## What is wired here
 
-All presets carry `thinking_budget_tokens: 8192`. The runner passes `--parallel 1
---spec off --max-len 131072`. The 262,144 rung needs `ARCIS_MAX_CONTEXT=262144` and
-`--kv-cache int8` in the runner.
+All presets carry `thinking_budget_tokens: 8192`. The runner (reworked 2026-12-26, verified by a live
+switch) passes `--parallel 1 --spec auto --max-len 131072 --kv-cache int8 --prefill-backend l0-int8
+--prefill-chunk 2048 --prefix-split-last --n-gram-location auto`, with `B70_HOST_MARGIN_GB=4` and
+`--ulimit memlock=-1` on the `docker run`. `--spec auto` attaches the DFlash 2 drafter from the HF cache
+(the runner ran `--spec off` until 2026-12-26, so the published 116.1 tok/s is the no-drafter figure;
+the 131,072 rung needs a re-measure with the drafter). `--n-gram-location auto` resolves to `ssd` on this
+30 GiB host: the engine's own plan says host memory does not hold the 20.8 GB table at a 4 GiB margin, so
+the rows stay on the drive (upstream: within ~1% of `ram` for prompts on a fast NVMe). The 262,144 rung
+needs `ARCIS_MAX_CONTEXT=262144` and `--kv-cache int8` in the runner.
 
 ## Recommended params (upstream)
 

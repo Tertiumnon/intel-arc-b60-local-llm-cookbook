@@ -12,14 +12,18 @@
 ## What is wired here
 
 Free-form runner tag `muse-glimmer-30b-int4`, plus the `muse-glimmer-arcis` preset
-family (base 131,072, `:ctx32k`, `:ctx64k`) that carries the checkpoint's
+family (base 131,072, `:ctx32k`, `:ctx64k`, `:ctx256k`) that carries the checkpoint's
 recommended sampling and the thinking budget on every switch; the coding menu row
-uses the preset. `--parallel 1 --spec
-auto --max-len $ARCIS_CONTEXT`; **no `--kv-cache`** - Muse refuses the flag by name
+uses the preset. `--parallel 1 --spec auto --max-len $ARCIS_CONTEXT --prefill-backend
+l0-int8 --prefix-split-last` (reworked 2026-12-26, verified by live switches);
+**no `--kv-cache`** - Muse refuses the flag by name
 (upstream `src/cli/b70_serve.cc`), the checkpoint's QAT recipe carries the 4-bit
 interleaved KV itself. Vision stays off at the engine's default: the tower's VRAM comes
 out of the context, which is what the Xenithium Muse runner's rungs traded. Ladder
-32,768 / 65,536 / 131,072; the runner caps at 131,072 (`ARCIS_MAX_CONTEXT`). The DFlash
+32,768 / 65,536 / 131,072 / 262,144; the runner cap is now 262,144
+(`ARCIS_MAX_CONTEXT`), and the 262,144 rung loads on this B60 (verified 2026-12-26)
+with no speed or quality run recorded yet. The `docker run` carries `--ulimit
+memlock=-1` so the 15 GiB prefix cache stays pinned instead of swappable. The DFlash
 2 drafter (`meta-models/Muse-Glimmer-1.5-30B-INT4-assistant`, 1.7 GB) is in the HF cache (downloaded 2026-12-26);
 `--spec auto` attaches it at load and the engine picks K (≤ 15). b70-serve names the served model
 after the repo id it was started with; its `/health` reports that id and the switch

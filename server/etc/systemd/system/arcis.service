@@ -13,8 +13,9 @@ WorkingDirectory=/models/arcis
 ExecStart=/models/arcis/run-qwen4-35b-w4a16.sh
 Restart=on-failure
 RestartSec=10
-# The card is an Arc Pro B60 with 22.71 GiB, so this engine runs it under ALLOW_B60_EXPERIMENT=1 with the B65
-# kernels; a cold load of a 20 GiB checkpoint plus a 21 GiB n-gram table takes minutes. Do not give up on it.
+# The card is an Arc Pro B60 (0xe211, bmg-g21, 23.91 GiB usable), CardSupport::Full in the engine since
+# 1.14.0-bmg-g21, so no ALLOW_B60_EXPERIMENT gate; a cold load of a 20 GiB checkpoint plus a 21 GiB n-gram
+# table takes minutes. Do not give up on it.
 TimeoutStartSec=0
 
 [Install]

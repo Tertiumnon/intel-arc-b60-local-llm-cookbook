@@ -4,6 +4,13 @@
 
 ### Changed
 
+- **arcis runners now follow upstream's B60 recipe.** The Qwen4 runner ran `--spec off` (the DFlash 2 drafter sat
+  unused in the HF cache) and `l0` prefill; it now takes `--spec auto`, `--prefill-backend l0-int8`,
+  `--prefill-chunk 2048`, `--prefix-split-last`, `--n-gram-location auto` (resolves to `ssd` on this 30 GiB host)
+  and `B70_HOST_MARGIN_GB=4`. The Muse runner gains `l0-int8` + `prefix-split-last` and its cap is now 262,144
+  (verified to load); both runners carry `--ulimit memlock=-1` so the prefix cache stays pinned. The stale
+  `ALLOW_B60_EXPERIMENT` note in `arcis.service` and the `muse-glimmer-arcis:ctx256k` preset (new, untested) match.
+  Published Qwen4 figures predate the drafter and need a re-measure.
 - **Default reasoning is now `high` for every model.** The quality harness runs `["high"]` when no
   `--efforts` is given (a model whose verified levels stop below high falls back to its highest known
   level, e.g. Signal's medium), `bun run pi` probes `high` first, and a switch puts

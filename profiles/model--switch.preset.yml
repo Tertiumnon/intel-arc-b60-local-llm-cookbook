@@ -339,10 +339,10 @@ muse-glimmer-arcis:ctx64k:
     top_p: 0.95
     top_k: 64
     thinking_budget_tokens: 8192
-muse-glimmer-arcis:
+muse-glimmer-arcis:ctx256k:
   service: arcis
   model: muse-glimmer-30b-int4
-  context: 131072
+  context: 262144
   mtp: false
   tested: false
   params:
@@ -350,7 +350,20 @@ muse-glimmer-arcis:
     top_p: 0.95
     top_k: 64
     thinking_budget_tokens: 8192
+  note: loads on this B60 (verified 2026-12-26, journal) but no speed or quality
+    run recorded at 262,144 yet
+muse-glimmer-arcis:
+  service: arcis
+  model: muse-glimmer-30b-int4
+  context: 131072
+  mtp: false
+  tested: true
+  params:
+    temperature: 1
+    top_p: 0.95
+    top_k: 64
+    thinking_budget_tokens: 8192
   note: "the checkpoint's recommended sampling (generation_config.json: temperature
     1.0, top_p 0.95, top_k 64) sent on every request instead of left to the engine's
-    defaults, plus the 8,192-token thinking budget b70-serve honours; untested on this
-    card - see profiles/arcis/muse-glimmer-1.5-30b--int4.md"
+    defaults, plus the 8,192-token thinking budget b70-serve honours; measured
+    2026-12-26 at 131,072 (see profiles/arcis/muse-glimmer-1.5-30b--int4.md)"

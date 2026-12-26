@@ -41,13 +41,17 @@ test("every arcis preset carries the loop cut it was measured with", async () =>
   expect(effort?.reasoning_effort).toBe("low");
   // Muse Glimmer's recommended settings travel with its presets: the checkpoint's generation_config sampling
   // (temperature 1.0, top_p 0.95, top_k 64) plus the loop cut, so a switch never leaves sampling to the engine's
-  // defaults. Nothing is measured on this card yet, so all three rungs stay untested.
-  for (const name of ["muse-glimmer-arcis", "muse-glimmer-arcis:ctx32k", "muse-glimmer-arcis:ctx64k"]) {
+  // defaults. The base 131,072 rung was measured 2026-12-26 (20/20 quality, see profiles/arcis); the other
+  // rungs load but have no speed or quality run yet, so they stay untested.
+  for (const name of ["muse-glimmer-arcis", "muse-glimmer-arcis:ctx32k", "muse-glimmer-arcis:ctx64k", "muse-glimmer-arcis:ctx256k"]) {
     const muse = presets[name]?.params;
     expect(muse?.temperature, name).toBe(1);
     expect(muse?.top_p, name).toBe(0.95);
     expect(muse?.top_k, name).toBe(64);
     expect(muse?.thinking_budget_tokens, name).toBe(8192);
+  }
+  expect(presets["muse-glimmer-arcis"]?.tested).toBe(true);
+  for (const name of ["muse-glimmer-arcis:ctx32k", "muse-glimmer-arcis:ctx64k", "muse-glimmer-arcis:ctx256k"]) {
     expect(presets[name]?.tested, name).toBe(false);
   }
   // Neither is a measurement yet: both have to be run on the card before results.md may quote them.
