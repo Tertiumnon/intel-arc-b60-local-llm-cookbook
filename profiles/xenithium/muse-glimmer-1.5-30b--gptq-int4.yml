@@ -1,6 +1,10 @@
 # Machine-readable serving config for this profile; narrative and B60 measurements in the .md beside this file.
-# Xenithium serves the free-form runner tag `muse-glimmer-1.5-30b-gptq-int4`; context comes from XEN_CONTEXT.
+# Xenithium serves the free-form runner tag `muse-glimmer-30b-gptq-int4`; context comes from XEN_CONTEXT.
 engine: xenithium
 model: muse-glimmer-1.5-30b
 quantization: GPTQ-INT4
-runner: muse-glimmer-1.5-30b-gptq-int4
+runner: muse-glimmer-30b-gptq-int4
+current:
+  identifier: muse-glimmer-30b-gptq-int4
+  context: 131072
+  switched_at: 2026-12-26T14:04:53.603Z
