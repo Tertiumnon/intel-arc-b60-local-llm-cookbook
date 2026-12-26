@@ -307,6 +307,12 @@
   empty — HTTP 200 with empty content is what the response check caught — and b-line's smoke asks for thinking
   off via the template kwarg and omits the effort, pinned by a `smokeFields` test.
 
+- **The speed test no longer dies after its summary on engines whose Muse renderer refuses a "none" effort.**
+  The prefill probe forced thinking off (`reasoning: { effort: "none" }`), which b-line translates into
+  `reasoning_effort: none` and rejects with HTTP 400 - the 2026-12-26 speed run printed its summary and then
+  aborted before writing its result. Prefill rate is prompt-side (`promptMs`/TTFT), so the prefill run now uses
+  the default shape every engine accepts.
+
 - **The post-switch smoke request now speaks Muse's template language.** The first Muse switch that loaded
   (2026-12-22, vision off) passed the switch and died in `checkModel`: HTTP 200 with empty content. Muse's Jinja
   template accepts only `low`/`medium`/`high`/`xhigh` and defaults an absent `reasoning_effort` to `xhigh` - a

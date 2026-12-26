@@ -337,7 +337,10 @@ async function main(): Promise<void> {
 
   // Avoid prompt-cache reuse between prefill runs.
   const prefillPrompt = `${crypto.randomUUID()} Read this repeated text, then reply READY.\n${"The quick brown fox jumps over the lazy dog. The model should read this entire sentence carefully.\n".repeat(64)}`;
-  const prefill = await runCompletion({ ...cfg, prompt: prefillPrompt, maxTokens: 16, noReasoning: true });
+  // The prefill run deliberately does not ask for thinking off: prefill rate is prompt-side (promptMs/TTFT),
+  // and the off shape is engine-dependent - b-line's Muse renderer 400s on a none effort, which is what killed
+  // the 2026-12-26 speed run after its summary - so the default shape is the only one every engine accepts.
+  const prefill = await runCompletion({ ...cfg, prompt: prefillPrompt, maxTokens: 16 });
   const prefillTokenCount = prefill.promptTokens ?? prefillPrompt.trim().split(/\s+/).length;
   const prefillTokensPerSec = prefillTokenCount / ((prefill.promptMs ?? prefill.ttftMs) / 1000);
   const prefillSource = prefill.promptMs === null ? "TTFT estimate" : "server prompt timing";
