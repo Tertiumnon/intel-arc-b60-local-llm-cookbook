@@ -257,9 +257,9 @@ why the serial number was so steady and this one is not.
 
 A third engine, [urakozz/intel-arc-inference-server](https://github.com/urakozz/intel-arc-inference-server)
 (AGPL-3.0, hand-written Level Zero kernels, no PyTorch or vLLM underneath), serving Qwen4-35B-A3B from upstream's
-int4 g64 AutoRound export and Muse Glimmer 1.5 30B from the official INT4 QAT checkpoint. **Moved to 1.14.0-bmg-g21
-on 2026-12-25** (`bun run update:engine:arcis -- --tag=1.14.0`; the old 1.9.1 image stays pulled, so
-`bun run rollback:engine:arcis` needs no network). At 1.14.0 the hardware check names this card
+int4 g64 AutoRound export and Muse Glimmer 1.5 30B from the official INT4 QAT checkpoint. **Moved to 1.14.1-bmg-g21
+on 2026-12-26** (`bun run update:engine:arcis`, newest upstream; 1.14.0-bmg-g21 arrived 2026-12-25 and 1.9.1 stays
+pulled, so `bun run rollback:engine:arcis` needs no network). At 1.14.0 the hardware check names this card
 `{0xE211, "Intel Arc Pro B60", CardSupport::Full}` — the old `ALLOW_B60_EXPERIMENT=1` gate (B65 kernels, an
 experimental print) is gone from the tree, and `-bmg-g21` is the build upstream publishes for this card. Upstream's
 published figures are 32.5 GB-card figures; this card has **22.71 GiB**, so the first question is not speed but which
@@ -270,10 +270,11 @@ What is on the server:
 
 | Path | What |
 |---|---|
-| Docker image `urakozz/intel-arc-inference-server:1.14.0-bmg-g21` | 1.66 GB on disk, kernels precompiled; entrypoint `/opt/b70/build/src/cli/b70-serve`; `1.9.1` stays pulled for rollback |
+| Docker image `urakozz/intel-arc-inference-server:1.14.1-bmg-g21` | kernels precompiled; entrypoint `/opt/b70/build/src/cli/b70-serve`; `1.14.0` and `1.9.1` stay pulled for rollback |
 | `/models/.hf-cache/hub/models--urakozz--Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ` | 43 int4 g64 shards plus the 20.8 GB `ple-int8/` n-gram table, 37 GB on disk |
 | `/models/.hf-cache/hub/models--urakozz--Qwen4-35B-A3B-DFlash2-W4A16-g64-AutoRound` | the 0.4 GB DFlash 2 drafter, which `--spec auto` picks up from the cache |
 | `/models/.hf-cache/hub/models--meta-models--Muse-Glimmer-1.5-30B-INT4` | the official Muse Glimmer 1.5 30B INT4 QAT checkpoint (Apache-2.0), ~16 GB in 4 safetensors shards, downloaded 2026-12-25 |
+| `/models/.hf-cache/hub/models--meta-models--Muse-Glimmer-1.5-30B-INT4-assistant` | the 1.7 GB DFlash-2 drafter, which `--spec auto` picks up from the cache; downloaded 2026-12-26 |
 | `/models/arcis/run-qwen4-35b-w4a16.sh` | runner the helper points `arcis.service` at |
 | `/models/arcis/run-muse-glimmer-30b-int4.sh` | the Muse Glimmer runner, same shape, no `--kv-cache` (Muse refuses it) |
 | `/models/arcis/.cookbook-rollback/` | the image tag an update replaced; `bun run rollback:engine:arcis` restores it |
@@ -293,7 +294,8 @@ To reinstall on another box:
 hf download urakozz/Qwen4-35B-A3B-W4A16-g64-AutoRound-GPTQ --cache-dir /models/.hf-cache/hub
 hf download urakozz/Qwen4-35B-A3B-DFlash2-W4A16-g64-AutoRound --cache-dir /models/.hf-cache/hub
 hf download meta-models/Muse-Glimmer-1.5-30B-INT4 --cache-dir /models/.hf-cache/hub   # the Muse row, optional
-docker pull urakozz/intel-arc-inference-server:1.14.0-bmg-g21
+hf download meta-models/Muse-Glimmer-1.5-30B-INT4-assistant --cache-dir /models/.hf-cache/hub   # its DFlash-2 drafter
+docker pull urakozz/intel-arc-inference-server:1.14.1-bmg-g21
 ```
 
 Then write the runner and install the unit. The runner must `export` literal `ARCIS_CACHE`, `ARCIS_SERVED_NAME`,
@@ -312,7 +314,7 @@ if [[ $# -ge 1 ]]; then export ARCIS_CONTEXT="$1"; fi
 exec docker run --rm --name "arcis-${ARCIS_SERVED_NAME}" --device /dev/dri \
   --group-add "$(getent group render | cut -d: -f3)" \
   -v /models/.hf-cache:/root/.cache/huggingface -e HF_HUB_OFFLINE=1 \
-  -p 8080:8000 "urakozz/intel-arc-inference-server:1.14.0-bmg-g21" \
+  -p 8080:8000 "urakozz/intel-arc-inference-server:1.14.1-bmg-g21" \
   "$ARCIS_REPO" --parallel 1 --spec off --max-len "$ARCIS_CONTEXT"
 ```
 
@@ -429,8 +431,10 @@ Qwen4 runner, each for a reason the engine states out loud:
 - **Vision off at the default.** `--vision on` loads the checkpoint's own 1.57 GiB tower and its VRAM comes out of the
   context — the trade that cost the Xenithium Muse entry its top rungs. A plain start keeps the whole context; image
   input is refused until `--vision on` is added by hand.
-- **`--spec off`.** The DFlash 2 drafter (`meta-models/Muse-Glimmer-1.5-30B-INT4-assistant`) is not downloaded; the
-  first load is one engine instead of two. `--spec auto` finds it in the HF cache once it is there.
+- **`--spec auto`.** The DFlash 2 drafter (`meta-models/Muse-Glimmer-1.5-30B-INT4-assistant`, 1.7 GB) is in the HF
+  cache (downloaded 2026-12-26), so the engine attaches it at load and its startup `spec:` line names it; upstream's
+  default, K ≤ 15, picked by the engine. Before that the runner passed `--spec off` and Muse decoded at 25.5 tok/s
+  (the journal said "speculative decoding off"; xe-serve's Muse, which runs the same drafter, reads 76–86 tok/s).
 
 The runner caps at **131,072** (`ARCIS_MAX_CONTEXT`), so the menu offers 32,768, 65,536 and 131,072 and no rung above
 that. Two contract differences from Qwen4 on the same engine, both read out of the v1.14.0 source:
@@ -441,7 +445,7 @@ that. Two contract differences from Qwen4 on the same engine, both read out of t
   carry it per request, the switch's fallback caps a free-form switch the same way, and `bun run pi` caps it likewise.
 
 Upstream's figures are B70 figures (v1.14.0 release notes: 169 t/s writing code on one card, 218 on two, 251 with 8
-requests at once; v1.14.1 is the faster Muse release). The first switch and its post-switch smoke check ran on
+requests at once; v1.14.1 — installed here since 2026-12-26 — is the faster Muse release). The first switch and its post-switch smoke check ran on
 2026-12-25 (the `current:` block in the profile yml), before the presets existed, so it carried only the generic
 budget fallback. **Speed and quality are untested**: no row in `content/results.md`. After the next switch, measure at
 131,072 with `bun run test:model:speed` and `bun run test:model:quality` and record the figures in

@@ -8,6 +8,6 @@ quantization: INT4
 runner: muse-glimmer-30b-int4
 preset: muse-glimmer-arcis
 current:
-  identifier: muse-glimmer-30b-int4
-  context: 131072
-  switched_at: 2026-12-25T20:42:24.811Z
+  identifier: muse-glimmer-arcis
+  context: 32768
+  switched_at: 2026-12-25T21:16:08.884Z

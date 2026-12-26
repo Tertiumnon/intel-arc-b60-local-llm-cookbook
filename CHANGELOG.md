@@ -4,6 +4,15 @@
 
 ### Changed
 
+- **Muse Glimmer on arcis now loads with its DFlash-2 drafter, and the engine moved to 1.14.1.** The measured decode
+  on arcis was 25.5 tok/s against 76–86 tok/s for the same checkpoint on xe-serve: the runner passed `--spec off`
+  and the drafter (`meta-models/Muse-Glimmer-1.5-30B-INT4-assistant`, 1.7 GB) was not in the HF cache, so
+  `b70-serve` logged "speculative decoding off" and ran one release behind (its own log announced 1.14.1). The
+  drafter is now downloaded into `/models/.hf-cache/hub`, the runner passes `--spec auto` (upstream's default: it
+  attaches the cached drafter, the engine picks K ≤ 15), and `bun run update:engine:arcis` moved the image to
+  `1.14.1-bmg-g21` (rollback state saved under `/models/arcis/.cookbook-rollback/`). Not measured until the next
+  Muse switch: run `bun run test:model:speed` at 131,072 and record the figures in the profile.
+
 - **The Muse Glimmer switch on arcis now applies the recommended settings.** The `muse-glimmer-arcis` preset
   family (base 131,072, `:ctx32k`, `:ctx64k`) carries the checkpoint's `generation_config.json` sampling
   (`temperature 1.0`, `top_p 0.95`, `top_k 64`) and the 8,192-token thinking budget, and the coding menu's Muse
