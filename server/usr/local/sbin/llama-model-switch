@@ -54,6 +54,9 @@ PROFILES: Final[dict[str, str]] = {
     # Same, plus a GPU cache for the experts held in CPU RAM. Unsloth measured roughly 2x decode with it; the size
     # below is a guess for the headroom left after KV and MTP, so treat it as the first thing to tune.
     "qwen4-moe-cache": "--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU --moe-cache-mib 4096",
+    # Nemochonk (Mistral 5 Nano): the UD-IQ2_XXS weights are 26.8 GiB, above the 22.71 GiB card, so all MoE expert
+    # tensors (blk.N.ffn_*_exps.weight) go to system RAM and the file maps lazily. Untested on this B60.
+    "nemochonk": "--load-mode mmap --lazy-mode on -ot exps=CPU",
 }
 PROFILE_FLAGS: Final[tuple[str, ...]] = ("--load-mode", "--lazy-mode", "--moe-cache-mib", "-ot")
 

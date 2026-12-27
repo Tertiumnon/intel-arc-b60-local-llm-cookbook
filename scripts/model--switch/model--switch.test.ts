@@ -140,10 +140,11 @@ test("coding engines group models by engine with recommended and max contexts", 
   }
   const llama = engines[0].models;
   expect(llama.some((model) => model.label.includes("Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf (MTP on)"))).toBe(true);
-  // Only models still on the server have presets: Terse Coder and Qwen4-35B-A3B, the latter once per MTP setting.
+  // Only models still on the server have presets: Terse Coder, Qwen4-35B-A3B (once per MTP setting) and Nemochonk.
   expect(llama.map((model) => model.label.split(" - ")[0]).sort()).toEqual([
     "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf (MTP off)",
     "mradermacher/Signal-3.8-27B-Terse-Coder-i1-GGUF/Signal-3.8-27B-Terse-Coder.i1-Q4_K_M.gguf (MTP on)",
+    "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/NemoChonk-Nano-95B-A7B-Preview-UD-IQ2_XXS.gguf (MTP off, profile nemochonk)",
     "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf (MTP off, profile qwen4)",
     "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf (MTP off, profile qwen4-moe-cache)",
     "unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf (MTP on, profile qwen4)",

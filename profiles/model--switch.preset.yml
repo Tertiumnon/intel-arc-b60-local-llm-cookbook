@@ -367,3 +367,35 @@ muse-glimmer-arcis:
     1.0, top_p 0.95, top_k 64) sent on every request instead of left to the engine's
     defaults, plus the 8,192-token thinking budget b70-serve honours; measured
     2026-12-26 at 131,072 (see profiles/arcis/muse-glimmer-1.5-30b--int4.md)"
+nemochonk-nano:ctx32k:
+  service: llama
+  model: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/NemoChonk-Nano-95B-A7B-Preview-UD-IQ2_XXS.gguf
+  context: 32768
+  mtp: false
+  tested: true
+  profile: nemochonk
+  note: 26.4 tok/s decode measured 2026-12-27; below the quality suite's 49,152 floor
+nemochonk-nano:ctx64k:
+  service: llama
+  model: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/NemoChonk-Nano-95B-A7B-Preview-UD-IQ2_XXS.gguf
+  context: 65536
+  mtp: false
+  tested: false
+  profile: nemochonk
+nemochonk-nano:ctx256k:
+  service: llama
+  model: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/NemoChonk-Nano-95B-A7B-Preview-UD-IQ2_XXS.gguf
+  context: 262144
+  mtp: false
+  tested: false
+  profile: nemochonk
+nemochonk-nano:
+  service: llama
+  model: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/NemoChonk-Nano-95B-A7B-Preview-UD-IQ2_XXS.gguf
+  context: 131072
+  mtp: false
+  tested: true
+  profile: nemochonk
+  note: 26.75 tok/s decode and 10/10 quality tasks at 131,072 (2026-12-27); 26.8 GiB
+    IQ2_XXS with every MoE expert tensor in system RAM (-ot exps=CPU), the only
+    Nemochonk quant this 24 GB card can map

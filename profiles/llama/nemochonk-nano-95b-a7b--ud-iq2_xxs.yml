@@ -1,0 +1,13 @@
+# Machine-readable serving config for this profile; narrative and B60 measurements in the .md beside this file.
+# `gguf` is what the switch matches to resolve sampling; presets/contexts are not repeated here (model--switch.preset.yml is their source).
+engine: llama-cpp
+model: nemochonk-nano-95b-a7b
+quantization: UD-IQ2_XXS
+gguf: NemoChonk-Nano-95B-A7B-Preview-UD-IQ2_XXS.gguf
+sampling: # upstream's recommended sampling (temp 1.0, top_p 1.0, min_p 0.005); top_k left at the llama.cpp default
+  temperature: 1
+  top_p: 1
+  min_p: 0.005
+  presence_penalty: 0
+  repeat_penalty: 1
+preset: nemochonk-nano

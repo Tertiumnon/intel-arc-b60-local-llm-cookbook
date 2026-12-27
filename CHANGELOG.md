@@ -50,6 +50,12 @@
   `v1.5.7` failed at the final SYCL link (icpx `llvm-foreach` segfault, even with the other services
   stopped and `-j 1`), so the engine stays at the known-good `v1.4.0-rc1` — `update:engine:b-line` is
   the command to retry once that link is fixed upstream.
+- **Nemochonk (Mistral 5 Nano) has llama.cpp presets.** `nemochonk-nano` at 32k/64k/128k/256k serves the 26.8 GiB
+  UD-IQ2_XXS build with a new helper `nemochonk` profile that routes every MoE expert tensor to system RAM and maps
+  the file lazily - the only quant this 24 GB card can hold, and the only engine that can serve the arch on one card
+  (Xenithium/B-Line refuse `XEN_TP=1`). Measured 2026-12-27: 26.75 tok/s decode and 10/10 quality tasks at
+  131,072 with experts in system RAM (26.7 GiB peak process RAM); the SYCL backend runs the arch despite
+  upstream never testing it there.
 
 ### Changed
 
