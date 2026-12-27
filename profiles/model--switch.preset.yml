@@ -406,9 +406,7 @@ nemochonk-nano-moe:
   mtp: false
   tested: true
   profile: nemochonk-moe-cache
-  note: nemochonk plus a 4 GiB GPU cache for the CPU-held experts; measured
-    2026-12-27: 32.19 and 32.65 tok/s decode in two speed runs vs 26.75 without the
-    cache - the best of the three variants
+  note: "nemochonk plus a 4 GiB GPU cache for the CPU-held experts; measured 2026-12-27: 32.19 and 32.65 tok/s decode in two speed runs vs 26.75 without the cache - the best of the three variants"
 nemochonk-nano-mtp:
   service: llama
   model: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/NemoChonk-Nano-95B-A7B-Preview-UD-IQ2_XXS.gguf
@@ -416,9 +414,7 @@ nemochonk-nano-mtp:
   mtp: true
   tested: false
   profile: nemochonk-mtp
-  note: draft-only variant; its container-path bug was fixed 2026-12-27 but it was
-    never measured - the 3.29 GiB draft on top of the ~26.7 GiB expert footprint is
-    expected to be RAM-tight at 131,072
+  note: draft-only variant; its container-path bug was fixed 2026-12-27 but it was never measured - the 3.29 GiB draft on top of the ~26.7 GiB expert footprint is expected to be RAM-tight at 131,072
 nemochonk-nano-mtp-moe:
   service: llama
   model: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/NemoChonk-Nano-95B-A7B-Preview-UD-IQ2_XXS.gguf
@@ -426,6 +422,4 @@ nemochonk-nano-mtp-moe:
   mtp: true
   tested: true
   profile: nemochonk-mtp-moe
-  note: measured 2026-12-27: 29.06 tok/s decode - slower than nemochonk-nano-moe
-    (32.19-32.65); the MTP draft's verification cost exceeds its acceptance gain at
-    this quant, so the cache variant is the recommendation
+  note: "measured 2026-12-27: 29.06 tok/s decode - slower than nemochonk-nano-moe (32.19-32.65); the MTP draft's verification cost exceeds its acceptance gain at this quant, so the cache variant is the recommendation"
