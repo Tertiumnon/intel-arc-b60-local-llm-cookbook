@@ -56,6 +56,14 @@
   (Xenithium/B-Line refuse `XEN_TP=1`). Measured 2026-12-27: 26.75 tok/s decode and 10/10 quality tasks at
   131,072 with experts in system RAM (26.7 GiB peak process RAM); the SYCL backend runs the arch despite
   upstream never testing it there.
+- **Nemochonk decode improvements measured 2026-12-27.** `nemochonk-nano-moe` adds a 4 GiB GPU cache for the
+  CPU-held experts (`--moe-cache-mib`, the same pattern as `qwen4-moe-cache`): 32.19-32.65 tok/s decode vs 26.75
+  without it, and it is what stays switched on. `nemochonk-nano-mtp`/`-mtp-moe` wire the model's separate MTP
+  draft GGUF via `--model-draft` (new helper profile flag, with a host-side existence check); measured 29.06
+  tok/s with the cache - slower, so wired but not recommended. The draft-only variant was not re-measured after
+  its container-path fix. llama.cpp's `--spec-type` also lists `draft-dflash`/`draft-dflash2`/`draft-dspark`/
+  `draft-lilicorr`, which need per-model draft weights Nemochonk does not ship; "DCash" is not a llama.cpp or
+  Xenithium feature.
 
 ### Changed
 

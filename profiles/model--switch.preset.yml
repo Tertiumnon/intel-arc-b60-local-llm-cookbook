@@ -399,3 +399,33 @@ nemochonk-nano:
   note: 26.75 tok/s decode and 10/10 quality tasks at 131,072 (2026-12-27); 26.8 GiB
     IQ2_XXS with every MoE expert tensor in system RAM (-ot exps=CPU), the only
     Nemochonk quant this 24 GB card can map
+nemochonk-nano-moe:
+  service: llama
+  model: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/NemoChonk-Nano-95B-A7B-Preview-UD-IQ2_XXS.gguf
+  context: 131072
+  mtp: false
+  tested: true
+  profile: nemochonk-moe-cache
+  note: nemochonk plus a 4 GiB GPU cache for the CPU-held experts; measured
+    2026-12-27: 32.19 and 32.65 tok/s decode in two speed runs vs 26.75 without the
+    cache - the best of the three variants
+nemochonk-nano-mtp:
+  service: llama
+  model: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/NemoChonk-Nano-95B-A7B-Preview-UD-IQ2_XXS.gguf
+  context: 131072
+  mtp: true
+  tested: false
+  profile: nemochonk-mtp
+  note: draft-only variant; its container-path bug was fixed 2026-12-27 but it was
+    never measured - the 3.29 GiB draft on top of the ~26.7 GiB expert footprint is
+    expected to be RAM-tight at 131,072
+nemochonk-nano-mtp-moe:
+  service: llama
+  model: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/NemoChonk-Nano-95B-A7B-Preview-UD-IQ2_XXS.gguf
+  context: 131072
+  mtp: true
+  tested: true
+  profile: nemochonk-mtp-moe
+  note: measured 2026-12-27: 29.06 tok/s decode - slower than nemochonk-nano-moe
+    (32.19-32.65); the MTP draft's verification cost exceeds its acceptance gain at
+    this quant, so the cache variant is the recommendation

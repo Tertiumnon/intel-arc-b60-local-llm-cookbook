@@ -55,10 +55,21 @@ PROFILES: Final[dict[str, str]] = {
     # below is a guess for the headroom left after KV and MTP, so treat it as the first thing to tune.
     "qwen4-moe-cache": "--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU --moe-cache-mib 4096",
     # Nemochonk (Mistral 5 Nano): the UD-IQ2_XXS weights are 26.8 GiB, above the 22.71 GiB card, so all MoE expert
-    # tensors (blk.N.ffn_*_exps.weight) go to system RAM and the file maps lazily. Untested on this B60.
+    # tensors (blk.N.ffn_*_exps.weight) go to system RAM and the file maps lazily. Measured 2026-12-27: 26.75 tok/s
+    # decode at 131,072.
     "nemochonk": "--load-mode mmap --lazy-mode on -ot exps=CPU",
+    # Same, plus a GPU cache for the CPU-held experts. Unsloth measured roughly 2x decode with it on Qwen4; 4096 MiB
+    # is the qwen4-moe-cache guess reused as the first thing to tune here.
+    "nemochonk-moe-cache": "--load-mode mmap --lazy-mode on -ot exps=CPU --moe-cache-mib 4096",
+    # Nemochonk's MTP head ships as a separate draft GGUF (the main file is converted --no-mtp), so the draft path is
+    # part of the fixed flag set and the switch checks it exists. The path is the container one (the unit mounts
+    # /models/gguf at /models); Pair with a preset whose mtp is 1.
+    "nemochonk-mtp": "--model-draft /models/unsloth__mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf",
+    # MTP plus the expert cache: the draft alone OOM-killed the 30 GiB host at 131,072 (status=137, 2026-12-27),
+    # because the mmap'd experts already peak near 26.7 GiB; the cache moves 4 GiB of them to VRAM.
+    "nemochonk-mtp-moe": "--model-draft /models/unsloth__mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf --load-mode mmap --lazy-mode on -ot exps=CPU --moe-cache-mib 4096",
 }
-PROFILE_FLAGS: Final[tuple[str, ...]] = ("--load-mode", "--lazy-mode", "--moe-cache-mib", "-ot")
+PROFILE_FLAGS: Final[tuple[str, ...]] = ("--load-mode", "--lazy-mode", "--moe-cache-mib", "-ot", "--model-draft")
 
 # Root policy for the Intel SYCL backend switches. These are the only GGML_SYCL_* environment variables a client may
 # put into llama-cpp.service, each with the values it accepts and the value upstream builds with when nothing is set.
@@ -402,6 +413,14 @@ def main(args: list[str]) -> None:
     profile = os.environ.get("LLAMA_SWITCH_PROFILE", "")
     if profile and profile not in PROFILES:
         raise ValueError(f"profile must be one of {', '.join(sorted(PROFILES))}")
+    # A profile may embed a draft-model path; check it before rewriting the unit so a missing download fails here
+    # with its own message instead of crash-looping the service. The path is the container one (the unit mounts
+    # MODELS at /models), so map it back to the host tree the helper runs in.
+    draft = re.search(r"(?<!\S)--model-draft[ \t]+(/models/[^\s]+)", PROFILES[profile]) if profile else None
+    if draft:
+        host_draft = Path(re.sub(r"^/models/", f"{MODELS}/", draft.group(1)))
+        if not host_draft.is_file():
+            raise FileNotFoundError(host_draft)
     updated = replace_unit(before, model, context, mtp_arg == "1", projector, sampling, profile)
     if updated == before:
         try:
