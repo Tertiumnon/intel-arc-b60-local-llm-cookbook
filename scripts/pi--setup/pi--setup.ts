@@ -11,7 +11,8 @@ import { displayNameFromId, engineFromOwnedBy } from "../model--switch/model--sw
  * Point the Pi coding agent at the model the Arc B60 server is serving now.
  * Reads AI_API_URL and AI_API_KEY from .env, asks the server for its model and
  * context, and re-saves this GPU's provider block with only the served model:
- * models an earlier run on this provider wrote are dropped, because one model is
+ * models an earlier run on this provider wrote are dropped, and so is a block an
+ * earlier engine switch left under a different arc-b60--* key, because one model is
  * active per GPU host. Other providers (e.g. the other GPU's) pass through
  * untouched; old files are kept as .previous.
  *
@@ -95,23 +96,27 @@ const existing = await readModelsFile();
 const providers = (existing.providers as Record<string, PiProvider> | undefined) ?? {};
 // Only the served model is stored per provider: switching re-saves this GPU's entry and drops what it no longer
 // serves; other providers (e.g. the other GPU's) pass through. The provider carries the engine when /models names
-// one (`arc-b60--xenithium`); without one it stays `arc-b60`, and models written under either name merge into the
-// new key so switching engines keeps the provider's history out of the way.
+// one (`arc-b60--xenithium`); without one it stays `arc-b60`. A previous block's unknown fields merge into the new
+// key (`...arcB60` below), but every stale arc-b60 key itself is dropped - see liveProviders.
 const engine = engineFromOwnedBy(model.owned_by);
 const providerKey = engine ? `arc-b60--${engine}` : "arc-b60";
 const arcB60 = providers[providerKey] ?? providers["arc-b60"] ?? {};
 if (arcB60.models !== undefined && !Array.isArray(arcB60.models)) {
   throw new Error(`Invalid ${providerKey} models in ${file} - models must be an array before running setup`);
 }
+// The host serves one model at a time, so a block an earlier engine switch left behind (arc-b60--b70 when the
+// server now runs xenithium) is dead weight: drop every arc-b60 key except the one being written.
+const isArcB60Key = (key: string): boolean => key === "arc-b60" || key.startsWith("arc-b60--");
+const liveProviders = Object.fromEntries(Object.entries(providers).filter(([key]) => !isArcB60Key(key) || key === providerKey));
 const settings: unknown = existsSync(settingsFile) ? JSON.parse(await readFile(settingsFile, "utf8")) : {};
 if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
   throw new Error(`Invalid Pi settings in ${settingsFile} - fix the JSON object before running setup`);
 }
-// Thinking levels follow the served model: drop this provider's stale levels, keep other providers' (the other GPU).
+// Thinking levels follow the served model: drop this host's stale levels (every arc-b60--* key, including
+// earlier engines' and this provider's non-served models), keep other providers' (the other GPU).
 const priorLevels = (settings as { modelThinkingLevels?: Record<string, ThinkingLevel> }).modelThinkingLevels ?? {};
-const levelPrefix = `${providerKey}/`;
-const modelThinkingLevels: Record<string, ThinkingLevel> = Object.fromEntries(Object.entries(priorLevels).filter(([key]) => !key.startsWith(levelPrefix)));
-modelThinkingLevels[`${levelPrefix}${model.id}`] = thinkingLevel;
+const modelThinkingLevels: Record<string, ThinkingLevel> = Object.fromEntries(Object.entries(priorLevels).filter(([key]) => !isArcB60Key(key.split("/", 1)[0] ?? "")));
+modelThinkingLevels[`${providerKey}/${model.id}`] = thinkingLevel;
 const servedModel = {
   id: model.id,
   name: displayNameFromId(engineFromOwnedBy(model.owned_by), model.id),
@@ -136,7 +141,7 @@ const config: Record<string, unknown> = {
   ...existing,
   $schema: existing.$schema ?? "https://pi.dev/schemas/models.schema.json",
   providers: {
-    ...providers,
+    ...liveProviders,
     [providerKey]: {
       ...arcB60,
       baseUrl,

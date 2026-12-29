@@ -30,3 +30,24 @@ test("setup selects the served model with the shared display name and keeps othe
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test("setup drops a provider block an earlier engine switch left behind", async (): Promise<void> => {
+  const home = await mkdtemp(path.join(tmpdir(), "opencode-setup-"));
+  try {
+    const dir = path.join(home, ".config", "opencode");
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, "opencode.json"), JSON.stringify({ provider: { other: { npm: "@ai-sdk/anthropic", models: { "other-model": {} } }, "arc-b60--llama": { npm: "@ai-sdk/openai-compatible", models: { "old-model": {} } } } }));
+    const mock = path.join(home, "fetch.js");
+    await writeFile(mock, 'globalThis.fetch = async () => new Response(JSON.stringify({data:[{id:"muse-glimmer",owned_by:"xenithium",max_model_len:131072}]}));');
+    const command = Bun.spawn([process.execPath, "--preload", mock, path.join(import.meta.dir, "opencode--setup.ts")], {
+      env: { ...process.env, HOME: home, USERPROFILE: home, AI_API_URL: "http://test.invalid/v1", AI_API_KEY: "test", BUN_CONFIG_NO_DOTENV: "1" },
+      stdout: "ignore", stderr: "pipe",
+    });
+    expect(await command.exited).toBe(0);
+    const config = JSON.parse(await readFile(path.join(dir, "opencode.json"), "utf8"));
+    expect(Object.keys(config.provider)).toEqual(["other", "arc-b60--xenithium"]);
+    expect(config.model).toBe("arc-b60--xenithium/muse-glimmer");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

@@ -362,6 +362,14 @@
 
 ### Fixed
 
+- **`bun run pi` and `bun run opencode` no longer leave provider blocks an engine switch left behind.**
+  Both write an `arc-b60--<engine>` provider per engine and only re-saved the current one, so switching engines
+  accumulated dead blocks in the client configs: Pi's `models.json` carried three providers although this host
+  serves one model at a time (only the dev machine's `strata` block and the served `arc-b60` block are ever
+  active). Both setups now drop every `arc-b60` / `arc-b60--*` key except the one being written when they
+  re-save - Pi also drops the `modelThinkingLevels` entries of those blocks - and other providers (the other
+  GPU's) still pass through. The live configs were regenerated with the fixed commands: the stale
+  `arc-b60--b70` block is gone and the Pi default is the served `arc-b60--xenithium/muse-glimmer`.
 - **The B-Line switch no longer times out on a server that is already serving.** b-line is a Xenithium fork whose
   `/health` is a bare 200 with no body; `wait_service` early-returned on the `/v1/models` listing for xenithium,
   xe-serve and inferzero but let b-line fall through to a health branch its parent never satisfies: the 2026-12-26

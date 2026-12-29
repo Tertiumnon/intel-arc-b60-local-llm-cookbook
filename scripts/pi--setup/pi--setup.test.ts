@@ -64,6 +64,40 @@ test("setup re-saves only the served model for its provider and keeps other prov
   }
 });
 
+test("setup drops provider blocks and thinking levels an earlier engine switch left behind", async (): Promise<void> => {
+  const home = await mkdtemp(path.join(tmpdir(), "pi-setup-"));
+  try {
+    const agent = path.join(home, ".pi", "agent");
+    await mkdir(agent, { recursive: true });
+    await writeFile(path.join(agent, "models.json"), JSON.stringify({
+      $schema: "https://pi.dev/schemas/models.schema.json",
+      providers: {
+        other: { baseUrl: "http://other.invalid/v1", apiKey: "other-key", models: [{ id: "other-model" }] },
+        "arc-b60": { baseUrl: "http://old.invalid/v1", apiKey: "old-key", models: [{ id: "first-model" }] },
+        "arc-b60--xenithium": { baseUrl: "http://old.invalid/v1", apiKey: "old-key", models: [{ id: "xenithium-model" }] },
+      },
+    }));
+    await writeFile(path.join(agent, "settings.json"), JSON.stringify({
+      modelThinkingLevels: { "arc-b60--xenithium/xenithium-model": "high", "other/other-model": "medium" },
+    }));
+    const mock = path.join(home, "fetch.js");
+    await writeFile(mock, 'globalThis.fetch = async () => new Response(JSON.stringify({data:[{id:"bline-model",owned_by:"b-line",max_model_len:131072}]}));');
+    const command = Bun.spawn([process.execPath, "--preload", mock, path.join(import.meta.dir, "pi--setup.ts")], {
+      env: { ...process.env, HOME: home, USERPROFILE: home, AI_API_URL: "http://test.invalid/v1", AI_API_KEY: "test", BUN_CONFIG_NO_DOTENV: "1" },
+      stdout: "ignore", stderr: "pipe",
+    });
+    expect(await command.exited).toBe(0);
+    const config = JSON.parse(await readFile(path.join(agent, "models.json"), "utf8"));
+    // One model is active per GPU host: only the served engine's block stays, other providers pass through.
+    expect(Object.keys(config.providers)).toEqual(["other", "arc-b60--b-line"]);
+    const settings = JSON.parse(await readFile(path.join(agent, "settings.json"), "utf8"));
+    expect(settings).toMatchObject({ defaultProvider: "arc-b60--b-line", defaultModel: "bline-model" });
+    expect(settings.modelThinkingLevels).toEqual({ "other/other-model": "medium", "arc-b60--b-line/bline-model": "high" });
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test("setup reads the context of a server that reports max_model_len instead of meta.n_ctx", async (): Promise<void> => {
   const home = await mkdtemp(path.join(tmpdir(), "pi-setup-"));
   try {

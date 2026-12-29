@@ -46,12 +46,16 @@ const engine = engineFromOwnedBy(model.owned_by);
 const providerKey = engine ? `arc-b60--${engine}` : "arc-b60";
 const provider = providers[providerKey] ?? {};
 // Only the served model is stored per provider: switching re-saves this GPU's map and drops what it no longer
-// serves; other providers (e.g. the other GPU's) pass through untouched.
+// serves. The host serves one model at a time, so a block an earlier engine switch left behind (arc-b60--b70
+// when the server now runs xenithium) is dead weight: drop every arc-b60 key except the one being written.
+// Other providers (e.g. the other GPU's) pass through untouched.
+const isArcB60Key = (key: string): boolean => key === "arc-b60" || key.startsWith("arc-b60--");
+const liveProviders = Object.fromEntries(Object.entries(providers).filter(([key]) => !isArcB60Key(key) || key === providerKey));
 const models = { [model.id]: { name: displayNameFromId(engine, model.id), limit: { context: contextWindow, output: Math.min(32768, Math.floor(contextWindow / 4)) } } };
 // Make the served model the default, as pi does.
 const next: Record<string, unknown> = {
   ...config,
-  provider: { ...providers, [providerKey]: { ...provider, npm: "@ai-sdk/openai-compatible", name: providerKey, options: { baseURL: baseUrl, apiKey }, models } },
+  provider: { ...liveProviders, [providerKey]: { ...provider, npm: "@ai-sdk/openai-compatible", name: providerKey, options: { baseURL: baseUrl, apiKey }, models } },
   model: `${providerKey}/${model.id}`,
 };
 await mkdir(path.dirname(file), { recursive: true });

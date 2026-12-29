@@ -131,10 +131,10 @@ Two coding agents are wired through the repo instead of by hand:
 - **Pi** - `bun run pi` (`scripts/pi--setup/`) writes `~/.pi/agent/models.json` and
   `settings.json`. The served model's entry is added or replaced under the
   `arc-b60--<engine>` provider (the bare `arc-b60` key when the server names no
-  engine); the provider's model list is re-saved with only the served model -
-  models an earlier run on this GPU wrote are dropped, one active model per host -
-  while other providers (e.g. the other GPU's) pass through; a `.previous` backup
-  is written each run. The entry carries the shared
+  engine); the provider block is re-saved with only the served model - models an
+  earlier run wrote and blocks an earlier engine switch left under another
+  `arc-b60--*` key are dropped, one active model per host - while other providers
+  (e.g. the other GPU's) pass through; a `.previous` backup is written each run. The entry carries the shared
   display name, `contextWindow` from the served model, a compat
   `thinkingTokenBudgetField` so llama.cpp caps reasoning, and - on arcis only - the
   `thinking_budget_tokens: 8192` loop cut. The thinking level is probed against the
@@ -142,7 +142,8 @@ Two coding agents are wired through the repo instead of by hand:
 - **opencode** - `bun run opencode` (`scripts/opencode--setup/`) writes
   `~/.config/opencode/opencode.json`: the same provider key and display name, an
   `@ai-sdk/openai-compatible` provider block, and the model's context/output limits.
-  The provider's model map is re-saved the same way: only the served model stays.
+  The provider block is re-saved the same way: only the served model stays, and
+  blocks other engines left behind are dropped.
 
 In both clients the `id` stays the server's `/models` id; a request must match it
 exactly. Run a `bun run switch:*` command first so something is served.
