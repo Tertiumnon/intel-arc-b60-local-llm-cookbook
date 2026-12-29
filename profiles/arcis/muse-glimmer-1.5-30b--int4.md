@@ -18,8 +18,8 @@ uses the preset. `--parallel 1 --spec auto --max-len $ARCIS_CONTEXT --prefill-ba
 l0-int8 --prefix-split-last` (reworked 2026-12-26, verified by live switches);
 **no `--kv-cache`** - Muse refuses the flag by name
 (upstream `src/cli/b70_serve.cc`), the checkpoint's QAT recipe carries the 4-bit
-interleaved KV itself. Vision stays off at the engine's default: the tower's VRAM comes
-out of the context, which is what the Xenithium Muse runner's rungs traded. Ladder
+interleaved KV itself. Vision is on (`--vision on`, the 2026-12-29 default for every model): the tower's 1.57 GiB
+VRAM comes out of the context, which is what the Xenithium Muse runner's rungs traded. Ladder
 32,768 / 65,536 / 131,072 / 262,144; the runner cap is now 262,144
 (`ARCIS_MAX_CONTEXT`), and the 262,144 rung loads on this B60 (verified 2026-12-26)
 with no speed or quality run recorded yet. The `docker run` carries `--ulimit

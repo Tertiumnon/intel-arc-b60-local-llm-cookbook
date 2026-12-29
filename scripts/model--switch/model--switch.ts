@@ -262,7 +262,10 @@ const main = async (): Promise<void> => {
   let id: string;
   let context: number;
   let description: string;
-  let vision = false;
+  // Vision is on by default for every engine: each runner carries its own vision flag (XEN_VISION,
+  // --vision on, --vision 1, ...) and the llama branch below overrides this from whether a preset
+  // downloads an mmproj projector (Signal ships none, so it stays text-only).
+  let vision = true;
   let details = "";
   let extraEnv: Record<string, string> = {};
   // The {server}--{engine}--{author}--{model}--{quant} label the clients show; each branch fills in what it knows.
@@ -404,7 +407,7 @@ if [ ! -x "run-${tag}.sh" ]; then
     echo 'The GSQ-RCO IQ3_XXS pack is not installed for the service. Run /models/Strata-data/models/qwen4-gsq-iq3xxs/dl.sh, then split and pack the trunk as described in content/setup.md; see the December 2026 section.' >&2
     exit 1
   fi
-  ./setup.sh --setup --backend sycl --yes --family "$1" --model "$2" --context 131072 --vision no --data-dir /models/Strata-data --host 0.0.0.0 --no-start
+  ./setup.sh --setup --backend sycl --yes --family "$1" --model "$2" --context 131072 --vision yes --data-dir /models/Strata-data --host 0.0.0.0 --no-start
   for file in "strata-${tag}.json" "run-${tag}.sh"; do
     if [ ! -e "$file" ] && [ -e "terminal/$file" ]; then ln -s "terminal/$file" "$file"; fi
   done

@@ -431,9 +431,10 @@ Qwen4 runner, each for a reason the engine states out loud:
 
 - **No `--kv-cache`.** Muse refuses the flag by name (`src/cli/b70_serve.cc`): the checkpoint's QAT recipe carries the
   4-bit interleaved K/V itself (4-bit global layers, bf16 sliding layers), so there is nothing to halve.
-- **Vision off at the default.** `--vision on` loads the checkpoint's own 1.57 GiB tower and its VRAM comes out of the
-  context — the trade that cost the Xenithium Muse entry its top rungs. A plain start keeps the whole context; image
-  input is refused until `--vision on` is added by hand.
+- **Vision on (`--vision on`).** Loads the checkpoint's own 1.57 GiB tower and its VRAM comes out of the
+  context — the trade that cost the Xenithium Muse entry its top rungs. Vision is on by default for every model
+  (2026-12-29); the Xenithium Muse runner keeps vision off because its 4.45 GiB tower reservation does not fit
+  any rung. A plain start without the flag keeps the whole context but refuses image input.
 - **`--spec auto`.** The DFlash 2 drafter (`meta-models/Muse-Glimmer-1.5-30B-INT4-assistant`, 1.7 GB) is in the HF
   cache (downloaded 2026-12-26), so the engine attaches it at load and its startup `spec:` line names it; upstream's
   default, K ≤ 15, picked by the engine. Before that the runner passed `--spec off` and Muse decoded at 25.5 tok/s
@@ -462,6 +463,11 @@ checkpoint ships an MTP block; `/props` reports `drafter:"mtp"`), a web UI the r
 an OpenAI-compatible `/v1` on port 8080 like every other language engine here. The engine serves one model per
 process, and the runner points it at the same split Qwen4-35B-A3B UD-IQ4_XS GGUFs llama.cpp serves, so inferzero
 carries only Qwen4 here (the catalog's Qwen3.5-4B download was removed on 2026-12-25).
+
+**Vision is on by default here too**: `mmproj-Qwen4-35B-A3B-UD-IQ4_XS-f16.gguf` (899 MB, downloaded 2026-12-29)
+sits in `/models/gguf` beside the split GGUFs and the engine finds it automatically (`--help all`: "an mmproj-*
+image projector ... next to it are found"); no runner flag is needed. The mmproj's VRAM comes out of the context,
+so the 131,072 rung is the first one to re-measure after a switch.
 
 **Installed but unmeasured**: the 2026-12-25 validation smoke-chatted the catalog's Qwen3.5-4B on a throwaway port
 (8091, ~23.4 tok/s); the Qwen4 runner has not been switched to or measured. The runner caps at **131,072**

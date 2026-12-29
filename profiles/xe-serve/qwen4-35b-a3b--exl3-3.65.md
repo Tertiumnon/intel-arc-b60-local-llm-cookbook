@@ -16,7 +16,9 @@ passes `--kv-quant int8 --max-concurrent 1 --ngram-table ...`; MTP off.
   with 30 GiB, no `--moe-host-gb` needed since the model is 100% VRAM-resident):
   `--max-concurrent 4 --mtp-k 3 --prefill-layer-slice 2 --kv-quant int8 --max-seq
   131072 --prefix-cache --no-vision`. Sampling `T=1.0, top_p=0.95, top_k=20` (never
-  `--greedy` for interactive use).
+  `--greedy` for interactive use). The runner here passes bare `--vision` instead of
+  `--no-vision` (the 2026-12-29 vision-on default for every model); the measured rows
+  below predate it and are text-only.
 - Evidence: EXL3 4.17: 97.9 serial / 142.6 MTP-K2; EXL3 3.65: 92.6 / 126.4 MTP-K2.
   `--kv-quant k8v4 --max-seq 1048576` is a B65/B70-only recipe.
 

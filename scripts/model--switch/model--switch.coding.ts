@@ -64,8 +64,8 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
     {
       label: "Wrapzii/Qwen4-35B-A3B-Abliterated-W4A16-AutoRound (15.5 GiB int4 experts on one card)",
       // The runner defaults to 131,072 and the switch always passes --context explicitly; it refuses sizes above
-      // XEN_MAX_CONTEXT (262,144, the upstream one-card preset's context). Vision is off in the runner
-      // (XEN_VISION=0), overriding the shipped .tp1 preset's default of 1. Measured 2026-12-22 at 131,072: 690.6 tok/s
+      // XEN_MAX_CONTEXT (262,144, the upstream one-card preset's context). Vision is on in the runner
+      // (XEN_VISION=1, matching the shipped .tp1 preset's default; the 2026-12-29 vision-on default). Measured 2026-12-22 at 131,072:
       // mean decode with a 264-1,464 per-run spread, 9/9 of the current quality suite. The other rungs stay untested.
       args: ["--service=xenithium", "--model=qwen4-35b-a3b-w4a16", `--context=${preferredContext}`],
       contexts: xenithiumContexts,
@@ -133,8 +133,9 @@ export const codingEngines = (presets: Record<string, Preset | string>): CodingE
   // content/code_generation/INSTALL.md#256144-context-on-arcis-loaded-once-no-speed-measure.
   //
   // The Muse Glimmer row is the official INT4 QAT checkpoint (meta-models/Muse-Glimmer-1.5-30B-INT4, Apache-2.0)
-  // that v1.14.0 added first-class support for. Vision stays off - b70-serve's --vision default; the tower's VRAM
-  // comes out of the context, which is how the Xenithium Muse row lost its rungs - and the engine refuses
+  // that v1.14.0 added first-class support for. Vision is on - the runner passes --vision on (the 2026-12-29
+  // default for every model); the tower's 1.57 GiB VRAM comes out of the context, which is how the Xenithium
+  // Muse row lost its rungs - and the engine refuses
   // --kv-cache by name (the checkpoint's QAT recipe carries the 4-bit interleaved KV itself). The runner caps at
   // 131,072; nothing is measured on this card yet.
   // The row is preset-based (muse-glimmer-arcis, like the llama rows): the checkpoint's recommended sampling

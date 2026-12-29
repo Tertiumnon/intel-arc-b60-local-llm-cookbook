@@ -17,7 +17,8 @@ and 64K rungs are unmeasured, the base rung is measured.
 - Measured only on 1× B65 (123 GiB RAM) upstream: 32.5 serial / 54.0 K=11 / 66.9 K=15.
 - Sampling `T=1.0, top_p=0.95, top_k=64`; `reasoning_effort` `off/low/medium/high/xhigh`;
   `--thinking-token-budget` caps runaway reasoning. `--vision` (1.57 GiB) or `--no-vision`
-  for 1M context.
+  for 1M context. The runner passes bare `--vision` (the 2026-12-29 vision-on default for every
+  model); the measured rows below predate it and are text-only.
 
 ## Measured on this B60 (preset note, Dec 21 2026)
 

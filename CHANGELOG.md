@@ -13,6 +13,16 @@
 
 ### Changed
 
+- **Vision is on by default for every model.** The switch no longer starts a model text-only: `model--switch.ts`
+  reports `input: ["text", "image"]` unless a llama preset ships without an mmproj (Signal Terse), the Strata setup
+  invocation passes `--vision yes`, and every Qwen4/Nemochonk llama preset now downloads its `mmproj-F16.gguf`
+  (their `tested: true` rows flip to `false` — the measurements were text-only). Server runners follow: Xenithium
+  Qwen4/qwen38 take `XEN_VISION=1` (the shipped `.tp1` preset's default), arcis runners pass `--vision on`, b-line
+  passes `--vision 1 --vision-model .../Vision-Q8`, xe-serve runners pass bare `--vision`, and inferzero finds
+  `mmproj-Qwen4-35B-A3B-UD-IQ4_XS-f16.gguf` (downloaded 2026-12-29) beside its GGUFs automatically. The one
+  exception is Xenithium Muse Glimmer: its 4.45 GiB tower reservation leaves room for only 10,432 tokens, below
+  the lowest rung, so it keeps `XEN_VISION=0` (the 2026-12-22 failure is unchanged). Every vision-on load is a new
+  memory point: re-run `test:speed`/`test:quality` before quoting a figure.
 - **arcis runners now follow upstream's B60 recipe.** The Qwen4 runner ran `--spec off` (the DFlash 2 drafter sat
   unused in the HF cache) and `l0` prefill; it now takes `--spec auto`, `--prefill-backend l0-int8`,
   `--prefill-chunk 2048`, `--prefix-split-last`, `--n-gram-location auto` (resolves to `ssd` on this 30 GiB host)

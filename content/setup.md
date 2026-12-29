@@ -259,7 +259,7 @@ from the Qwen engine. Initial installation uses the Intel-aware installer:
 ```bash
 cd /models/Strata
 STRATA_CONTROL_INSTALL=1 ./setup.sh --setup --backend sycl --yes \
-  --family inkling-2-mini --model SQ-20 --context 57344 --vision no \
+  --family inkling-2-mini --model SQ-20 --context 57344 --vision yes \
   --data-dir /models/Strata-data --host 0.0.0.0 --no-start
 ```
 
@@ -290,7 +290,7 @@ Intel route (36.2 GB, two shards).
    /models/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --compat-bf16`.
 3. `cd /models/Strata && ./terminal/bin/strata launch --family qwen4-35b-a3b
    --model UD-Q4_K_XL --model-path /models/Strata-data/models/qwen4-35b-a3b
-   --context 65536 --vision off --data-dir /models/Strata-data --port 8090
+   --context 65536 --vision on --data-dir /models/Strata-data --port 8090
    --access lan --no-tui --yes` (use a free port while another service holds
    8080; stop it afterwards with `strata launch --stop`). `--access lan` writes
    `"host": "0.0.0.0"` into the run config the way `setup.sh` does; without it
@@ -473,7 +473,7 @@ export XEN_MODEL=/models/xenithium/qwen4-35b-a3b-w4a16
 export XEN_SERVED_NAME=qwen4-35b-a3b
 export XEN_MODEL_ENV=qwen4-35b-a3b
 export XEN_Q38_TP=1
-export XEN_VISION=0
+export XEN_VISION=1
 export XEN_HOST=0.0.0.0
 export XEN_PORT=8080
 export XEN_CONTEXT=131072
@@ -489,9 +489,10 @@ exec docker run --rm --name "xenithium-${XEN_SERVED_NAME}" --network host --devi
   xenithium:beta scripts/start-server.sh
 ```
 
-Save it as `/models/Xenithium/run-qwen4-35b-a3b-w4a16.sh`, owned by `ai`, then `chmod 755`. `XEN_VISION=0` is explicit:
-the shipped `.tp1` preset defaults it to `1`, and a coding switch should not pay the vision tower's memory and load
-cost unless a model is chosen for images — the muse runner sets it the same way. The second mount puts the
+Save it as `/models/Xenithium/run-qwen4-35b-a3b-w4a16.sh`, owned by `ai`, then `chmod 755`. `XEN_VISION=1` matches
+the shipped `.tp1` preset's default: vision is on for every model since 2026-12-29 (about 1.1 GiB of encoder VRAM,
+taken from the hot experts per `docs/server-env.md`); the Muse runner keeps `XEN_VISION=0` because its 4.45 GiB
+tower reservation leaves room for only 10,432 tokens (see below). The second mount puts the
 host checkout's `models/` (shipped presets plus the per-model file) over the image's copy. The setting names are from
 upstream `docs/server-env.md` and the preset files; check them again after an update. The helper's ceiling check
 reads `XEN_MAX_CONTEXT` from the first mention, so never write `NAME=value` in a comment above its export.
