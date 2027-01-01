@@ -51,6 +51,12 @@
 
 ### Added
 
+- **Playwright MCP for Pi (`bun run playwright`).** A local `@playwright/mcp` stdio server next to Pi,
+  driving a headed Chromium with a persistent profile (`~/.cache/playwright-mcp/profile`) so JS-heavy and
+  bot-protected sites render and cleared challenges stay cleared. `scripts/playwright--setup/` merges a
+  `deferred`-exposure entry into `~/.pi/agent/mcp.json` (other servers kept, old file kept as `.previous`),
+  installs Playwright's Chromium when the cache has none, and verifies with `pi mcp list`. Headed by
+  default when a display is present; `-- --headless` forces headless.
 - **b-line is fully wired now.** It had a helper entry, unit and runner but no update path, profile or
   docs section. It now has `bun run update:engine:b-line` / `rollback:engine:b-line` (checkout to a release
   tag, rebuild `xenithium-server` with `scripts/build-host.sh`, rollback state under

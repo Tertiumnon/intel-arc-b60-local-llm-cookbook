@@ -22,6 +22,7 @@
     "update:model:z-image": "bun scripts/image--download/image--download.ts z-image-turbo",
     "pi": "bun scripts/pi--setup/pi--setup.ts",
     "opencode": "bun scripts/opencode--setup/opencode--setup.ts",
+    "playwright": "bun scripts/playwright--setup/playwright--setup.ts",
     "delete": "bun scripts/model--delete/model--delete.ts",
     "test:quality": "bun scripts/model--quality/model--quality.ts",
     "tasks:import": "bun scripts/tasks--import/tasks--import.ts",

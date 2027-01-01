@@ -148,6 +148,31 @@ Two coding agents are wired through the repo instead of by hand:
 In both clients the `id` stays the server's `/models` id; a request must match it
 exactly. Run a `bun run switch:*` command first so something is served.
 
+## Playwright MCP (a real browser for the model)
+
+Plain HTTP fetches get a bot challenge or empty HTML on JS-heavy sites, so Pi gets a
+real browser instead: `@playwright/mcp`, a local stdio MCP server that drives Chromium
+on the dev machine (the model stays on the B60 server).
+
+```bash
+bun run playwright          # then: pi, then /mcp to check the connection
+bun run playwright -- --headless   # no display (SSH-only session)
+```
+
+`scripts/playwright--setup/` merges a `playwright` entry into `~/.pi/agent/mcp.json`
+(other servers are kept; the old file becomes `mcp.json.previous`), installs
+Playwright's Chromium when `~/.cache/ms-playwright` has none, and ends with
+`pi mcp list`, which launches the server and lists its tools.
+
+The browser is **headed** whenever a display is present — a headless fingerprint is
+the first thing Cloudflare-style checks flag — and it uses a **persistent profile**
+(`~/.cache/playwright-mcp/profile`, no `--isolated`), so cookies and a passed bot
+challenge survive across Pi sessions. Exposure is `deferred`: the browser's ~25 tools
+load through `tool_search` on demand instead of flooding a local model's context.
+Tell the model to read the accessibility snapshot before acting, not screenshots:
+`browser_snapshot` is the text the model navigates by. If a page shows a challenge,
+wait and re-snapshot — the persistent profile usually clears it once.
+
 ## Testing the Configuration
 1. Open a new file in VS Code
 2. Pick your configured B60 model in the Chat model picker and send a prompt

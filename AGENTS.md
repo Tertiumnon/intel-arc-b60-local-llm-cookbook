@@ -67,6 +67,7 @@ Copy `.env.example` to `.env` first (`AI_SSH_HOST`, `AI_SERVER_HOST`, `AI_API_KE
 | `bun run delete` | List or remove model files on the server (dry run by default) |
 | `bun run pi` | Point the Pi coding agent at the served model |
 | `bun run opencode` | Point opencode at the served model (`~/.config/opencode/opencode.json`) |
+| `bun run playwright` | Give Pi a Playwright MCP browser (headed Chromium, persistent profile in `~/.cache/playwright-mcp/profile`); `-- --headless` for no display |
 | (client naming) | Pi, opencode and VS Code all use `{server}--{engine}--{author}--{model}--{quantization}` display names (author dropped when the engine reports none); the `id` stays the server's `/models` id |
 | `bun run update:model:qwen-image` / `update:model:z-image` | Download image models to the server |
 | `bun run image:start` / `3d:start` | Start ComfyUI for images (`0.2.0-b2`) or Hunyuan3D (`0.1.0-b8`) on port 8080 |

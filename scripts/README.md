@@ -19,6 +19,7 @@ the root `.env` (copy `.env.example`).
 | `image "prompt"` | Generate an image into `images/` |
 | `image:test` | One timed image per fantasy prompt, logged to `test-results/image-runs.jsonl` |
 | `pi` | Point the Pi coding agent at the served model |
+| `playwright` | Give Pi a Playwright MCP browser (headed Chromium, persistent profile) |
 | `delete` | List or delete model files on the server (dry run by default) |
 | `versions` | Read-only: what each engine has installed and what is newest upstream |
 | `install:check` | Read-only survey of the server for this cookbook: hardware, prerequisites, installed components, fit notes for different hardware |
